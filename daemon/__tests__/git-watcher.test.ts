@@ -134,6 +134,34 @@ describe('git-watcher service', () => {
       }
     });
 
+    it('counts each file under its own status, deletions apart from edits', async () => {
+      const repo = makeTempRepo();
+      tempDirs.push(repo);
+      for (const f of ['gone.txt', 'gone-staged.txt', 'old-name.txt']) fs.writeFileSync(path.join(repo, f), `${f}\n`);
+      execSync('git add -A && git commit -m more', { cwd: repo, stdio: 'pipe' });
+      fs.writeFileSync(path.join(repo, 'README.md'), 'edited\n');
+      fs.writeFileSync(path.join(repo, 'staged-new.txt'), 'new\n');
+      execSync('git add staged-new.txt', { cwd: repo, stdio: 'pipe' });
+      fs.rmSync(path.join(repo, 'gone.txt'));
+      execSync('git rm -q gone-staged.txt', { cwd: repo, stdio: 'pipe' });
+      execSync('git mv old-name.txt new-name.txt', { cwd: repo, stdio: 'pipe' });
+      fs.writeFileSync(path.join(repo, 'loose.txt'), 'x\n');
+
+      const svc = makeService();
+      const { watchId, snapshot } = await svc.start(repo);
+      try {
+        expect(snapshot.repos[0].root.counts).toEqual({
+          modified: 1,
+          added: 1,
+          renamed: 1,
+          deleted: 2,
+          untracked: 1,
+        });
+      } finally {
+        svc.stop(watchId);
+      }
+    });
+
     it('emits when a new peer worktree is added', async () => {
       const repo = makeTempRepo();
       tempDirs.push(repo);
@@ -208,10 +236,10 @@ describe('git-watcher service', () => {
         const call = await waitFor(() =>
           sendToRenderer.mock.calls.find(([channel, payload]) => {
             if (channel !== `session-git-changed:${watchId}`) return false;
-            const peer = (payload as { repos: { worktrees: { branch: string; untracked: number }[] }[] }).repos[0].worktrees.find(
+            const peer = (payload as { repos: { worktrees: { branch: string; counts: { untracked: number } }[] }[] }).repos[0].worktrees.find(
               (w) => w.branch === 'feat-dirty',
             );
-            return !!peer && peer.untracked === 1;
+            return !!peer && peer.counts.untracked === 1;
           }),
         );
         expect(call).toBeDefined();
@@ -322,8 +350,8 @@ describe('git-watcher service', () => {
         const { watchId, snapshot } = await svc.start(root);
         try {
           expect(snapshot.repos.map((r) => r.name)).toEqual(['a', 'b']);
-          expect(snapshot.repos[0].root).toMatchObject({ path: a, branch: 'main', untracked: 0 });
-          expect(snapshot.repos[1].root).toMatchObject({ path: b, branch: 'main', untracked: 1 });
+          expect(snapshot.repos[0].root).toMatchObject({ path: a, branch: 'main', counts: expect.objectContaining({ untracked: 0 }) });
+          expect(snapshot.repos[1].root).toMatchObject({ path: b, branch: 'main', counts: expect.objectContaining({ untracked: 1 }) });
         } finally {
           svc.stop(watchId);
         }

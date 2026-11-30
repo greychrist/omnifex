@@ -199,8 +199,7 @@ export type ClaudeSettings = Record<string, any>;
 export interface PathSnapshot {
   path: string;
   branch: string | null;
-  changed: number;
-  untracked: number;
+  counts: GitStatusCounts;
   error: string | null;
 }
 
@@ -228,8 +227,7 @@ function normalizePathSnapshot(raw: unknown, fallbackPath: string): PathSnapshot
   return {
     path: typeof data?.path === 'string' ? data.path : fallbackPath,
     branch: (data?.branch ?? null) as string | null,
-    changed: typeof data?.changed === 'number' ? data.changed : 0,
-    untracked: typeof data?.untracked === 'number' ? data.untracked : 0,
+    counts: normalizeGitStatusCounts(data?.counts),
     error: typeof data?.error === 'string' ? data.error : null,
   };
 }
@@ -240,6 +238,14 @@ export type GitChangedFileStatus =
   | 'deleted'
   | 'renamed'
   | 'untracked';
+
+export type GitStatusCounts = Record<GitChangedFileStatus, number>;
+
+function normalizeGitStatusCounts(raw: unknown): GitStatusCounts {
+  const data = isIpcRecord(raw) ? raw : {};
+  const n = (k: GitChangedFileStatus) => (typeof data[k] === 'number' ? data[k] : 0);
+  return { modified: n('modified'), added: n('added'), renamed: n('renamed'), deleted: n('deleted'), untracked: n('untracked') };
+}
 
 export interface GitChangedFile {
   /** Repo-relative path, forward slashes, as git reports it. */
@@ -882,8 +888,7 @@ export interface TabStatusSummary {
     percentage: number;
   } | null;
   branch: string | null;
-  filesChanged: number;
-  filesUntracked: number;
+  files: GitStatusCounts;
   status: 'not-started' | 'starting' | 'idle' | 'busy' | 'error';
   waitingFor: 'permission' | 'question' | null;
   updatedAt: number;

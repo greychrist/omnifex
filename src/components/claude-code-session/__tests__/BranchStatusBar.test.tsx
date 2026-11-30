@@ -7,7 +7,7 @@ import type { PathSnapshot, RepoSnapshot, SessionGitSnapshot } from '@/lib/api';
 afterEach(() => { cleanup(); });
 
 function wt(path: string, branch: string, extra: Partial<PathSnapshot> = {}): PathSnapshot {
-  return { path, branch, changed: 0, untracked: 0, error: null, ...extra };
+  return { path, branch, counts: { modified: 0, added: 0, renamed: 0, deleted: 0, untracked: 0 }, error: null, ...extra };
 }
 
 function repo(name: string, path: string, branch: string, extra: Partial<RepoSnapshot> = {}): RepoSnapshot {
@@ -26,8 +26,8 @@ function bar(snapshot: SessionGitSnapshot, props: Partial<React.ComponentProps<t
 const encompass: SessionGitSnapshot = {
   repos: [
     repo('encompass-platform-backend', '/e/encompass-platform-backend', 'dev', {
-      root: wt('/e/encompass-platform-backend', 'dev', { changed: 3 }),
-      worktrees: [wt('/e/worktrees/be-1', 'test/wt-be-1'), wt('/e/worktrees/be-2', 'test/wt-be-2', { changed: 1, untracked: 2 })],
+      root: wt('/e/encompass-platform-backend', 'dev', { counts: { modified: 3, added: 0, renamed: 0, deleted: 0, untracked: 0 } }),
+      worktrees: [wt('/e/worktrees/be-1', 'test/wt-be-1'), wt('/e/worktrees/be-2', 'test/wt-be-2', { counts: { modified: 1, added: 0, renamed: 0, deleted: 0, untracked: 2 } })],
     }),
     repo('encompass-platform-frontend', '/e/encompass-platform-frontend', 'dev', {
       worktrees: [wt('/e/worktrees/fe-1', 'test/wt-fe-1')],

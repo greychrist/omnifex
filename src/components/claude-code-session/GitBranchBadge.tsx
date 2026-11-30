@@ -1,14 +1,15 @@
 import * as React from 'react';
 import { GitBranch, Folder, GitCompare, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { GIT_CHANGED_STYLE, GIT_UNTRACKED_STYLE } from '@/lib/gitStatusStyle';
+import { GIT_FILE_STATUS_STYLE, GIT_STATUS_ORDER, hasGitChanges, summarizeGitCounts } from '@/lib/gitStatusStyle';
+import type { GitStatusCounts } from '@/lib/api';
+import { GitChangeCounts } from '@/components/shared/GitChangeCounts';
 import { Popover } from '@/components/ui/popover';
 import { ReadoutLabel } from '@/components/ui/readout-label';
 
 export interface GitBranchBadgeProps {
   name: string;
-  changed: number;
-  untracked: number;
+  counts: GitStatusCounts;
   color: string | null;
   isTrunk: boolean;
   path?: string;
@@ -38,8 +39,7 @@ function tildeHome(p: string): string {
 
 export const GitBranchBadge: React.FC<GitBranchBadgeProps> = ({
   name,
-  changed,
-  untracked,
+  counts,
   color,
   isTrunk,
   path,
@@ -57,9 +57,13 @@ export const GitBranchBadge: React.FC<GitBranchBadgeProps> = ({
   const display = size === 'bar' ? 'flex' : 'inline-flex';
   const [open, setOpen] = React.useState(false);
 
+  const summary = summarizeGitCounts(counts);
+  const dirty = hasGitChanges(counts);
   const titleParts = [`Git branch: ${name}`];
-  if (changed > 0) titleParts.push(`${changed} changed`);
-  if (untracked > 0) titleParts.push(`${untracked} untracked`);
+  if (summary.changed > 0) titleParts.push(`${summary.changed} changed`);
+  if (summary.added > 0) titleParts.push(`${summary.added} added`);
+  if (summary.deleted > 0) titleParts.push(`${summary.deleted} deleted`);
+  if (summary.untracked > 0) titleParts.push(`${summary.untracked} untracked`);
 
   const useColor = !isTrunk && color != null;
   const nearBlack = useColor && isNearBlack(color);
@@ -72,39 +76,24 @@ export const GitBranchBadge: React.FC<GitBranchBadgeProps> = ({
       : { backgroundColor: `${color}33`, color: color, borderColor: `${color}4d` }
     : undefined;
 
-  const counts = (
-    <>
-      {changed > 0 && (
-        <span className={cn("inline-flex items-center gap-0.5", GIT_CHANGED_STYLE.className)}>
-          <GIT_CHANGED_STYLE.Icon className="w-3 h-3" />
-          {changed}
-        </span>
-      )}
-      {untracked > 0 && (
-        <span className={cn("inline-flex items-center gap-0.5", GIT_UNTRACKED_STYLE.className)}>
-          <GIT_UNTRACKED_STYLE.Icon className="w-3 h-3" />
-          {untracked}
-        </span>
-      )}
-    </>
-  );
+  const countIcons = <GitChangeCounts counts={counts} />;
 
   const badgeContent = (
     <>
       <Icon className="w-3.5 h-3.5 shrink-0" />
       {label && <ReadoutLabel aria-hidden="true">{label}</ReadoutLabel>}
       <span className="truncate max-w-[24ch]">{name}</span>
-      {!asText && (changed > 0 || untracked > 0) && (
+      {!asText && dirty && (
         <span aria-hidden className="h-3 w-px bg-current opacity-40 mx-0.5" />
       )}
       {asText ? (
         // `!` on the border color beats the global `* { border-color }` reset.
-        (changed > 0 || untracked > 0) && (
+        dirty && (
           <span data-testid="change-counts" className="inline-flex items-center gap-1 rounded-sm border border-foreground/25! bg-foreground/10 px-1 font-normal">
-            {counts}
+            {countIcons}
           </span>
         )
-      ) : counts}
+      ) : countIcons}
     </>
   );
 
@@ -184,25 +173,22 @@ export const GitBranchBadge: React.FC<GitBranchBadgeProps> = ({
             <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">
               Changes
             </div>
-            {changed === 0 && untracked === 0 && !error ? (
+            {!dirty && !error ? (
               <div className="text-xs text-muted-foreground italic">Clean</div>
             ) : (
               <div className="flex flex-col gap-0.5 text-xs">
-                {changed > 0 && (
-                  <div className={cn("flex items-center gap-1.5", GIT_CHANGED_STYLE.className)}>
-                    <GIT_CHANGED_STYLE.Icon className="w-3 h-3" />
-                    <span>{changed} changed</span>
-                  </div>
-                )}
-                {untracked > 0 && (
-                  <div className={cn("flex items-center gap-1.5", GIT_UNTRACKED_STYLE.className)}>
-                    <GIT_UNTRACKED_STYLE.Icon className="w-3 h-3" />
-                    <span>{untracked} untracked</span>
-                  </div>
-                )}
+                {GIT_STATUS_ORDER.filter((kind) => counts[kind] > 0).map((kind) => {
+                  const { Icon, className } = GIT_FILE_STATUS_STYLE[kind];
+                  return (
+                    <div key={kind} data-testid="change-kind" className={cn("flex items-center gap-1.5", className)}>
+                      <Icon className="w-3 h-3" />
+                      <span>{counts[kind]} {kind}</span>
+                    </div>
+                  );
+                })}
               </div>
             )}
-            {onViewChanges && (changed > 0 || untracked > 0) && (
+            {onViewChanges && dirty && (
               <button
                 type="button"
                 onClick={() => { setOpen(false); onViewChanges(); }}

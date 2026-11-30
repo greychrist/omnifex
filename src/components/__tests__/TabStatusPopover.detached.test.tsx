@@ -170,13 +170,56 @@ describe('TabStatusPopover — where each session is open', () => {
     mockTabs = [{ id: 'tab-1', type: 'chat', order: 0, sessionId: 'mine' }];
     listTabStatuses.mockResolvedValueOnce([{
       tabId: 'tab-1', title: 'MyTab', sessionId: 'mine', status: 'idle', promptStatus: 'ready',
-      waitingFor: null, branch: null, filesChanged: 0, filesUntracked: 0, contextUsage: null,
+      waitingFor: null, branch: null, files: { modified: 0, added: 0, renamed: 0, deleted: 0, untracked: 0 }, contextUsage: null,
       mainTurnInFlight: false, activeAgents: 0, tasks: { total: 0, completed: 0, inFlight: false },
     }]);
     setDaemon([], []);
     await openPopover();
     await waitFor(() => { expect(screen.getByText('MyTab')).toBeTruthy(); });
     expect(screen.getByText('MyTab').closest('button')!.textContent).toContain('Open Here');
+  });
+});
+
+describe('TabStatusPopover — branch counts', () => {
+  it('counts additions and deletions apart from changes, as the branch status bar does', async () => {
+    mockTabs = [{ id: 'tab-1', type: 'chat', order: 0, sessionId: 'mine' }];
+    listTabStatuses.mockResolvedValueOnce([{
+      tabId: 'tab-1', title: 'MyTab', sessionId: 'mine', status: 'idle', promptStatus: 'ready',
+      waitingFor: null, branch: 'main', files: { modified: 2, added: 1, renamed: 0, deleted: 3, untracked: 1 },
+      contextUsage: null, mainTurnInFlight: false, activeAgents: 0, tasks: { total: 0, completed: 0, inFlight: false },
+    }]);
+    setDaemon([], []);
+    await openPopover();
+    await waitFor(() => { expect(screen.getByText('MyTab')).toBeTruthy(); });
+    const chip = screen.getByTitle('main');
+    const counts = Array.from(chip.querySelectorAll('[data-git-count]')).map((el) => [el.getAttribute('data-git-count'), el.textContent]);
+    expect(counts).toEqual([['changed', '2'], ['added', '1'], ['deleted', '3'], ['untracked', '1']]);
+  });
+
+  // jsdom has no layout: a flex item's min-width is its content, so without min-w-0 a long
+  // name pushes the chip, counts and all, out of the card instead of truncating.
+  it('wraps the counts under a long branch name rather than cutting either short', async () => {
+    mockTabs = [{ id: 'tab-1', type: 'chat', order: 0, sessionId: 'mine' }];
+    listTabStatuses.mockResolvedValueOnce([{
+      tabId: 'tab-1', title: 'MyTab', sessionId: 'mine', status: 'idle', promptStatus: 'ready',
+      waitingFor: null, branch: 'feat/PI-622-dashboard-folders-and-more', files: { modified: 9, added: 0, renamed: 0, deleted: 0, untracked: 0 },
+      contextUsage: null, mainTurnInFlight: false, activeAgents: 0, tasks: { total: 0, completed: 0, inFlight: false },
+    }]);
+    setDaemon([], []);
+    await openPopover();
+    await waitFor(() => { expect(screen.getByText('MyTab')).toBeTruthy(); });
+    const chip = screen.getByTitle('feat/PI-622-dashboard-folders-and-more');
+    const cls = (el: Element) => el.className.split(' ');
+    expect(cls(chip)).toEqual(expect.arrayContaining(['min-w-0', 'flex-wrap']));
+    const name = screen.getByText('feat/PI-622-dashboard-folders-and-more');
+    expect(cls(name)).toContain('truncate');
+    const nameLine = name.parentElement!;
+    expect(cls(nameLine)).toContain('min-w-0');
+    const countsLine = screen.getByTestId('tab-branch-counts');
+    expect(countsLine.parentElement).toBe(chip);
+    expect(nameLine.contains(countsLine)).toBe(false);
+    expect(cls(countsLine)).toContain('shrink-0');
+    expect(chip.querySelector('.w-px')).toBeNull();
   });
 });
 

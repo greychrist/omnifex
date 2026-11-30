@@ -204,22 +204,22 @@ describe('GitDiffOverlay', () => {
     // as the header path.
     it('re-reads the file list when refreshToken changes', async () => {
       listGitChangedFiles.mockResolvedValue([f('src/a.ts')]);
-      const { rerender, onClose } = renderOverlay({ refreshToken: 1 });
+      const { rerender, onClose } = renderOverlay({ refreshToken: '1' });
       await screen.findByText('a.ts');
 
       listGitChangedFiles.mockResolvedValue([f('src/a.ts'), f('src/c.ts')]);
       rerender(
-        <GitDiffOverlay projectPath="/p" onClose={onClose} refreshToken={2} />,
+        <GitDiffOverlay projectPath="/p" onClose={onClose} refreshToken="2" />,
       );
       expect(await screen.findByText('c.ts')).toBeTruthy();
     });
 
     it('does not re-read on an unrelated re-render', async () => {
       listGitChangedFiles.mockResolvedValue([f('src/a.ts')]);
-      const { rerender, onClose } = renderOverlay({ refreshToken: 1 });
+      const { rerender, onClose } = renderOverlay({ refreshToken: '1' });
       await screen.findByText('a.ts');
       rerender(
-        <GitDiffOverlay projectPath="/p" onClose={onClose} refreshToken={1} />,
+        <GitDiffOverlay projectPath="/p" onClose={onClose} refreshToken="1" />,
       );
       await waitFor(() => {
         expect(listGitChangedFiles).toHaveBeenCalledTimes(1);
@@ -231,13 +231,13 @@ describe('GitDiffOverlay', () => {
       getGitFileDiff.mockImplementation((_p: string, path: string) =>
         Promise.resolve(patchFor(path)),
       );
-      const { rerender, onClose } = renderOverlay({ refreshToken: 1 });
+      const { rerender, onClose } = renderOverlay({ refreshToken: '1' });
       await screen.findByText('new0-a.ts');
       fireEvent.click(screen.getByText('b.ts'));
       await screen.findByText('new0-b.ts');
 
       rerender(
-        <GitDiffOverlay projectPath="/p" onClose={onClose} refreshToken={2} />,
+        <GitDiffOverlay projectPath="/p" onClose={onClose} refreshToken="2" />,
       );
 
       expect(await screen.findByTestId('diff-header-path')).toHaveProperty(

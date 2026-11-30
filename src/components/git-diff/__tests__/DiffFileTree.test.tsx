@@ -4,7 +4,7 @@ import { render, cleanup, screen, fireEvent, within } from '@testing-library/rea
 
 import { DiffFileTree } from '@/components/git-diff/DiffFileTree';
 import type { GitChangedFile } from '@/lib/api';
-import { GIT_CHANGED_STYLE, GIT_UNTRACKED_STYLE } from '@/lib/gitStatusStyle';
+import { GIT_FILE_STATUS_STYLE, GIT_DELETED_STYLE, GIT_UNTRACKED_STYLE } from '@/lib/gitStatusStyle';
 
 afterEach(() => { cleanup(); });
 
@@ -30,12 +30,22 @@ describe('DiffFileTree', () => {
       expect(glyph.querySelector('svg')).toBeTruthy();
     });
 
-    it.each(['modified', 'added', 'deleted', 'renamed'] as const)(
-      'colors a %s file like the widget\'s changed count',
-      (status) => {
+    it('draws a deleted file as the red minus page, staged or not', () => {
+      renderTree([f('a.ts', { status: 'deleted' }), f('b.ts', { status: 'deleted', staged: true })]);
+      for (const label of ['deleted', 'deleted, staged']) {
+        const glyph = screen.getByLabelText(label);
+        expect(glyph.className).toContain(GIT_DELETED_STYLE.className);
+        expect(glyph.querySelector('svg')!.getAttribute('class')).toContain('lucide-file-minus');
+      }
+    });
+
+    it.each([['modified', 'text-git-modified'], ['renamed', 'text-git-modified'], ['added', 'text-git-added']] as const)(
+      'colors a %s file %s',
+      (status, color) => {
         renderTree([f('x.ts', { status })]);
         const glyph = screen.getByLabelText(status);
-        expect(glyph.className).toContain(GIT_CHANGED_STYLE.className);
+        expect(glyph.className).toContain(color);
+        expect(GIT_FILE_STATUS_STYLE[status].className).toBe(color);
         expect(glyph.querySelector('svg')).toBeTruthy();
       },
     );

@@ -32,7 +32,7 @@ function publish(messages: JsonlNode[], subagents: Subagent[]) {
     usePublishTabStatus({
       tabId: 'tab-1', title: 't', projectPath: '/p', sessionId: 'sess-1', sessionStarted: true, isStarting: false,
       turnRunning: false, hasError: false, messages, subagents, contextUsage: null,
-      branch: null, filesChanged: 0, filesUntracked: 0, pendingPermission: null,
+      branch: null, files: { modified: 0, added: 0, renamed: 0, deleted: 0, untracked: 0 }, pendingPermission: null,
     }),
   );
   return published[published.length - 1];

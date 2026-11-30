@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import { api, type SessionContextUsage, type TabStatusSummary } from '@/lib/api';
+import { api, type GitStatusCounts, type SessionContextUsage, type TabStatusSummary } from '@/lib/api';
 import type { JsonlNode } from '@/types/jsonl';
 import type { Subagent } from '@/lib/subagentStreams';
 import { getTaskList, summarizeTaskList } from '@/lib/taskList';
@@ -18,8 +18,7 @@ interface UsePublishTabStatusArgs {
   subagents: Subagent[];
   contextUsage: SessionContextUsage | null;
   branch: string | null;
-  filesChanged: number;
-  filesUntracked: number;
+  files: GitStatusCounts;
   pendingPermission: { toolName?: string } | null;
 }
 
@@ -36,8 +35,7 @@ export function usePublishTabStatus({
   subagents,
   contextUsage,
   branch,
-  filesChanged,
-  filesUntracked,
+  files,
   pendingPermission,
 }: UsePublishTabStatusArgs): void {
   const summary: TabStatusSummary = useMemo(() => {
@@ -89,8 +87,7 @@ export function usePublishTabStatus({
           }
         : null,
       branch,
-      filesChanged,
-      filesUntracked,
+      files,
       status,
       waitingFor,
       updatedAt: Date.now(),
@@ -108,8 +105,7 @@ export function usePublishTabStatus({
     subagents,
     contextUsage,
     branch,
-    filesChanged,
-    filesUntracked,
+    files,
     pendingPermission,
   ]);
 

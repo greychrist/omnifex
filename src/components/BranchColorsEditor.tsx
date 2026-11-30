@@ -4,6 +4,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { ColorSwatchGrid, SWATCHES } from '@/components/ui/ColorSwatchGrid';
 import { GitBranchBadge } from '@/components/claude-code-session/GitBranchBadge';
 import { resolveBranchColors } from '@/lib/branchColors';
+import { NO_GIT_CHANGES } from '@/lib/gitStatusStyle';
 import { Pencil, Plus, Trash2, Check, X } from 'lucide-react';
 import { api, type BranchColor } from '@/lib/api';
 import { fireAndLog } from "@/lib/fireAndLog";
@@ -103,8 +104,7 @@ export const BranchColorsEditor: React.FC<BranchColorsEditorProps> = ({ repoPath
             <div key={row.id} className="flex items-center gap-2">
               <GitBranchBadge
                 name={row.branch_name}
-                changed={0}
-                untracked={0}
+                counts={NO_GIT_CHANGES}
                 color={preview.colors[row.branch_name] ?? row.color}
                 isTrunk={preview.trunkBlack.has(row.branch_name)}
               />

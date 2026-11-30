@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import { execFile } from 'node:child_process';
 
 import { gitBinary } from './git-binary';
+import { countByStatus, emptyChangedFileCounts, parsePorcelainV1Z, type ChangedFileCounts } from './git-diff';
 
 export interface GitWatcherDeps {
   sendToRenderer: (channel: string, ...args: unknown[]) => void;
@@ -120,32 +121,9 @@ function readBranch(gitdir: string | null): string | null {
   return null;
 }
 
-interface StatusCounts {
-  changed: number;
-  untracked: number;
-}
-
-interface StatusReadResult extends StatusCounts {
+interface StatusReadResult {
+  counts: ChangedFileCounts;
   error: string | null;
-}
-
-function parsePorcelainV1Z(buf: string): StatusCounts {
-  // Renames/copies (R/C) carry an extra `<orig-path>\0` field that must be skipped.
-  let changed = 0;
-  let untracked = 0;
-  const tokens = buf.split('\0');
-  let i = 0;
-  while (i < tokens.length) {
-    const tok = tokens[i];
-    if (!tok) { i++; continue; }
-    if (tok.length < 3) { i++; continue; }
-    const xy = tok.slice(0, 2);
-    if (xy === '??') untracked++;
-    else if (xy !== '!!') changed++;
-    if (xy.startsWith('R') || xy.startsWith('C')) i += 2;
-    else i += 1;
-  }
-  return { changed, untracked };
 }
 
 function readStatusCounts(
@@ -153,7 +131,7 @@ function readStatusCounts(
   gitdir: string | null,
   timeoutMs?: number,
 ): Promise<StatusReadResult> {
-  if (!gitdir) return Promise.resolve({ changed: 0, untracked: 0, error: null });
+  if (!gitdir) return Promise.resolve({ counts: emptyChangedFileCounts(), error: null });
   return new Promise((resolve) => {
     execFile(
       gitBinary(),
@@ -172,11 +150,10 @@ function readStatusCounts(
             ? `git status timed out after ${timeoutMs}ms`
             // eslint-disable-next-line @typescript-eslint/prefer-optional-chain -- preserved for readability; auto-fix would obscure null-guard intent.
             : (stderr && stderr.toString().trim()) || (err.message || 'git status failed');
-          resolve({ changed: 0, untracked: 0, error: msg });
+          resolve({ counts: emptyChangedFileCounts(), error: msg });
           return;
         }
-        const counts = parsePorcelainV1Z(stdout);
-        resolve({ ...counts, error: null });
+        resolve({ counts: countByStatus(parsePorcelainV1Z(stdout)), error: null });
       },
     );
   });
@@ -214,8 +191,7 @@ function resolveCommondir(projectPath: string, gitdir: string): Promise<string> 
 export interface PathSnapshot {
   path: string;
   branch: string | null;
-  changed: number;
-  untracked: number;
+  counts: ChangedFileCounts;
   error: string | null;
 }
 
@@ -308,29 +284,31 @@ async function readPathSnapshot(
 ): Promise<PathSnapshot> {
   // Check first: spawning git into a missing cwd reports "spawn git ENOENT".
   if (!fs.existsSync(p)) {
-    return { path: p, branch: branchHint, changed: 0, untracked: 0, error: 'Folder no longer exists' };
+    return { path: p, branch: branchHint, counts: emptyChangedFileCounts(), error: 'Folder no longer exists' };
   }
   try {
     const branch = readBranch(gitdir);
-    const { changed, untracked, error } = await readStatusCounts(p, gitdir, timeoutMs);
-    return { path: p, branch: branch ?? branchHint, changed, untracked, error };
+    const { counts, error } = await readStatusCounts(p, gitdir, timeoutMs);
+    return { path: p, branch: branch ?? branchHint, counts, error };
   } catch (err) {
     return {
       path: p,
       branch: branchHint,
-      changed: 0,
-      untracked: 0,
+      counts: emptyChangedFileCounts(),
       error: err instanceof Error ? err.message : String(err),
     };
   }
+}
+
+function countsEqual(a: ChangedFileCounts, b: ChangedFileCounts): boolean {
+  return (Object.keys(a) as (keyof ChangedFileCounts)[]).every((k) => a[k] === b[k]);
 }
 
 function pathSnapshotEqual(a: PathSnapshot, b: PathSnapshot): boolean {
   return (
     a.path === b.path &&
     a.branch === b.branch &&
-    a.changed === b.changed &&
-    a.untracked === b.untracked &&
+    countsEqual(a.counts, b.counts) &&
     a.error === b.error
   );
 }
@@ -361,7 +339,7 @@ function realpathOr(p: string): string {
   }
 }
 
-const emptyReading = (p: string): PathSnapshot => ({ path: p, branch: null, changed: 0, untracked: 0, error: null });
+const emptyReading = (p: string): PathSnapshot => ({ path: p, branch: null, counts: emptyChangedFileCounts(), error: null });
 
 const SESSION_REFRESH_DEBOUNCE_MS = 80;
 

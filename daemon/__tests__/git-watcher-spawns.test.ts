@@ -265,8 +265,8 @@ describe('git watcher — process churn', () => {
     w.setVisible(b.watchId, true);
     await settle();
     expect(statusCalls()).toBe(1);
-    const last = send.mock.calls.filter((c) => c[0] === `session-git-changed:${b.watchId}`).at(-1)?.[1] as { repos: { root: { changed: number } }[] };
-    expect(last.repos[0].root.changed).toBe(1);
+    const last = send.mock.calls.filter((c) => c[0] === `session-git-changed:${b.watchId}`).at(-1)?.[1] as { repos: { root: { counts: { added: number } } }[] };
+    expect(last.repos[0].root.counts.added).toBe(1);
     w.disposeAll();
   });
 
@@ -293,7 +293,7 @@ describe('git watcher — process churn', () => {
     gitCalls.length = 0;
     const b = await w.start(repo);
     expect(statusCalls()).toBe(1);
-    expect(b.snapshot.repos[0].root.untracked).toBe(1);
+    expect(b.snapshot.repos[0].root.counts.untracked).toBe(1);
     w.disposeAll();
   });
 

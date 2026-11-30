@@ -124,6 +124,7 @@ import { useRenderProfile } from "@/hooks/useRenderProfile";
 import { useTabContext } from "@/contexts/TabContext";
 import { SessionPersistenceService } from "@/services/sessionPersistence";
 import { clearInflightBuffer } from "@/lib/inflightCoalescer";
+import { GIT_STATUS_ORDER, NO_GIT_CHANGES } from "@/lib/gitStatusStyle";
 import { useTabSession, useClaudeSessionStore, useTabSessionTitle } from "@/stores/claudeSessionStore";
 import type { PermissionRequestPayload, PermissionSuggestion } from "@/lib/types/permissionRequest";
 
@@ -545,7 +546,7 @@ export const AgentSession: React.FC<AgentSessionProps> = ({
   const diffReading = diffTarget
     ? gitRepos.flatMap((r) => [r.root, ...r.worktrees]).find((p) => p.path === diffTarget.path) ?? null
     : null;
-  const gitRefreshToken = (diffReading?.changed ?? 0) * 1000 + (diffReading?.untracked ?? 0);
+  const gitRefreshToken = diffReading ? GIT_STATUS_ORDER.map((k) => diffReading.counts[k]).join(',') : '';
   const gitWatchErrors = useMemo(() => {
     const out: { label: string; error: string }[] = [];
     for (const repo of gitRepos) {
@@ -1379,8 +1380,7 @@ export const AgentSession: React.FC<AgentSessionProps> = ({
     subagents,
     contextUsage,
     branch: gitStatus?.branch ?? null,
-    filesChanged: gitStatus?.changed ?? 0,
-    filesUntracked: gitStatus?.untracked ?? 0,
+    files: gitStatus?.counts ?? NO_GIT_CHANGES,
     pendingPermission,
   });
 

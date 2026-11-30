@@ -24,6 +24,11 @@ export type ChangedFileStatus =
   | 'renamed'
   | 'untracked';
 
+export type ChangedFileCounts = Record<ChangedFileStatus, number>;
+
+export const emptyChangedFileCounts = (): ChangedFileCounts =>
+  ({ modified: 0, added: 0, renamed: 0, deleted: 0, untracked: 0 });
+
 export interface ChangedFile {
   path: string;
   status: ChangedFileStatus;
@@ -66,7 +71,7 @@ function statusFor(xy: string): ChangedFileStatus {
 }
 
 /** Rename/copy entries carry a second NUL field; skipping it mis-attributes every later file. */
-function parsePorcelainV1Z(buf: string): ChangedFile[] {
+export function parsePorcelainV1Z(buf: string): ChangedFile[] {
   const out: ChangedFile[] = [];
   const tokens = buf.split('\0');
   let i = 0;
@@ -91,6 +96,12 @@ function parsePorcelainV1Z(buf: string): ChangedFile[] {
     i += isRenameOrCopy ? 2 : 1;
   }
   return out;
+}
+
+export function countByStatus(files: ChangedFile[]): ChangedFileCounts {
+  const counts = emptyChangedFileCounts();
+  for (const f of files) counts[f.status]++;
+  return counts;
 }
 
 export async function listChangedFiles(

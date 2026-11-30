@@ -20,7 +20,7 @@ export interface GitDiffOverlayProps {
   projectPath: string;
   label?: string;
   onClose: () => void;
-  refreshToken?: number;
+  refreshToken?: string;
   className?: string;
 }
 
@@ -37,7 +37,7 @@ export const GitDiffOverlay: React.FC<GitDiffOverlayProps> = ({
   projectPath,
   label,
   onClose,
-  refreshToken = 0,
+  refreshToken = '',
   className,
 }) => {
   const [files, setFiles] = useState<Load<GitChangedFile[]>>({ state: "loading" });

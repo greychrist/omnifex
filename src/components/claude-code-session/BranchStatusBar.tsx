@@ -73,8 +73,7 @@ function RepoCapsule({ repo, fullName, displayName, columns, pins, onViewChanges
               icon={isMain ? GitBranch : FolderGit2}
               label={isMain ? 'branch' : 'worktree'}
               name={name}
-              changed={c.changed}
-              untracked={c.untracked}
+              counts={c.counts}
               color={colors.colors[name] ?? null}
               isTrunk={colors.trunkBlack.has(name)}
               path={c.path}

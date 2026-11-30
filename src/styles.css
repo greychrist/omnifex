@@ -275,8 +275,10 @@ html {
   --color-muted-foreground: oklch(0.65 0.01 240);
   --color-accent: oklch(0.18 0.01 240);
   --color-accent-foreground: oklch(0.95 0.01 240);
-  --color-git-changed: oklch(0.765 0.177 163.223);
+  --color-git-modified: oklch(0.707 0.165 254.624);
+  --color-git-added: oklch(0.765 0.177 163.223);
   --color-git-untracked: oklch(0.879 0.169 91.605);
+  --color-git-deleted: oklch(0.704 0.191 22.216);
   --color-destructive: oklch(0.6 0.2 25);
   --color-destructive-foreground: oklch(0.98 0.01 240);
   --color-border: oklch(0.20 0.01 240);
@@ -348,8 +350,10 @@ html {
   --color-muted-foreground: oklch(0.45 0.01 240);
   --color-accent: oklch(0.94 0.01 240);
   --color-accent-foreground: oklch(0.12 0.01 240);
-  --color-git-changed: oklch(0.508 0.118 165.612);
+  --color-git-modified: oklch(0.488 0.243 264.376);
+  --color-git-added: oklch(0.508 0.118 165.612);
   --color-git-untracked: oklch(0.555 0.163 48.998);
+  --color-git-deleted: oklch(0.505 0.213 27.518);
   --color-destructive: oklch(0.6 0.2 25);
   --color-destructive-foreground: oklch(0.98 0.01 240);
   --color-border: oklch(0.90 0.01 240);

@@ -6,10 +6,11 @@ import { GitBranchBadge } from '@/components/claude-code-session/GitBranchBadge'
 
 afterEach(() => { cleanup(); });
 
+const clean = { modified: 0, added: 0, renamed: 0, deleted: 0, untracked: 0 };
+
 const base = {
   name: 'main',
-  changed: 2,
-  untracked: 1,
+  counts: { ...clean, modified: 2, untracked: 1 },
   color: null,
   isTrunk: true,
   path: '/repo',
@@ -42,7 +43,7 @@ describe('GitBranchBadge — view changes', () => {
   });
 
   it('offers nothing when the working tree is clean', () => {
-    render(<GitBranchBadge {...base} changed={0} untracked={0} onViewChanges={vi.fn()} />);
+    render(<GitBranchBadge {...base} counts={clean} onViewChanges={vi.fn()} />);
     openPopover();
     expect(screen.queryByRole('button', { name: /view changes/i })).toBeNull();
   });
@@ -111,7 +112,12 @@ describe('GitBranchBadge — text variant', () => {
     expect(b.querySelector('.w-px')).toBeNull();
   });
 
-  it('holds both counts in one small badge', () => {
+  it('names deletions in the tooltip apart from changes', () => {
+    render(<GitBranchBadge {...base} counts={{ ...clean, modified: 1, added: 1, deleted: 2, untracked: 3 }} />);
+    expect(screen.getByRole('button').getAttribute('title')).toBe('Git branch: main · 1 changed · 1 added · 2 deleted · 3 untracked');
+  });
+
+  it('holds the counts in one small badge', () => {
     render(<GitBranchBadge {...base} variant="text" />);
     const badge = screen.getByTestId('change-counts');
     expect(badge.className).toContain('rounded-sm');
@@ -128,8 +134,15 @@ describe('GitBranchBadge — text variant', () => {
     expect(cls.some((c) => /^border-foreground\/\d+!$/.test(c))).toBe(true);
   });
 
+  it('adds the red deletion count to the badge', () => {
+    render(<GitBranchBadge {...base} counts={{ ...clean, modified: 1, deleted: 2 }} variant="text" />);
+    const deleted = screen.getByTestId('change-counts').querySelector('[data-git-count="deleted"]')!;
+    expect(deleted.textContent).toBe('2');
+    expect(deleted.className).toContain('text-git-deleted');
+  });
+
   it('shows no count badge for a clean checkout', () => {
-    render(<GitBranchBadge {...base} changed={0} untracked={0} variant="text" />);
+    render(<GitBranchBadge {...base} counts={clean} variant="text" />);
     expect(screen.queryByTestId('change-counts')).toBeNull();
   });
 
@@ -152,6 +165,36 @@ describe('GitBranchBadge — popover', () => {
     openPopover();
     expect(screen.getByText('Changes')).toBeTruthy();
     expect(screen.queryByText(/working tree/i)).toBeNull();
+  });
+
+  it('lists every kind of change in the diff list\'s own icon and color', () => {
+    render(<GitBranchBadge {...base} counts={{ modified: 3, added: 1, renamed: 1, deleted: 2, untracked: 4 }} />);
+    openPopover();
+    const rows = [
+      ['3 modified', 'text-git-modified', 'lucide-file-pen'],
+      ['1 added', 'text-git-added', 'lucide-file-plus'],
+      ['1 renamed', 'text-git-modified', 'lucide-file-input'],
+      ['2 deleted', 'text-git-deleted', 'lucide-file-minus'],
+      ['4 untracked', 'text-git-untracked', 'lucide-file-plus'],
+    ];
+    const shown = screen.getAllByTestId('change-kind');
+    expect(shown.map((r) => r.textContent)).toEqual(rows.map(([t]) => t));
+    shown.forEach((row, i) => {
+      expect(row.className).toContain(rows[i][1]);
+      expect(row.querySelector('svg')!.getAttribute('class')).toContain(rows[i][2]);
+    });
+  });
+
+  it('leaves a kind with no files off the list', () => {
+    render(<GitBranchBadge {...base} counts={{ ...clean, deleted: 1 }} />);
+    openPopover();
+    expect(screen.getAllByTestId('change-kind').map((r) => r.textContent)).toEqual(['1 deleted']);
+  });
+
+  it('offers to view a checkout whose only change is a deletion', () => {
+    render(<GitBranchBadge {...base} counts={{ ...clean, deleted: 1 }} onViewChanges={vi.fn()} />);
+    openPopover();
+    expect(screen.getByRole('button', { name: /view changes/i })).toBeTruthy();
   });
 });
 

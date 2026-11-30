@@ -4,7 +4,8 @@ import { Atom, GitBranch, Activity, Bot, ListChecks, Database, Copy, Check, Unpl
 import { api, type TabStatusSummary } from '@/lib/api';
 import { useTabContext } from '@/contexts/TabContext';
 import { cn } from '@/lib/utils';
-import { GIT_CHANGED_STYLE, GIT_UNTRACKED_STYLE } from '@/lib/gitStatusStyle';
+import { hasGitChanges } from '@/lib/gitStatusStyle';
+import { GitChangeCounts } from '@/components/shared/GitChangeCounts';
 import { TITLEBAR_LABEL } from '@/lib/titlebar';
 import { TooltipSimple } from '@/components/ui/tooltip-modern';
 import { resolveBranchColors } from '@/lib/branchColors';
@@ -164,27 +165,19 @@ const TabStatusCard: React.FC<TabStatusCardProps> = ({ summary, branchColor, bra
             <HeaderLabel className="inline-block w-28 shrink-0">Current Branch:</HeaderLabel>
             <span
               className={cn(
-                'inline-flex items-center gap-1 px-2 py-0.5 rounded border text-xs font-mono font-medium max-w-full',
+                'inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 px-2 py-0.5 rounded border text-xs font-mono font-medium min-w-0 max-w-full',
                 branchIsTrunk && 'bg-black text-white border-black',
               )}
               style={branchStyle}
               title={summary.branch}
             >
-              <GitBranch className="w-3 h-3 shrink-0" />
-              <span className="truncate">{summary.branch}</span>
-              {(summary.filesChanged > 0 || summary.filesUntracked > 0) && (
-                <span aria-hidden className="h-3 w-px bg-current opacity-40 mx-0.5" />
-              )}
-              {summary.filesChanged > 0 && (
-                <span className={cn("inline-flex items-center gap-0.5", GIT_CHANGED_STYLE.className)}>
-                  <GIT_CHANGED_STYLE.Icon className="w-3 h-3" />
-                  {summary.filesChanged}
-                </span>
-              )}
-              {summary.filesUntracked > 0 && (
-                <span className={cn("inline-flex items-center gap-0.5", GIT_UNTRACKED_STYLE.className)}>
-                  <GIT_UNTRACKED_STYLE.Icon className="w-3 h-3" />
-                  {summary.filesUntracked}
+              <span className="flex min-w-0 items-center gap-1">
+                <GitBranch className="w-3 h-3 shrink-0" />
+                <span className="truncate">{summary.branch}</span>
+              </span>
+              {hasGitChanges(summary.files) && (
+                <span data-testid="tab-branch-counts" className="inline-flex shrink-0 items-center gap-1">
+                  <GitChangeCounts counts={summary.files} />
                 </span>
               )}
             </span>

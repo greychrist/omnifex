@@ -683,7 +683,7 @@ describe('ipc handlers — dispatch to services', () => {
   });
 
   it('start_session_git_watch forwards the project path and returns the service result', async () => {
-    const snap = { project: { path: '/tmp/x', branch: 'main', changed: 0, untracked: 0, error: null }, worktrees: [] };
+    const snap = { project: { path: '/tmp/x', branch: 'main', counts: { modified: 0, added: 0, renamed: 0, deleted: 0, untracked: 0 }, error: null }, worktrees: [] };
     services.gitWatcher.startSession.mockResolvedValueOnce({ watchId: 'w-1', snapshot: snap });
     const result = await invoke(handlers, 'start_session_git_watch', { projectPath: '/tmp/x' });
     expect(result).toEqual({ watchId: 'w-1', snapshot: snap });
@@ -714,7 +714,7 @@ describe('ipc handlers — dispatch to services', () => {
   });
 
   it('reconnect_session_git_watch routes through the service', async () => {
-    const snap = { project: { path: '/tmp/x', branch: 'main', changed: 0, untracked: 0, error: null }, worktrees: [] };
+    const snap = { project: { path: '/tmp/x', branch: 'main', counts: { modified: 0, added: 0, renamed: 0, deleted: 0, untracked: 0 }, error: null }, worktrees: [] };
     services.gitWatcher.reconnectSession.mockResolvedValueOnce(snap);
     const result = await invoke(handlers, 'reconnect_session_git_watch', { watchId: 'w-1' });
     expect(result).toEqual(snap);
