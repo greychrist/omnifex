@@ -5,6 +5,16 @@ All notable changes to OmniFex (formerly GreyChrist) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.60] — 2026-11-30
+
+### Changed
+
+- Uncommitted changes are counted by kind, each in its own icon and color: edited or renamed files in blue, added in green, deleted in red, untracked in amber. The git bar and the session's tab status show the four counts; a branch's popover lists modified, added, renamed, deleted and untracked separately; and the diff viewer's file list marks a deleted file with a red minus page. A deletion used to be one more "changed" file everywhere but the file list. Changed lines in the diff itself keep their green and red.
+
+### Fixed
+
+- A long branch name in the tab status popover no longer pushes its change counts out of the card. The counts drop to a second line under the name when both do not fit.
+
 ## [0.5.59] — 2026-11-25
 
 ### Added
