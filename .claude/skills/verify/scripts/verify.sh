@@ -2,7 +2,7 @@
 # OmniFex verification gate. Stops at the first failing gate and keeps every
 # log so a failure is replayed from disk instead of re-run (re-running
 # resamples flakes).
-#   bash verify.sh          # check → lint → build → test:coverage → test:swift → coverage:areas
+#   bash verify.sh          # check → lint → build → test:coverage → coverage:diff → test:swift → coverage:areas
 #   bash verify.sh --quick  # check → lint → test → test:swift
 # lint fails on errors only; warnings are reported, not gated.
 ROOT=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
@@ -40,13 +40,14 @@ gate lint lint || exit 1
 if [ "${1:-}" = "--quick" ]; then
   gate test test && gate swift test:swift
 else
-  gate build build && gate coverage test:coverage && gate swift test:swift
+  gate build build && gate coverage test:coverage && gate diff-coverage coverage:diff && gate swift test:swift
 fi
 rc=$status
 
 if [ $rc = 0 ] && [ "${1:-}" != "--quick" ]; then
   echo "== coverage summary"
   grep -E '^All files' "$LOGDIR/coverage.log" | sed 's/^/      /'
+  sed 's/^/      /' "$LOGDIR/diff-coverage.log"
   echo "== npm run coverage:areas"
   npm run coverage:areas 2>&1 | tail -n 30 | sed 's/^/      /'
 fi

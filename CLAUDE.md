@@ -357,9 +357,12 @@ Other account rules:
   down by area and ranks files by uncovered LINES rather than percentage. Use
   it before concluding coverage is "low" — a 400-line file at 14% outweighs
   twenty small files at 0%, and the summary line cannot show that.
-- Coverage is reported, not gated. See the comment in `vitest.config.ts`:
-  hard thresholds used to trip release builds on diffs that barely moved the
-  number, and there is no CI to enforce against.
+- Repo-wide coverage is reported, not gated: hard thresholds used to trip
+  release builds on diffs that barely moved the number.
+- **Changed lines are gated.** `npm run coverage:diff` (part of `verify`)
+  fails when under 80% of the instrumented lines changed since the merge-base
+  with `main` are covered. Only Greg waives it, explicitly and per change
+  (`OMNIFEX_COVERAGE_DISPENSATION=1`, uncovered lines named in the report).
 - `src/components` is the standing gap (~65%). Two things there are genuinely
   low-value to chase and should not be padded for the metric: `src/lib/api.ts`,
   ~3,600 lines of one-line IPC wrappers already guarded by

@@ -14,7 +14,7 @@ bash ${CLAUDE_SKILL_DIR}/scripts/verify.sh $ARGUMENTS
 ```
 
 - Default: `npm run check` → `npm run lint` → `npm run build` → `npm run test:coverage` →
-  `npm run test:swift` → `npm run coverage:areas`, stopping at the first
+  `npm run coverage:diff` → `npm run test:swift` → `npm run coverage:areas`, stopping at the first
   failure.
 - `--quick`: `npm run check` → `npm run lint` → `npm test` → `npm run test:swift`. Fine during
   implementation; use the default before claiming full verification.
@@ -31,8 +31,13 @@ bash ${CLAUDE_SKILL_DIR}/scripts/verify.sh $ARGUMENTS
 ## Report
 
 - Each gate: PASS or FAIL, with the failing output for a FAIL.
+- Diff coverage: at least 80% of the instrumented lines changed since the merge-base with
+  `main` (committed and uncommitted) must be covered. A FAIL lists each file's uncovered
+  lines; write the missing tests. Only Greg can waive it, in so many words, for a named
+  change: then rerun with `OMNIFEX_COVERAGE_DISPENSATION=1` and name the uncovered lines in
+  the report. `OMNIFEX_COVERAGE_BASE` picks a base other than `main`.
 - Coverage: the `All files` line and the per-area breakdown. Target is 80%
-  lines repo-wide; flag any touched module below it. The per-area numbers
+  lines repo-wide, reported, not gated; flag any touched module below it. The per-area numbers
   matter more than the blend, which hides which population is short.
 - If a gate cannot run (missing tooling), say exactly which and why. Node 26,
   npm and Xcode's Swift are the requirements.

@@ -27,7 +27,9 @@ export default defineConfig({
     outputFile: { json: './.vitest/last-run.json' },
     coverage: {
       provider: 'v8',
-      reporter: ['text', 'html', 'json-summary'],
+      reporter: ['text', 'html', 'json-summary', 'lcov'],
+      // Vitest 4 reports only files a test loaded; without include, a file no test imports is invisible to coverage.
+      include: ['src/**/*.{ts,tsx}', 'daemon/**/*.ts'],
       exclude: [
         'daemon/__tests__/**',
         // Thin stdio entry over the tested mcp-tools.ts.
