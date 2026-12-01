@@ -479,6 +479,22 @@ describe('deriveSubagents', () => {
     expect(subs[0].latest?.totalTokens).toBe(42060);
   });
 
+  // CLI 2.1.333: a subagent that finished a turn but waits on agents it started is not done.
+  it('keeps a subagent running through a waiting_on_agents notification', () => {
+    const waiting = taskNotification(TOOL_USE_ID, 'completed', 'Started two helpers');
+    ((waiting as unknown as { raw: Record<string, unknown> }).raw).waiting_on_agents = true;
+    const subs = deriveSubagents([
+      agentToolUse(TOOL_USE_ID),
+      taskStarted(TOOL_USE_ID),
+      waiting,
+      taskStarted(TOOL_USE_ID),
+      taskProgress(TOOL_USE_ID, 'merging helper reports'),
+    ]);
+    expect(subs[0].status).toBe('running');
+    expect(subs[0].summary).toBeUndefined();
+    expect(subs[0].latest?.description).toBe('merging helper reports');
+  });
+
   it('marks failed on task_notification(status=failed)', () => {
     const subs = deriveSubagents([
       agentToolUse(TOOL_USE_ID),

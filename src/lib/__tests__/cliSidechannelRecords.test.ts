@@ -28,6 +28,18 @@ describe('isCliSidechannelRecord', () => {
     ).toBe(true);
   });
 
+  // CLI 2.1.333: auto mode's consecutive/total classifier denials, restored on resume; `last-wins`.
+  it('recognises denial-counts', () => {
+    expect(
+      isCliSidechannelRecord({
+        type: 'denial-counts',
+        consecutive: 0,
+        total: 2,
+        sessionId: '39eddbbf-781f-4758-b58e-af2d408ea20f',
+      }),
+    ).toBe(true);
+  });
+
   // CLI 2.1.318: whether the session runs in Code Mode; not in the merge map.
   it('recognises repl-mode', () => {
     expect(

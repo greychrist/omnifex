@@ -6,6 +6,7 @@
  */
 export const CLI_SIDECHANNEL_RECORD_TYPES: ReadonlySet<string> = new Set([
   'atis-latch',
+  'denial-counts',
   'tools-used',
   'isolation-latch',
   'mode',

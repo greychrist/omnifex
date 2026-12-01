@@ -34,6 +34,10 @@ export function filterDisplayableMessages(messages: JsonlNode[]): JsonlNode[] {
       return false;
     }
 
+    if (message.kind === "system" && isEmptyPluginRow(message.raw)) {
+      return false;
+    }
+
     // Attachments with no ledger summary render nothing, and an empty row still takes padding.
     if (message.kind === "attachment") {
       const att = (message.raw as { attachment?: Record<string, unknown> }).attachment;
@@ -140,4 +144,9 @@ export function filterDisplayableMessages(messages: JsonlNode[]): JsonlNode[] {
     }
     return true;
   });
+}
+
+function isEmptyPluginRow(raw: unknown): boolean {
+  const r = raw as { content?: unknown; pluginRow?: unknown };
+  return r.content === '' && typeof r.pluginRow === 'object' && r.pluginRow !== null;
 }

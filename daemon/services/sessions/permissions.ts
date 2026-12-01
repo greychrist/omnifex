@@ -388,6 +388,7 @@ export function createPermissionRequestHandler(
       display_name?: string;
       description?: string;
       suppress_always_allow_rule?: boolean;
+      managed_rules_only?: boolean;
       requires_user_interaction?: boolean;
     };
     const toolName = rawPayload.tool_name ?? 'unknown';
@@ -422,7 +423,10 @@ export function createPermissionRequestHandler(
 
     // Withhold our fallback rule too: for an MCP tool it is the bare whole-tool allow this flag prevents. Keep the CLI's suggestions.
     const cliSuppressed = rawPayload.suppress_always_allow_rule === true;
-    const suggestions = cliSuppressed
+    const managedRulesOnly = rawPayload.managed_rules_only === true;
+    const suggestions = managedRulesOnly
+      ? rawPayload.permission_suggestions?.filter((s) => s.type !== 'addRules')
+      : cliSuppressed
       ? rawPayload.permission_suggestions
       : withDefaultRuleSuggestion(
           rawPayload.permission_suggestions,
@@ -434,7 +438,7 @@ export function createPermissionRequestHandler(
     // No CLI rule for Bash means none would allow it again: offer allow-once, never a bare `Bash` rule.
     const noBashRule =
       toolName === 'Bash' && !directoryGrant && !hasRuleSuggestion(suggestions);
-    const suppressAlwaysAllowRule = cliSuppressed || noBashRule;
+    const suppressAlwaysAllowRule = cliSuppressed || managedRulesOnly || noBashRule;
 
     const payload = {
       type: 'permission_request',

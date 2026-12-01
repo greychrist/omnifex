@@ -208,3 +208,66 @@ describe('Bash ask with no rule from the CLI', () => {
     expect(payload.suppress_always_allow_rule).toBeUndefined();
   });
 });
+
+// CLI 2.1.333 describe: with allowManagedPermissionRulesOnly on, "offer none of the rules in permission_suggestions".
+describe('managed_rules_only', () => {
+  const cliRule = {
+    type: 'addRules',
+    rules: [{ toolName: 'Bash', ruleContent: 'npm run build:*' }],
+    behavior: 'allow',
+    destination: 'localSettings',
+  };
+  const setMode = { type: 'setMode', mode: 'acceptEdits', destination: 'session' };
+
+  it("drops the CLI's rules, keeps its other suggestions and withholds the standing row", () => {
+    const { fn, sendToRenderer } = handlerHarness();
+    fn(
+      req({
+        tool_name: 'Bash',
+        input: { command: 'npm run build' },
+        tool_use_id: 'tu-m1',
+        managed_rules_only: true,
+        permission_suggestions: [cliRule, setMode],
+      }),
+    );
+    const payload = rendererPayload(sendToRenderer);
+    expect(payload.permission_suggestions).toEqual([setMode]);
+    expect(payload.suppress_always_allow_rule).toBe(true);
+  });
+
+  it('invents no fallback rule', () => {
+    const { fn, sendToRenderer } = handlerHarness();
+    fn(
+      req({
+        tool_name: 'Edit',
+        input: { file_path: '/Users/test/proj/src/a.ts' },
+        tool_use_id: 'tu-m2',
+        managed_rules_only: true,
+        permission_suggestions: [cliRule],
+      }),
+    );
+    expect(hasRuleSuggestion(rendererPayload(sendToRenderer).permission_suggestions)).toBe(false);
+  });
+});
+
+describe('managed_rules_only with a folder ask', () => {
+  it('still offers the folder grant: it adds a directory, not a rule', () => {
+    const { fn, sendToRenderer } = handlerHarness();
+    fn(
+      req({
+        tool_name: 'Bash',
+        input: { command: 'touch /tmp/x/y' },
+        tool_use_id: 'tu-m3',
+        blocked_path: '/tmp/x/y',
+        managed_rules_only: true,
+        permission_suggestions: [
+          { type: 'addRules', rules: [{ toolName: 'Bash', ruleContent: 'touch:*' }], behavior: 'allow', destination: 'localSettings' },
+          { type: 'addDirectories', directories: ['/tmp/x'], destination: 'session' },
+        ],
+      }),
+    );
+    const payload = rendererPayload(sendToRenderer) as { directory_grant?: string[]; permission_suggestions?: unknown[] };
+    expect(payload.directory_grant).toEqual(['/tmp/x']);
+    expect(hasRuleSuggestion(payload.permission_suggestions)).toBe(false);
+  });
+});

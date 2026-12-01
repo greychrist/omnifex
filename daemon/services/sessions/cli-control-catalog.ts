@@ -40,6 +40,21 @@ export const CLI_CONTROL_REQUESTS: Readonly<Record<string, CliControlEntry>> = {
   // Not an SDK method: CLI-internal.
   prompt_draft_activity: { status: 'wired', note: 'Composer typing hint (src/lib/promptDraftActivity.ts).' },
   cancel_async_message: { status: 'planned', params: '{message_uuid}', note: 'Withdraw a queued prompt before the CLI takes it.' },
+  update_queued_message: {
+    status: 'planned',
+    params: '{message_uuid, priority?, before_message_uuid?}',
+    note: 'Reorder or reprioritize a queued prompt. Flag-gated: only when init advertises update_queued_message_v1.',
+  },
+  decide_held_peer_message: {
+    status: 'planned',
+    params: '{hold_id, decision, always?}',
+    note: 'Deliver or drop a held message from another session; pairs with the stdout peer_message_hold frame. Only for a person\'s press.',
+  },
+  set_peer_delivery: {
+    status: 'planned',
+    params: '{shows_held_messages?, session?, account?}',
+    note: 'Tell the CLI the host shows held peer messages, and the always-deliver choices. Needed before decide_held_peer_message is worth sending.',
+  },
 
   mcp_reconnect: { status: 'wired', params: '{serverName}', note: 'MCP row ⋯ Reconnect for a failed or stuck server.' },
   mcp_oauth_callback_url: {

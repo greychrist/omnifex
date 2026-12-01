@@ -66,6 +66,105 @@ import { probeBinaryVersion } from './util/exec-text';
  *    and no `Artifact` is working, not broken. Neither present = re-read
  *    the gate.
  *
+ * Last review: 2.1.332 -> 2.1.333 on 2026-11-30. Findings: none broken;
+ * three data fixes (denial-counts sidechannel, ui_audio baselined, three
+ * SDK requests catalogued); waiting_on_agents, managed_rules_only and
+ * empty named mod rows fixed in the same change.
+ *
+ *  Changelog coverage: 2.1.333 (~90 entries; ~45 of them mod API). Both
+ *  ends installed. Script exit 0. Stream frame types (11), hook_event_name
+ *  (34), control envelopes (5), CLI flags (117), origin kinds (14)
+ *  identical. /usage anchors unchanged (`Estimated cost:` 2 -> 2).
+ *  - Merge map +denial-counts (last-wins): `{type, sessionId, consecutive,
+ *    total}`, auto mode's classifier denial counts, restored on resume.
+ *    0 in either account's transcripts. Added to
+ *    CLI_SIDECHANNEL_RECORD_TYPES before it ever drew Unrecognized (b ->
+ *    fixed).
+ *  - System subtype +ui_audio: a mod's sound clip, written as unstored rows
+ *    only while hasViewer(): a ui_attach surface channel AND (remote
+ *    transport OR not macOS). OmniFex attaches none and runs on macOS, so
+ *    the CLI plays it itself. Baselined in UNDRAWN_SYSTEM_SUBTYPES.
+ *  - SDK requests +update_queued_message {message_uuid, priority?
+ *    now|next|later, before_message_uuid?}: reorder a queued prompt; refused
+ *    unless `tengu_patient_drawbridge`, advertised as
+ *    update_queued_message_v1. +decide_held_peer_message, +set_peer_delivery
+ *    (schemas were new in 2.1.332, now in the SDK). All three catalogued
+ *    `planned` in cli-control-catalog.ts.
+ *  - Control schemas +set_host_prompt_open {open}: host draws its own
+ *    prompt; only matters to Remote Control (inert). +ui_view: asked only of
+ *    a ui_attach client (inert).
+ *  - can_use_tool keys +hook_asked, hook_ask_reason ("lift no prompt
+ *    because of it"), held_by_session_service (cloud), plan_floor_ask_only,
+ *    ask_only_false_cause (SDK MCP servers; we host none). Informational;
+ *    permissions.ts ignores them safely. (c) small, not taken: show
+ *    hook_ask_reason on the card.
+ *  - Describe, read: task_notification +waiting_on_agents (true with status
+ *    'completed'): the subagent finished a turn but waits on agents it
+ *    started; `summary` is not its result; a later task_started resumes it.
+ *    src/lib/subagentEvents.ts TaskNotification marks it terminal and
+ *    Started/Progress never reopen a terminal row, so a nested-agent run
+ *    shows done early and its later progress is dropped (b -> fixed:
+ *    messagesToEvents skips a waiting_on_agents notification).
+ *    turn_preempted +reason 'restart' (remote only, inert; turn_preempted
+ *    stays 'remote'). managed_rules_only describe reworded (field existed
+ *    in 2.1.332): with allowManagedPermissionRulesOnly, offer no rule;
+ *    permissions.ts invented one and passed the CLI's own through (b,
+ *    pre-existing -> fixed: addRules dropped, no fallback, standing row
+ *    withheld; the folder grant stays, it is not a rule).
+ *    detachedToolCall describe reworded (field existed): a WebFetch/
+ *    WebSearch call that stepped aside "still shows as in progress" to the
+ *    model's mind; not yet seen in a transcript. AskUserQuestion
+ *    `unanswered` describe expanded; rootId/read_file, sdk MCP manifests,
+ *    pr announcement verbs, dev-kind, theme sound/style hashes, ui.render
+ *    owners, mcp connect_in_background: none ask anything of us.
+ *  - Type literals: +attachment_answer (display-only attachment, in the
+ *    CLI's hidden list), +projects_instructions (claude.ai Projects carry,
+ *    flag-gated), +agent_work (auto-mode review API subject), +team,
+ *    +blank, +call_abort, +manage-builtins, +skill-folders-share-name,
+ *    +folder-shared-too-widely, +autoupdate-held-project-env,
+ *    +invalid_request_error; -bool/-int32/... (protobuf internals). None
+ *    render; contextLedger unchanged.
+ *  - Object keys +1282 -691: protobuf tables dropped, AST node names, env
+ *    names (CLAUDE_CODE_DISABLE_SUBAGENT_NAMES, _SIDE_CHAT, _HOST_KEEPS_ROUTE
+ *    ...), mod render sites. New on records: `pluginRow {plugin, name,
+ *    data?}` on mod-appended system/attachment rows; a named row may have
+ *    content "" (`$.session.append` with name and no text). Such a row
+ *    classifies as system/informational and draws an empty "Informational"
+ *    line (c -> taken: messageFilters drops a `pluginRow` system row with
+ *    content ""; Expanded still shows it).
+ *  - Changelog, checked: held-peer-message expiry notice is a headless
+ *    receipt on the peer_message_hold frame (remote, inert). Esc-with-tool
+ *    queued message fix, `-p` piped-output tail, git-status 30 s cap,
+ *    token-count hang, HTTP MCP hang: in our favor. `/code-review` REVIEW.md,
+ *    workflow single-agent stop, `claude plugin validate` Runs/names,
+ *    Built-in tab in `/plugin`: CLI-side.
+ *  - Changelog, inert: every mod API addition ($.session.*, $.fs.*, $.ui.*,
+ *    $.model.*, session.state/load/end, ui.key, CommandRow, Placeholder,
+ *    Ask render sites), gateway spend_limit_reached, PowerShell parser,
+ *    self-hosted runner notice, OTel plugin_event, mTLS, AWS/GCP auth
+ *    refresh, Windows/WSL, Remote Control, Desktop Code tab, scrollback.
+ *
+ *  Script + prompt: no change needed beyond the ui_audio baseline; every
+ *  real item was visible in the diff.
+ *
+ *  OPEN ITEMS (carry forward; re-check each review):
+ *   - waiting_on_agents / empty named mod rows: fixed blind (0 real
+ *     occurrences); check the first real one of each.
+ *   - hook_ask_reason on the permission card (c): first real
+ *     `hook_asked` decides.
+ *   - update_queued_message / held peer messages: planned; the first real
+ *     `peer_message_hold` decides whether to build the card.
+ *   - easel: never offered to OmniFex sessions; unchanged.
+ *   - `conversation_reset` (b, not fixed): typed `/clear` in stream-json
+ *     emits a new session_id; still draws Unrecognized.
+ *   - `tool_use_summary`: forwarded, no kind; emitter gate not read yet.
+ *   - Task ticker reload, fullscreen /usage order, plugin_note, agent_note,
+ *     idle compaction, ui_notify, `supersedes`, keychain expiry stop: all
+ *     still waiting on a first real occurrence (see 2.1.332 block).
+ *   - Auto-mode classifier fallback removal: not in 2.1.333.
+ *   - Skill-tool `model:` ignored (2.1.326, upstream): no changelog fix in
+ *     2.1.333.
+ * *
  * Last review: 2.1.331 -> 2.1.332 on 2026-11-24. Findings: none broken;
  * one gap fixed (PreSkillShellCommand added to HOOK_EVENTS).
  *
@@ -6235,7 +6334,7 @@ import { probeBinaryVersion } from './util/exec-text';
  * `~/.claude.json` fix (we read-modify-write that file, never replace it), and
  * the VSCode screen-reader work.
  */
-export const REVIEWED_CLI_VERSION = '2.1.332';
+export const REVIEWED_CLI_VERSION = '2.1.333';
 
 // Mirrored in src/lib/api.ts; the renderer can't import from daemon/.
 export const CLI_REVIEW_REPO_DIR_SETTING_KEY = 'cli_review_repo_dir';

@@ -31,6 +31,7 @@ interface CliTaskNotificationMessage {
   status?: 'completed' | 'failed' | 'stopped' | (string & {});
   summary?: string;
   usage?: { total_tokens?: number; tool_uses?: number; duration_ms?: number };
+  waiting_on_agents?: boolean;
   [k: string]: unknown;
 }
 interface CliTaskUpdatedMessage {
@@ -470,6 +471,8 @@ export function messagesToEvents(messages: JsonlNode[]): SubagentEvent[] {
         });
       } else {
         const tlmNotif = tlm;
+        // Its `summary` is not the result; the subagent resumes at its next task_started.
+        if (tlmNotif.waiting_on_agents === true) continue;
         events.push({
           kind: 'TaskNotification',
           toolUseId: id,

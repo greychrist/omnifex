@@ -75,6 +75,23 @@ describe('filterDisplayableMessages', () => {
     });
   });
 
+  // CLI 2.1.333: `$.session.append` with a name and no text writes a system notice with content "".
+  describe('empty named mod rows', () => {
+    const modRow = (content: string): JsonlNode =>
+      ({
+        kind: 'system', subtype: 'informational', sessionId: '', receivedAt: '',
+        raw: { type: 'system', subtype: 'informational', content, level: 'info', pluginRow: { plugin: 'acme', name: 'acme:marker', data: { n: 1 } } },
+      }) as unknown as JsonlNode;
+
+    it('drops a named row with no text', () => {
+      expect(filterDisplayableMessages([modRow('')])).toHaveLength(0);
+    });
+
+    it('keeps a named row that has text', () => {
+      expect(filterDisplayableMessages([modRow('Deployed')])).toHaveLength(1);
+    });
+  });
+
   describe('queue-operation task-notification carriers', () => {
     const XML = '<task-notification>\n<task-id>brh39815u</task-id>\n<tool-use-id>toolu_019Bf8</tool-use-id>\n<status>completed</status>\n</task-notification>';
     const queueOp = (operation: string, content?: string): JsonlNode =>
