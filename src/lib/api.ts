@@ -2030,8 +2030,11 @@ export const api = {
   },
 
   /** Pull-only: never put path lists on the per-tab watch's hot path. */
-  async listGitChangedFiles(projectPath: string): Promise<GitChangedFile[]> {
-    const result = await apiCall<GitChangedFile[]>("git_list_changed_files", { projectPath });
+  async listGitChangedFiles(projectPath: string, base?: string): Promise<GitChangedFile[]> {
+    const result = await apiCall<GitChangedFile[]>("git_list_changed_files", {
+      projectPath,
+      ...(base === undefined ? {} : { base }),
+    });
     return result ?? [];
   },
 
@@ -2039,13 +2042,21 @@ export const api = {
     projectPath: string,
     filePath: string,
     contextLines?: number,
+    opts: { base?: string; origPath?: string } = {},
   ): Promise<string> {
     const result = await apiCall<string>("git_file_diff", {
       projectPath,
       filePath,
       ...(contextLines === undefined ? {} : { contextLines }),
+      ...(opts.base === undefined ? {} : { base: opts.base }),
+      ...(opts.origPath === undefined ? {} : { origPath: opts.origPath }),
     });
     return result ?? "";
+  },
+
+  async getGitDefaultBase(projectPath: string): Promise<string | null> {
+    const result = await apiCall<string | null>("git_default_base", { projectPath });
+    return result ?? null;
   },
 
   async limaCheckInstalled(): Promise<{ installed: boolean }> {

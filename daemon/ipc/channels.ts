@@ -219,6 +219,7 @@ export const INVOKE_CHANNELS: readonly string[] = [
   'git_list_branches',
   'git_list_changed_files',
   'git_file_diff',
+  'git_default_base',
 
   'lima_check_installed',
   'lima_list_vms',

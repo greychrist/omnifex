@@ -66,7 +66,11 @@ import { createProjectReposService } from '../services/project-repos';
 import { createRepoAliasesService } from '../services/repo-aliases';
 import { discoverRepos } from '../services/git-repos';
 import { listBranches as listGitBranches } from '../services/git-branches';
-import { listChangedFiles as listGitChangedFiles, readFileDiff as readGitFileDiff } from '../services/git-diff';
+import {
+  defaultBaseBranch as gitDefaultBaseBranch,
+  listChangedFiles as listGitChangedFiles,
+  readFileDiff as readGitFileDiff,
+} from '../services/git-diff';
 import { createLimaService } from '../services/lima';
 import { createCostHistoryService } from '../services/cost/cost-history';
 import { createCliProcessUsageStore } from '../services/cost/cli-process-usage';
@@ -870,6 +874,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
     gitBranches: { list: listGitBranches },
     gitDiff: {
       listChangedFiles: listGitChangedFiles,
+      defaultBaseBranch: gitDefaultBaseBranch,
       readFileDiff: readGitFileDiff,
     },
     lima: {

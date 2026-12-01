@@ -4,11 +4,15 @@ import { render, cleanup, screen, fireEvent, waitFor } from '@testing-library/re
 
 const listGitChangedFiles = vi.fn();
 const getGitFileDiff = vi.fn();
+const getGitDefaultBase = vi.fn();
+const listGitBranches = vi.fn();
 
 vi.mock('@/lib/api', () => ({
   api: {
     listGitChangedFiles: (...a: unknown[]) => listGitChangedFiles(...a),
     getGitFileDiff: (...a: unknown[]) => getGitFileDiff(...a),
+    getGitDefaultBase: (...a: unknown[]) => getGitDefaultBase(...a),
+    listGitBranches: (...a: unknown[]) => listGitBranches(...a),
   },
 }));
 vi.mock('react-syntax-highlighter', () => ({
@@ -44,6 +48,10 @@ beforeEach(() => {
   getGitFileDiff.mockReset();
   listGitChangedFiles.mockResolvedValue([]);
   getGitFileDiff.mockResolvedValue('');
+  getGitDefaultBase.mockReset();
+  listGitBranches.mockReset();
+  getGitDefaultBase.mockResolvedValue(null);
+  listGitBranches.mockResolvedValue([]);
 });
 
 afterEach(() => { cleanup(); });
@@ -102,7 +110,7 @@ describe('GitDiffOverlay', () => {
       renderOverlay();
 
       await waitFor(() => {
-        expect(getGitFileDiff).toHaveBeenCalledWith('/p', 'src/a.ts', 3);
+        expect(getGitFileDiff).toHaveBeenCalledWith('/p', 'src/a.ts', 3, {});
       });
       expect(await screen.findByText('new0-src/a.ts')).toBeTruthy();
     });
@@ -179,8 +187,83 @@ describe('GitDiffOverlay', () => {
 
       fireEvent.click(screen.getByText('b.ts'));
       await waitFor(() => {
-        expect(getGitFileDiff).toHaveBeenCalledWith('/p', 'b.ts', 3);
+        expect(getGitFileDiff).toHaveBeenCalledWith('/p', 'b.ts', 3, {});
       });
+    });
+  });
+
+  describe('comparing to a base branch', () => {
+    const compareSelect = (): HTMLSelectElement =>
+      screen.getByRole<HTMLSelectElement>('combobox', { name: /compare/i });
+
+    it('offers no branch mode when the repo has no base branch', async () => {
+      renderOverlay();
+      await waitFor(() => { expect(getGitDefaultBase).toHaveBeenCalledWith('/p'); });
+      expect(screen.queryByRole('combobox', { name: /compare/i })).toBeNull();
+    });
+
+    it('starts on uncommitted changes and offers the default base first', async () => {
+      getGitDefaultBase.mockResolvedValue('main');
+      listGitBranches.mockResolvedValue(['feat', 'main', 'release']);
+      renderOverlay();
+      await screen.findByRole('option', { name: 'Branch vs release' });
+      expect(compareSelect().value).toBe('');
+      const labels = Array.from(compareSelect().options).map((o) => o.textContent);
+      expect(labels).toEqual(['Uncommitted', 'Branch vs main', 'Branch vs feat', 'Branch vs release']);
+    });
+
+    it('re-reads the list and the patch against the chosen base', async () => {
+      getGitDefaultBase.mockResolvedValue('main');
+      listGitBranches.mockResolvedValue(['main', 'release']);
+      listGitChangedFiles.mockResolvedValue([f('src/a.ts')]);
+      getGitFileDiff.mockImplementation((_p: string, path: string) =>
+        Promise.resolve(patchFor(path)),
+      );
+      renderOverlay();
+      await screen.findByRole('option', { name: 'Branch vs release' });
+
+      fireEvent.change(compareSelect(), { target: { value: 'main' } });
+      await waitFor(() => {
+        expect(listGitChangedFiles).toHaveBeenCalledWith('/p', 'main');
+        expect(getGitFileDiff).toHaveBeenCalledWith('/p', 'src/a.ts', 3, { base: 'main' });
+      });
+
+      fireEvent.change(compareSelect(), { target: { value: 'release' } });
+      await waitFor(() => {
+        expect(listGitChangedFiles).toHaveBeenCalledWith('/p', 'release');
+      });
+    });
+
+    it('goes back to the working tree when Uncommitted is chosen', async () => {
+      getGitDefaultBase.mockResolvedValue('main');
+      listGitBranches.mockResolvedValue(['main']);
+      renderOverlay();
+      await screen.findByRole('option', { name: 'Branch vs main' });
+      fireEvent.change(compareSelect(), { target: { value: 'main' } });
+      await waitFor(() => { expect(listGitChangedFiles).toHaveBeenCalledWith('/p', 'main'); });
+      listGitChangedFiles.mockClear();
+
+      fireEvent.change(compareSelect(), { target: { value: '' } });
+      await waitFor(() => { expect(listGitChangedFiles).toHaveBeenCalledWith('/p'); });
+    });
+
+    it('passes a renamed file\'s original path so its diff is not all additions', async () => {
+      getGitDefaultBase.mockResolvedValue('main');
+      listGitBranches.mockResolvedValue(['main']);
+      listGitChangedFiles.mockResolvedValue([
+        f('src/b.ts', { status: 'renamed', origPath: 'src/a.ts' }),
+      ]);
+      renderOverlay();
+      await waitFor(() => {
+        expect(getGitFileDiff).toHaveBeenCalledWith('/p', 'src/b.ts', 3, { origPath: 'src/a.ts' });
+      });
+    });
+
+    it('still offers the default base when the branch list fails', async () => {
+      getGitDefaultBase.mockResolvedValue('main');
+      listGitBranches.mockRejectedValue(new Error('no'));
+      renderOverlay();
+      expect(await screen.findByRole('option', { name: 'Branch vs main' })).toBeTruthy();
     });
   });
 

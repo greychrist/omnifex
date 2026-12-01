@@ -220,7 +220,11 @@ export interface Services {
     list(projectPath: string): Promise<string[]>;
   };
   gitDiff?: {
-    listChangedFiles(projectPath: string): Promise<import('../services/git-diff').ChangedFile[]>;
+    listChangedFiles(
+      projectPath: string,
+      opts?: import('../services/git-diff').ListChangedFilesOptions,
+    ): Promise<import('../services/git-diff').ChangedFile[]>;
+    defaultBaseBranch(projectPath: string): Promise<string | null>;
     readFileDiff(
       projectPath: string,
       filePath: string,
@@ -885,7 +889,15 @@ export function getHandlerMap(services: Services = {}): Record<string, HandlerFn
     git_list_changed_files: wrapWith(async (p: Record<string, unknown>) => {
       const projectPath = (p?.projectPath ?? p?.project_path) as string;
       if (!projectPath || !gitDiff) return [];
-      return gitDiff.listChangedFiles(projectPath);
+      const base = typeof p?.base === 'string' ? p.base : undefined;
+      return base === undefined
+        ? gitDiff.listChangedFiles(projectPath)
+        : gitDiff.listChangedFiles(projectPath, { base });
+    }),
+    git_default_base: wrapWith(async (p: Record<string, unknown>) => {
+      const projectPath = (p?.projectPath ?? p?.project_path) as string;
+      if (!projectPath || !gitDiff) return null;
+      return gitDiff.defaultBaseBranch(projectPath);
     }),
     git_file_diff: wrapWith(async (p: Record<string, unknown>) => {
       const projectPath = (p?.projectPath ?? p?.project_path) as string;
@@ -896,12 +908,15 @@ export function getHandlerMap(services: Services = {}): Record<string, HandlerFn
       const contextLines = typeof rawContext === 'number' && Number.isFinite(rawContext)
         ? rawContext
         : undefined;
+      const base = typeof p?.base === 'string' ? p.base : undefined;
+      const rawOrig = p?.origPath ?? p?.orig_path;
+      const origPath = typeof rawOrig === 'string' && rawOrig ? rawOrig : undefined;
       try {
-        return await gitDiff.readFileDiff(
-          projectPath,
-          filePath,
-          contextLines === undefined ? {} : { contextLines },
-        );
+        return await gitDiff.readFileDiff(projectPath, filePath, {
+          ...(contextLines === undefined ? {} : { contextLines }),
+          ...(base === undefined ? {} : { base }),
+          ...(origPath === undefined ? {} : { origPath }),
+        });
       } catch {
         // Never reject: this backs an auxiliary panel, and an empty patch is the honest render.
         return '';

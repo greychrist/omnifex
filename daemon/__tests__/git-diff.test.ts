@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execSync } from 'node:child_process';
-import { listChangedFiles, readFileDiff } from '../services/git-diff';
+import { defaultBaseBranch, listChangedFiles, parseNameStatusZ, readFileDiff } from '../services/git-diff';
 
 // Real git, not a mocked execFile: the service must agree with git's porcelain.
 
@@ -309,5 +309,202 @@ describe('readFileDiff', () => {
     const patch = await readFileDiff(dir, '-x.txt');
     expect(patch).toContain('-one');
     expect(patch).toContain('+two');
+  });
+});
+
+describe('parseNameStatusZ', () => {
+  it('maps A/M/D onto the changed-file statuses, never staged', () => {
+    expect(parseNameStatusZ('A\0new.txt\0M\0a.txt\0D\0gone.txt\0')).toEqual([
+      { path: 'new.txt', status: 'added', staged: false },
+      { path: 'a.txt', status: 'modified', staged: false },
+      { path: 'gone.txt', status: 'deleted', staged: false },
+    ]);
+  });
+
+  it('reads both paths of a scored rename without shifting later entries', () => {
+    expect(parseNameStatusZ('R087\0old.txt\0new.txt\0M\0z.txt\0')).toEqual([
+      { path: 'new.txt', status: 'renamed', staged: false, origPath: 'old.txt' },
+      { path: 'z.txt', status: 'modified', staged: false },
+    ]);
+  });
+
+  it('treats a type change as modified', () => {
+    expect(parseNameStatusZ('T\0link\0')).toEqual([
+      { path: 'link', status: 'modified', staged: false },
+    ]);
+  });
+
+  it('returns [] for empty output', () => {
+    expect(parseNameStatusZ('')).toEqual([]);
+  });
+});
+
+function branchRepo(dir: string): void {
+  initRepo(dir);
+  writeFileSync(join(dir, 'a.txt'), 'one\ntwo\nthree\nfour\n');
+  writeFileSync(join(dir, 'keep.txt'), 'keep\n');
+  commitAll(dir, 'initial');
+  git(dir, 'checkout -q -b feat');
+}
+
+describe('listChangedFiles against a base branch', () => {
+  let dir: string;
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'omnifex-git-diff-base-'));
+  });
+
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('shows committed and uncommitted changes since the branch diverged as one list', async () => {
+    branchRepo(dir);
+    writeFileSync(join(dir, 'committed.txt'), 'c\n');
+    commitAll(dir, 'feature');
+    writeFileSync(join(dir, 'keep.txt'), 'edited\n');
+    writeFileSync(join(dir, 'loose.txt'), 'u\n');
+
+    const files = await listChangedFiles(dir, { base: 'main' });
+    expect(files).toEqual([
+      { path: 'committed.txt', status: 'added', staged: false },
+      { path: 'keep.txt', status: 'modified', staged: false },
+      { path: 'loose.txt', status: 'untracked', staged: false },
+    ]);
+  });
+
+  it('ignores commits the base gained after the branch diverged', async () => {
+    branchRepo(dir);
+    git(dir, 'checkout -q main');
+    writeFileSync(join(dir, 'main-only.txt'), 'm\n');
+    commitAll(dir, 'main');
+    git(dir, 'checkout -q feat');
+
+    expect(await listChangedFiles(dir, { base: 'main' })).toEqual([]);
+  });
+
+  it('reports a committed rename with both paths', async () => {
+    branchRepo(dir);
+    git(dir, 'mv a.txt b.txt');
+    commitAll(dir, 'rename');
+
+    expect(await listChangedFiles(dir, { base: 'main' })).toEqual([
+      { path: 'b.txt', status: 'renamed', staged: false, origPath: 'a.txt' },
+    ]);
+  });
+
+  it('returns [] for a base that does not exist', async () => {
+    branchRepo(dir);
+    expect(await listChangedFiles(dir, { base: 'nope' })).toEqual([]);
+  });
+
+  it('refuses a base that would parse as an option', async () => {
+    branchRepo(dir);
+    writeFileSync(join(dir, 'keep.txt'), 'edited\n');
+    expect(await listChangedFiles(dir, { base: '--output=/tmp/x' })).toEqual([]);
+  });
+});
+
+describe('readFileDiff against a base branch', () => {
+  let dir: string;
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'omnifex-git-diff-base-'));
+  });
+
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('includes committed and uncommitted edits to one file', async () => {
+    branchRepo(dir);
+    writeFileSync(join(dir, 'a.txt'), 'ONE\ntwo\nthree\nfour\n');
+    commitAll(dir, 'feature');
+    writeFileSync(join(dir, 'a.txt'), 'ONE\ntwo\nthree\nFOUR\n');
+
+    const patch = await readFileDiff(dir, 'a.txt', { base: 'main' });
+    expect(patch).toContain('-one');
+    expect(patch).toContain('+ONE');
+    expect(patch).toContain('-four');
+    expect(patch).toContain('+FOUR');
+  });
+
+  it('diffs a renamed file against its original path', async () => {
+    branchRepo(dir);
+    git(dir, 'mv a.txt b.txt');
+    writeFileSync(join(dir, 'b.txt'), 'one\ntwo\nthree\nFOUR\n');
+    commitAll(dir, 'rename');
+
+    const patch = await readFileDiff(dir, 'b.txt', { base: 'main', origPath: 'a.txt' });
+    expect(patch).toContain('rename from a.txt');
+    expect(patch).toContain('-four');
+    expect(patch).toContain('+FOUR');
+    expect(patch).not.toContain('-one');
+  });
+
+  it('still renders an untracked file as all additions', async () => {
+    branchRepo(dir);
+    writeFileSync(join(dir, 'new.txt'), 'fresh\n');
+
+    expect(await readFileDiff(dir, 'new.txt', { base: 'main' })).toContain('+fresh');
+  });
+
+  it('returns an empty string for an invalid base', async () => {
+    branchRepo(dir);
+    writeFileSync(join(dir, 'a.txt'), 'changed\n');
+    expect(await readFileDiff(dir, 'a.txt', { base: '-p' })).toBe('');
+    expect(await readFileDiff(dir, 'a.txt', { base: 'nope' })).toBe('');
+  });
+
+  it('refuses an origPath outside the project', async () => {
+    branchRepo(dir);
+    await expect(
+      readFileDiff(dir, 'a.txt', { base: 'main', origPath: '../x' }),
+    ).rejects.toThrow(/outside/i);
+  });
+});
+
+describe('defaultBaseBranch', () => {
+  let dir: string;
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'omnifex-git-diff-base-'));
+  });
+
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('returns null outside a repo', async () => {
+    expect(await defaultBaseBranch(dir)).toBeNull();
+  });
+
+  it('prefers the remote HEAD branch', async () => {
+    branchRepo(dir);
+    git(dir, 'branch develop');
+    git(dir, 'update-ref refs/remotes/origin/develop develop');
+    git(dir, 'symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/develop');
+    expect(await defaultBaseBranch(dir)).toBe('develop');
+  });
+
+  it('falls back to main', async () => {
+    branchRepo(dir);
+    expect(await defaultBaseBranch(dir)).toBe('main');
+  });
+
+  it('falls back to master when there is no main', async () => {
+    initRepo(dir);
+    git(dir, 'checkout -q -b master');
+    writeFileSync(join(dir, 'a.txt'), 'one\n');
+    commitAll(dir, 'initial');
+    expect(await defaultBaseBranch(dir)).toBe('master');
+  });
+
+  it('returns null when neither main nor master exists', async () => {
+    initRepo(dir);
+    git(dir, 'checkout -q -b trunk');
+    writeFileSync(join(dir, 'a.txt'), 'one\n');
+    commitAll(dir, 'initial');
+    expect(await defaultBaseBranch(dir)).toBeNull();
   });
 });

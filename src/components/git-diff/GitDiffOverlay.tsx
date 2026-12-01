@@ -44,6 +44,10 @@ export const GitDiffOverlay: React.FC<GitDiffOverlayProps> = ({
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
   const [patch, setPatch] = useState<Load<string>>({ state: "loading" });
   const [contextIndex, setContextIndex] = useState(0);
+  const [listed, setListed] = useState<GitChangedFile[]>([]);
+  const [defaultBase, setDefaultBase] = useState<string | null>(null);
+  const [branches, setBranches] = useState<string[]>([]);
+  const [base, setBase] = useState<string | null>(null);
 
   const bodyRef = useRef<HTMLDivElement>(null);
   const treeSplit = useSplitWidth({
@@ -64,11 +68,26 @@ export const GitDiffOverlay: React.FC<GitDiffOverlayProps> = ({
 
   useEffect(() => {
     let cancelled = false;
+    setBase(null);
+    setDefaultBase(null);
+    setBranches([]);
+    api.getGitDefaultBase(projectPath)
+      .then((value) => { if (!cancelled) setDefaultBase(value); })
+      .catch(() => undefined);
+    api.listGitBranches(projectPath)
+      .then((value) => { if (!cancelled) setBranches(value); })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [projectPath]);
+
+  useEffect(() => {
+    let cancelled = false;
     setFiles({ state: "loading" });
-    api.listGitChangedFiles(projectPath)
+    (base === null ? api.listGitChangedFiles(projectPath) : api.listGitChangedFiles(projectPath, base))
       .then((value) => {
         if (cancelled) return;
         setFiles({ state: "ready", value });
+        setListed(value);
         // Keep the selection across a refresh: one fires on every save.
         setSelectedPath((current) => {
           if (current && value.some((f) => f.path === current)) return current;
@@ -80,19 +99,27 @@ export const GitDiffOverlay: React.FC<GitDiffOverlayProps> = ({
         setFiles({ state: "error", message: errorMessage(err) });
       });
     return () => { cancelled = true; };
-  }, [projectPath, refreshToken]);
+  }, [projectPath, base, refreshToken]);
+
+  const selectedOrigPath = useMemo(
+    () => listed.find((f) => f.path === selectedPath)?.origPath,
+    [listed, selectedPath],
+  );
 
   useEffect(() => {
     if (!selectedPath) { setPatch({ state: "ready", value: "" }); return; }
     let cancelled = false;
     setPatch({ state: "loading" });
-    api.getGitFileDiff(projectPath, selectedPath, CONTEXT_LADDER[contextIndex])
+    api.getGitFileDiff(projectPath, selectedPath, CONTEXT_LADDER[contextIndex], {
+      ...(base === null ? {} : { base }),
+      ...(selectedOrigPath === undefined ? {} : { origPath: selectedOrigPath }),
+    })
       .then((value) => { if (!cancelled) setPatch({ state: "ready", value }); })
       .catch((err: unknown) => {
         if (!cancelled) setPatch({ state: "error", message: errorMessage(err) });
       });
     return () => { cancelled = true; };
-  }, [projectPath, selectedPath, contextIndex, refreshToken]);
+  }, [projectPath, selectedPath, selectedOrigPath, base, contextIndex, refreshToken]);
 
   // A new file starts at the narrowest context, or a small file after a large expanded one renders whole.
   const previousPath = useRef(selectedPath);
@@ -121,6 +148,11 @@ export const GitDiffOverlay: React.FC<GitDiffOverlayProps> = ({
 
   const fileList = files.state === "ready" ? files.value : [];
 
+  const baseOptions = useMemo(
+    () => (defaultBase === null ? [] : [defaultBase, ...branches.filter((b) => b !== defaultBase)]),
+    [defaultBase, branches],
+  );
+
   return (
     <div
       className={cn(
@@ -130,11 +162,26 @@ export const GitDiffOverlay: React.FC<GitDiffOverlayProps> = ({
     >
       <div className="flex flex-none items-center gap-2 border-b px-3 py-2">
         <GitCompare className="h-4 w-4 flex-none text-muted-foreground" />
-        <span className="text-[13px] font-medium">Working tree changes</span>
+        <span className="text-[13px] font-medium">
+          {base === null ? "Working tree changes" : "Branch changes"}
+        </span>
         {label && (
           <span className="font-mono text-[11px] text-foreground/80" title={projectPath}>
             {label}
           </span>
+        )}
+        {baseOptions.length > 0 && (
+          <select
+            aria-label="Compare against"
+            value={base ?? ""}
+            onChange={(e) => { setBase(e.target.value === "" ? null : e.target.value); }}
+            className="h-6 rounded border border-border bg-background px-1.5 text-[11px]"
+          >
+            <option value="">Uncommitted</option>
+            {baseOptions.map((b) => (
+              <option key={b} value={b}>Branch vs {b}</option>
+            ))}
+          </select>
         )}
         {files.state === "ready" && (
           <span className="text-[11px] text-muted-foreground">

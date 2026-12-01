@@ -1167,6 +1167,7 @@ describe('git diff handlers', () => {
     const gitDiff = {
       listChangedFiles: vi.fn().mockResolvedValue(files),
       readFileDiff: vi.fn().mockResolvedValue(''),
+      defaultBaseBranch: vi.fn().mockResolvedValue(null),
     };
     const handlers = getHandlerMap({ gitDiff });
     const result = await invoke(handlers, 'git_list_changed_files', { projectPath: '/p' });
@@ -1178,6 +1179,7 @@ describe('git diff handlers', () => {
     const gitDiff = {
       listChangedFiles: vi.fn().mockResolvedValue([]),
       readFileDiff: vi.fn().mockResolvedValue(''),
+      defaultBaseBranch: vi.fn().mockResolvedValue(null),
     };
     const handlers = getHandlerMap({ gitDiff });
     await invoke(handlers, 'git_list_changed_files', { project_path: '/p' });
@@ -1195,6 +1197,7 @@ describe('git diff handlers', () => {
     const gitDiff = {
       listChangedFiles: vi.fn().mockResolvedValue([]),
       readFileDiff: vi.fn().mockResolvedValue('--- a/a.txt\n+++ b/a.txt\n'),
+      defaultBaseBranch: vi.fn().mockResolvedValue(null),
     };
     const handlers = getHandlerMap({ gitDiff });
     const result = await invoke(handlers, 'git_file_diff', {
@@ -1209,6 +1212,7 @@ describe('git diff handlers', () => {
     const gitDiff = {
       listChangedFiles: vi.fn().mockResolvedValue([]),
       readFileDiff: vi.fn().mockResolvedValue(''),
+      defaultBaseBranch: vi.fn().mockResolvedValue(null),
     };
     const handlers = getHandlerMap({ gitDiff });
     await invoke(handlers, 'git_file_diff', { project_path: '/p', file_path: 'a.txt' });
@@ -1219,6 +1223,7 @@ describe('git diff handlers', () => {
     const gitDiff = {
       listChangedFiles: vi.fn().mockResolvedValue([]),
       readFileDiff: vi.fn().mockResolvedValue(''),
+      defaultBaseBranch: vi.fn().mockResolvedValue(null),
     };
     const handlers = getHandlerMap({ gitDiff });
     await invoke(handlers, 'git_file_diff', {
@@ -1233,6 +1238,7 @@ describe('git diff handlers', () => {
     const gitDiff = {
       listChangedFiles: vi.fn().mockResolvedValue([]),
       readFileDiff: vi.fn().mockResolvedValue(''),
+      defaultBaseBranch: vi.fn().mockResolvedValue(null),
     };
     const handlers = getHandlerMap({ gitDiff });
     await invoke(handlers, 'git_file_diff', {
@@ -1247,6 +1253,7 @@ describe('git diff handlers', () => {
     const gitDiff = {
       listChangedFiles: vi.fn().mockResolvedValue([]),
       readFileDiff: vi.fn().mockResolvedValue(''),
+      defaultBaseBranch: vi.fn().mockResolvedValue(null),
     };
     const handlers = getHandlerMap({ gitDiff });
     await invoke(handlers, 'git_file_diff', {
@@ -1264,10 +1271,70 @@ describe('git diff handlers', () => {
     ).resolves.toBe('');
   });
 
+  it('forwards a base branch to the file list', async () => {
+    const gitDiff = {
+      listChangedFiles: vi.fn().mockResolvedValue([]),
+      readFileDiff: vi.fn().mockResolvedValue(''),
+      defaultBaseBranch: vi.fn().mockResolvedValue(null),
+    };
+    const handlers = getHandlerMap({ gitDiff });
+    await invoke(handlers, 'git_list_changed_files', { projectPath: '/p', base: 'main' });
+    expect(gitDiff.listChangedFiles).toHaveBeenCalledWith('/p', { base: 'main' });
+  });
+
+  it('forwards base and snake_case orig_path to the file diff', async () => {
+    const gitDiff = {
+      listChangedFiles: vi.fn().mockResolvedValue([]),
+      readFileDiff: vi.fn().mockResolvedValue(''),
+      defaultBaseBranch: vi.fn().mockResolvedValue(null),
+    };
+    const handlers = getHandlerMap({ gitDiff });
+    await invoke(handlers, 'git_file_diff', {
+      project_path: '/p',
+      file_path: 'b.txt',
+      orig_path: 'a.txt',
+      base: 'main',
+      context_lines: 3,
+    });
+    expect(gitDiff.readFileDiff).toHaveBeenCalledWith(
+      '/p',
+      'b.txt',
+      { contextLines: 3, base: 'main', origPath: 'a.txt' },
+    );
+  });
+
+  it('ignores a non-string base', async () => {
+    const gitDiff = {
+      listChangedFiles: vi.fn().mockResolvedValue([]),
+      readFileDiff: vi.fn().mockResolvedValue(''),
+      defaultBaseBranch: vi.fn().mockResolvedValue(null),
+    };
+    const handlers = getHandlerMap({ gitDiff });
+    await invoke(handlers, 'git_list_changed_files', { projectPath: '/p', base: 42 });
+    expect(gitDiff.listChangedFiles).toHaveBeenCalledWith('/p');
+  });
+
+  it('reads the default base branch, accepting snake_case', async () => {
+    const gitDiff = {
+      listChangedFiles: vi.fn().mockResolvedValue([]),
+      readFileDiff: vi.fn().mockResolvedValue(''),
+      defaultBaseBranch: vi.fn().mockResolvedValue('main'),
+    };
+    const handlers = getHandlerMap({ gitDiff });
+    await expect(invoke(handlers, 'git_default_base', { project_path: '/p' })).resolves.toBe('main');
+    expect(gitDiff.defaultBaseBranch).toHaveBeenCalledWith('/p');
+  });
+
+  it('returns a null default base when the gitDiff service is missing', async () => {
+    const handlers = getHandlerMap({});
+    await expect(invoke(handlers, 'git_default_base', { projectPath: '/p' })).resolves.toBeNull();
+  });
+
   it('returns an empty patch rather than rejecting when the read throws', async () => {
     const gitDiff = {
       listChangedFiles: vi.fn().mockResolvedValue([]),
       readFileDiff: vi.fn().mockRejectedValue(new Error('outside the project')),
+      defaultBaseBranch: vi.fn().mockResolvedValue(null),
     };
     const handlers = getHandlerMap({ gitDiff });
     await expect(

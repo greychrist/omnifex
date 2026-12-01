@@ -4,7 +4,7 @@ import * as path from 'node:path';
 import { gitBinary } from './git-binary';
 
 // Pull-only, never on a timer: the watcher's pushed snapshot must not carry path lists.
-// Patches are against HEAD: plain `git diff` shows only unstaged changes, so all-staged edits look like none.
+// Patches are against HEAD, or the merge-base with `base`: plain `git diff` shows only unstaged changes, so all-staged edits look like none.
 
 const DIFF_MAX_BUFFER = 16 * 1024 * 1024;
 
@@ -12,9 +12,16 @@ const DEFAULT_TIMEOUT_MS = 10_000;
 
 const DEFAULT_CONTEXT_LINES = 3;
 
+export interface ListChangedFilesOptions {
+  base?: string;
+  timeoutMs?: number;
+}
+
 export interface ReadFileDiffOptions {
   contextLines?: number;
   timeoutMs?: number;
+  base?: string;
+  origPath?: string;
 }
 
 export type ChangedFileStatus =
@@ -104,10 +111,94 @@ export function countByStatus(files: ChangedFile[]): ChangedFileCounts {
   return counts;
 }
 
+function nameStatusFor(code: string): ChangedFileStatus {
+  switch (code[0]) {
+    case 'A': return 'added';
+    case 'D': return 'deleted';
+    case 'R': return 'renamed';
+    default: return 'modified';
+  }
+}
+
+export function parseNameStatusZ(buf: string): ChangedFile[] {
+  const out: ChangedFile[] = [];
+  const tokens = buf.split('\0');
+  let i = 0;
+  while (i < tokens.length) {
+    const code = tokens[i];
+    if (!code) { i++; continue; }
+    const twoPaths = code.startsWith('R') || code.startsWith('C');
+    if (twoPaths) {
+      const origPath = tokens[i + 1];
+      const filePath = tokens[i + 2];
+      if (filePath) {
+        out.push({ path: filePath, status: nameStatusFor(code), staged: false, origPath });
+      }
+      i += 3;
+      continue;
+    }
+    const filePath = tokens[i + 1];
+    if (filePath) out.push({ path: filePath, status: nameStatusFor(code), staged: false });
+    i += 2;
+  }
+  return out;
+}
+
+async function resolveMergeBase(
+  projectPath: string,
+  base: string,
+  timeoutMs: number,
+): Promise<string | null> {
+  if (!base || base.startsWith('-')) return null;
+  const verified = await run(
+    ['rev-parse', '--verify', '--quiet', '--end-of-options', `${base}^{commit}`],
+    projectPath,
+    timeoutMs,
+  );
+  const baseSha = verified.stdout.trim();
+  if (verified.error || !baseSha) return null;
+  const mergeBase = await run(['merge-base', baseSha, 'HEAD'], projectPath, timeoutMs);
+  const sha = mergeBase.stdout.trim();
+  return mergeBase.error || !sha ? null : sha;
+}
+
+async function listUntracked(projectPath: string, timeoutMs: number): Promise<ChangedFile[] | null> {
+  const { stdout, error } = await run(
+    ['ls-files', '--others', '--exclude-standard', '-z'],
+    projectPath,
+    timeoutMs,
+  );
+  if (error) return null;
+  return stdout
+    .split('\0')
+    .filter((p) => p.length > 0)
+    .map((p) => ({ path: p, status: 'untracked' as const, staged: false }));
+}
+
+async function listChangedSinceBase(
+  projectPath: string,
+  base: string,
+  timeoutMs: number,
+): Promise<ChangedFile[]> {
+  const mergeBase = await resolveMergeBase(projectPath, base, timeoutMs);
+  if (!mergeBase) return [];
+  const tracked = await run(
+    ['diff', '--name-status', '-z', '-M', '--ignore-submodules=dirty', mergeBase],
+    projectPath,
+    timeoutMs,
+  );
+  if (tracked.error) return [];
+  const untracked = await listUntracked(projectPath, timeoutMs);
+  if (!untracked) return [];
+  return [...parseNameStatusZ(tracked.stdout), ...untracked];
+}
+
 export async function listChangedFiles(
   projectPath: string,
-  timeoutMs: number = DEFAULT_TIMEOUT_MS,
+  opts: ListChangedFilesOptions = {},
 ): Promise<ChangedFile[]> {
+  const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  if (opts.base !== undefined) return listChangedSinceBase(projectPath, opts.base, timeoutMs);
   const { stdout, error } = await run(
     ['status', '--porcelain=v1', '-z', '--ignore-submodules=dirty'],
     projectPath,
@@ -150,9 +241,18 @@ export async function readFileDiff(
   const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const context = Math.max(0, Math.trunc(opts.contextLines ?? DEFAULT_CONTEXT_LINES));
   const relPath = resolveInside(projectPath, filePath);
+  const origRel = opts.origPath ? resolveInside(projectPath, opts.origPath) : undefined;
 
+  let against = 'HEAD';
+  if (opts.base !== undefined) {
+    const mergeBase = await resolveMergeBase(projectPath, opts.base, timeoutMs);
+    if (!mergeBase) return '';
+    against = mergeBase;
+  }
+
+  const paths = origRel && origRel !== relPath ? [origRel, relPath] : [relPath];
   const tracked = await run(
-    ['diff', 'HEAD', `-U${context}`, '--', relPath],
+    ['diff', '-M', against, `-U${context}`, '--', ...paths],
     projectPath,
     timeoutMs,
   );
@@ -169,4 +269,30 @@ export async function readFileDiff(
   }
 
   return '';
+}
+
+async function branchExists(projectPath: string, name: string, timeoutMs: number): Promise<boolean> {
+  const { error } = await run(
+    ['rev-parse', '--verify', '--quiet', `refs/heads/${name}`],
+    projectPath,
+    timeoutMs,
+  );
+  return error === null;
+}
+
+export async function defaultBaseBranch(
+  projectPath: string,
+  timeoutMs: number = DEFAULT_TIMEOUT_MS,
+): Promise<string | null> {
+  const remoteHead = await run(
+    ['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD'],
+    projectPath,
+    timeoutMs,
+  );
+  const remote = remoteHead.stdout.trim();
+  if (!remoteHead.error && remote) return remote.replace(/^origin\//, '');
+  for (const name of ['main', 'master']) {
+    if (await branchExists(projectPath, name, timeoutMs)) return name;
+  }
+  return null;
 }
