@@ -7,7 +7,7 @@ import { createBrainService, type BrainService } from '../services/brain/registr
 import { CURATION_SOURCE_ID } from '../services/brain/queue';
 import { MAX_NOTES_PER_RUN, MIN_TIMELINE_ENTRIES } from '../services/brain/curate';
 import { CURATION_MODEL } from '../services/brain/curation';
-import { createBrainSpendStore } from '../services/brain/spend';
+import { createBrainSpendStore, localDate } from '../services/brain/spend';
 import type { AccountsService } from '../services/accounts';
 import type { ParsedNote } from '../services/brain/types';
 
@@ -100,7 +100,7 @@ describe('curation on the registry', () => {
 
     await brain.curateNote(accountId, 'Subsystems/Widget.md');
 
-    const rows = createBrainSpendStore(db).byMonth(new Date().toISOString().slice(0, 7));
+    const rows = createBrainSpendStore(db).byMonth(localDate(new Date()).slice(0, 7));
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
       kind: 'curation',

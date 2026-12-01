@@ -7,7 +7,7 @@ import { createAccountsService, type AccountsService } from '../services/account
 import { createBrainService } from '../services/brain/registry';
 import { createSessionSource } from '../services/brain/sources/session-transcripts';
 import { createSourceStateStore } from '../services/brain/sources/state';
-import { createBrainSpendStore } from '../services/brain/spend';
+import { createBrainSpendStore, localDate } from '../services/brain/spend';
 import type { BrainSource, DistilledItem } from '../services/brain/sources/types';
 import { EXTRACTION_MODEL, type Extractor } from '../services/brain/extract';
 
@@ -344,7 +344,7 @@ describe('session transcript source', () => {
 
       await brain.indexSource(personalId, 'sess-a');
 
-      const rows = createBrainSpendStore(db).byMonth(new Date().toISOString().slice(0, 7));
+      const rows = createBrainSpendStore(db).byMonth(localDate(new Date()).slice(0, 7));
       expect(rows).toHaveLength(1);
       expect(rows[0]).toMatchObject({
         kind: 'index',
