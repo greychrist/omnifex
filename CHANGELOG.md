@@ -5,6 +5,18 @@ All notable changes to OmniFex (formerly GreyChrist) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.62] — 2026-12-01
+
+### Added
+- The diff viewer can compare against a branch. A "Compare against" selector in its header shows every change since the branch split off from main, or from any branch you pick, committed and uncommitted, as one review. "Uncommitted" stays the default. A renamed file now diffs against its original path instead of reading as all additions.
+
+### Changed
+- Verification now gates coverage on the lines a change touches: under 80% of changed, instrumented lines covered fails `verify`. Repo-wide coverage stays a reported number, and now counts source files no test loads.
+- Tailwind upgraded to 4.3.5.
+
+### Fixed
+- `npm start`, `npm run build` and the daemon build no longer print Node's `module.register()` deprecation, the "reparsing as ES module" warning, or Rollup's warnings about zod's comments.
+
 ## [0.5.61] — 2026-12-01
 
 ### Fixed
