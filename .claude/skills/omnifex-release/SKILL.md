@@ -14,12 +14,6 @@ verification and uploads nothing.
 
 **Iron law: never upload an artifact `scripts/gatekeeper.sh` has not passed.**
 
-**Invoking this skill is Greg's "commit" for the whole run.** It overrides the
-"no commits until Greg reviews" rule in his global CLAUDE.md, for this skill
-only (Greg, 2026-11-30). Commit and push without waiting: the outstanding
-work, the bump, and any fix made during the run to get a gate passing (say
-what it was in the report). Secrets still stop the run.
-
 ## Preflight (computed when this skill loaded)
 
 ```
