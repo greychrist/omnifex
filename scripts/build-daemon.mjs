@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { builtinModules } from 'node:module';
 import { build } from 'vite';
 
+import { filterDependencyAnnotations } from './lib/rollup-warnings.mjs';
+
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const builtins = builtinModules.flatMap((m) => [m, `node:${m}`]);
 
@@ -35,6 +37,7 @@ for (const entry of ['omnifex-server', 'brain-mcp']) {
       },
       rollupOptions: {
         external: [...builtins, ...EXTERNAL],
+        onwarn: filterDependencyAnnotations,
         // One file per entry: the package script copies exactly these two.
         output: { inlineDynamicImports: true },
       },

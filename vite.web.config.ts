@@ -7,6 +7,7 @@ import react from '@vitejs/plugin-react';
 import { fileURLToPath, URL } from 'node:url';
 
 import pkg from './package.json' with { type: 'json' };
+import { filterDependencyAnnotations } from './scripts/lib/rollup-warnings.mjs';
 
 export default defineConfig({
   plugins: [react()],
@@ -34,6 +35,7 @@ export default defineConfig({
     emptyOutDir: true,
     chunkSizeWarningLimit: 2000,
     rollupOptions: {
+      onwarn: filterDependencyAnnotations,
       output: {
         manualChunks: {
           'react-vendor': ['react', 'react-dom'],

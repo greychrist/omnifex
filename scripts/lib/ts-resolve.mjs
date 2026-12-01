@@ -20,7 +20,7 @@ function firstExisting(base) {
   return null;
 }
 
-export async function resolve(specifier, context, next) {
+export function resolve(specifier, context, next) {
   const relative = specifier.startsWith('./') || specifier.startsWith('../');
   if (relative && !/\.[cm]?[jt]sx?$/.test(specifier)) {
     const base = new URL(specifier, context.parentURL).href;
@@ -28,4 +28,12 @@ export async function resolve(specifier, context, next) {
     if (hit !== null) return next(hit, context);
   }
   return next(specifier, context);
+}
+
+// Every .ts file this hook serves is ESM; without a declared format Node parses it as CommonJS first and warns.
+export function load(url, context, next) {
+  if (url.startsWith('file:') && url.endsWith('.ts') && !url.includes('/node_modules/')) {
+    return next(url, { ...context, format: 'module-typescript' });
+  }
+  return next(url, context);
 }

@@ -1,4 +1,5 @@
-import { register } from 'node:module';
-import { pathToFileURL } from 'node:url';
+import { registerHooks } from 'node:module';
 
-register('./ts-resolve.mjs', pathToFileURL(import.meta.filename));
+import { load, resolve } from './ts-resolve.mjs';
+
+registerHooks({ resolve, load });
