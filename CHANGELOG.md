@@ -5,6 +5,17 @@ All notable changes to OmniFex (formerly GreyChrist) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.61] — 2026-12-01
+
+### Fixed
+- A subagent that finishes a turn but is still waiting on agents it started now stays running, instead of showing as done early and losing its later progress (Claude Code 2.1.333).
+- On machines where an administrator allows only managed permission rules, the permission card no longer offers "always allow" rules that would be ignored; allow once, deny and folder grants remain.
+- Empty rows that a mod appends by name no longer draw a blank line in the transcript.
+- Claude Code's new auto-mode denial-count record is treated as bookkeeping and never drawn as an unrecognized record.
+
+### Changed
+- Reviewed Claude Code 2.1.333 against OmniFex.
+
 ## [0.5.60] — 2026-11-30
 
 ### Changed
