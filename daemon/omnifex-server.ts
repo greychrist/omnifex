@@ -19,6 +19,7 @@ import { createRemoteLauncher, probeDaemonHealth } from './remote/launcher';
 import { startDaemon } from './remote/daemon';
 import type { RemoteServerLogger } from './remote/server';
 import { createIdleWatch, IDLE_CHECK_MS } from './remote/idle-watch';
+import { createInstanceLima } from './services/lima';
 
 
 function readVersion(): string {
@@ -105,8 +106,15 @@ async function main(argv: string[]): Promise<number> {
     case 'status':
       return statusCommand(config, args.flags.json === true, out);
 
+    case 'lima-started': {
+      const { config: instance } = lifecycle();
+      out(JSON.stringify(await createInstanceLima(instance.stateDir).service.runningStartedVms()));
+      return 0;
+    }
+
     case 'stop': {
       const { control, config: instance } = lifecycle();
+      if (args.flags['keep-vms'] === true) createInstanceLima(instance.stateDir).keepVmsOnce.set();
       return stopCommand(instance, control, {
         readPid,
         isAlive: isProcessAlive,
@@ -118,7 +126,8 @@ async function main(argv: string[]): Promise<number> {
 
     case 'ensure':
     case 'restart': {
-      const { launcher } = lifecycle();
+      const { launcher, config: instance } = lifecycle();
+      if (args.command === 'restart' && args.flags['keep-vms'] === true) createInstanceLima(instance.stateDir).keepVmsOnce.set();
       const result = args.command === 'ensure' ? await launcher.ensure() : await launcher.restart();
       // One JSON line, last on stdout: what the app parses.
       out(JSON.stringify(result));

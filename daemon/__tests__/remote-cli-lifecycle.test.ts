@@ -17,6 +17,9 @@ describe('cli lifecycle commands', () => {
       flags: { 'app-version': '1.2.3', dev: true },
     });
     expect(parseCliArgs(['restart'])).toEqual({ command: 'restart', flags: {} });
+    expect(parseCliArgs(['restart', '--keep-vms'])).toEqual({ command: 'restart', flags: { 'keep-vms': true } });
+    expect(parseCliArgs(['stop', '--keep-vms', '--dev'])).toEqual({ command: 'stop', flags: { 'keep-vms': true, dev: true } });
+    expect(parseCliArgs(['lima-started', '--dev'])).toEqual({ command: 'lima-started', flags: { dev: true } });
   });
 
   describe('lifecycleEnv', () => {
@@ -38,6 +41,8 @@ describe('cli lifecycle commands', () => {
     expect(parseCliArgs(['install'])).toEqual({ command: 'help', flags: {}, unknown: 'install' });
     expect(parseCliArgs(['uninstall'])).toEqual({ command: 'help', flags: {}, unknown: 'uninstall' });
     expect(HELP).not.toMatch(/LaunchAgent|launchd|install/);
+    expect(HELP).toMatch(/lima-started/);
+    expect(HELP).toMatch(/--keep-vms/);
   });
 
   describe('stopCommand', () => {

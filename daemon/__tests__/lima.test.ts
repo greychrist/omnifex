@@ -217,4 +217,236 @@ describe('lima service', () => {
       await expect(service.stopContainer('default', 'zzz')).rejects.toThrow(/No such container/);
     });
   });
+
+  describe('VMs started from OmniFex', () => {
+    const listing = (status: Record<string, string>) =>
+      Object.entries(status)
+        .map(([name, s]) => JSON.stringify({ name, status: s, arch: 'aarch64', cpus: 1, memory: 1, disk: 1, dir: `/l/${name}` }))
+        .join('\n') + '\n';
+
+    function memoryStore(initial: string[] = []) {
+      let names = [...initial];
+      return {
+        load: () => [...names],
+        save: (next: string[]) => { names = [...next]; },
+        get names() { return names; },
+      };
+    }
+
+    it('stops, on shutdown, a VM it started that is still running', async () => {
+      const store = memoryStore();
+      const exec = makeFakeExec({
+        'start dev': { stdout: '' },
+        'list --json': { stdout: listing({ dev: 'Running', other: 'Running' }) },
+        'stop dev': { stdout: '' },
+      });
+      const service = createLimaService({ execLimactl: exec, startedStore: store });
+
+      await service.startVm('dev');
+      await service.stopStartedVms();
+
+      const calls = exec.mock.calls.map((c) => c[0].join(' '));
+      expect(calls).toContain('stop dev');
+      expect(calls).not.toContain('stop other');
+      expect(store.names).toEqual([]);
+    });
+
+    it('never stops a VM it did not start', async () => {
+      const exec = makeFakeExec({ 'list --json': { stdout: listing({ mine: 'Running' }) } });
+      const service = createLimaService({ execLimactl: exec, startedStore: memoryStore() });
+
+      await service.stopStartedVms();
+
+      expect(exec.mock.calls.map((c) => c[0].join(' '))).toEqual([]);
+    });
+
+    it('forgets a VM once it is stopped from OmniFex', async () => {
+      const store = memoryStore();
+      const exec = makeFakeExec({ 'start dev': { stdout: '' }, 'stop dev': { stdout: '' } });
+      const service = createLimaService({ execLimactl: exec, startedStore: store });
+
+      await service.startVm('dev');
+      expect(store.names).toEqual(['dev']);
+      await service.stopVm('dev');
+      expect(store.names).toEqual([]);
+    });
+
+    it('does not record a VM whose start failed', async () => {
+      const store = memoryStore();
+      const exec = makeFakeExec({ 'start dev': { stdout: '', stderr: 'boom', code: 1 } });
+      const service = createLimaService({ execLimactl: exec, startedStore: store });
+
+      await expect(service.startVm('dev')).rejects.toThrow('boom');
+      expect(store.names).toEqual([]);
+    });
+
+    it('remembers VMs across a daemon restart and skips ones already stopped', async () => {
+      const store = memoryStore(['dev', 'gone']);
+      const exec = makeFakeExec({
+        'list --json': { stdout: listing({ dev: 'Running', gone: 'Stopped' }) },
+        'stop dev': { stdout: '' },
+      });
+      const service = createLimaService({ execLimactl: exec, startedStore: store });
+
+      await service.stopStartedVms();
+
+      const calls = exec.mock.calls.map((c) => c[0].join(' '));
+      expect(calls).toEqual(['list --json', 'stop dev']);
+      expect(store.names).toEqual([]);
+    });
+
+    it.each([
+      ['exits non-zero', async () => ({ stdout: '', stderr: 'boom', code: 1 })],
+      ['throws', async () => { throw new Error('limactl gone'); }],
+    ])('keeps every name when the listing %s', async (_label, execLimactl) => {
+      const store = memoryStore(['dev']);
+      const service = createLimaService({ execLimactl, startedStore: store });
+
+      await service.stopStartedVms();
+
+      expect(store.names).toEqual(['dev']);
+    });
+
+    it('stops several VMs in parallel and keeps the name of one that failed to stop', async () => {
+      const store = memoryStore(['a', 'b']);
+      const exec = makeFakeExec({
+        'list --json': { stdout: listing({ a: 'Running', b: 'Running' }) },
+        'stop a': { stdout: '' },
+        'stop b': { stdout: '', stderr: 'stuck', code: 1 },
+      });
+      const service = createLimaService({ execLimactl: exec, startedStore: store });
+
+      await service.stopStartedVms();
+
+      expect(store.names).toEqual(['b']);
+    });
+  });
+});
+
+describe('createFileStartedVmStore', () => {
+  it('round-trips names through a JSON file and reads a missing or corrupt file as empty', async () => {
+    const fs = await import('node:fs');
+    const os = await import('node:os');
+    const path = await import('node:path');
+    const { createFileStartedVmStore } = await import('../services/lima');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lima-store-'));
+    const file = path.join(dir, 'nested', 'lima-started.json');
+
+    const store = createFileStartedVmStore(file);
+    expect(store.load()).toEqual([]);
+    store.save(['dev', 'ci']);
+    expect(createFileStartedVmStore(file).load()).toEqual(['dev', 'ci']);
+
+    fs.writeFileSync(file, '{not json');
+    expect(store.load()).toEqual([]);
+    fs.writeFileSync(file, '{"a":1}');
+    expect(store.load()).toEqual([]);
+
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+});
+
+describe('runningStartedVms', () => {
+  it('lists only the VMs OmniFex started that are running now', async () => {
+    const exec = vi.fn(async (args: string[]) => {
+      if (args.join(' ') !== 'list --json') throw new Error(`unexpected ${args.join(' ')}`);
+      return {
+        stdout: ['a', 'b', 'c']
+          .map((name, i) => JSON.stringify({ name, status: i === 1 ? 'Stopped' : 'Running', arch: 'x', cpus: 1, memory: 1, disk: 1, dir: '' }))
+          .join('\n'),
+        stderr: '',
+        code: 0,
+      };
+    });
+    const service = createLimaService({ execLimactl: exec, startedStore: { load: () => ['a', 'b'], save: () => {} } });
+
+    expect(await service.runningStartedVms()).toEqual(['a']);
+  });
+
+  it('asks limactl nothing when OmniFex started no VM', async () => {
+    const exec = vi.fn();
+    const service = createLimaService({ execLimactl: exec, startedStore: { load: () => [], save: () => {} } });
+
+    expect(await service.runningStartedVms()).toEqual([]);
+    expect(exec).not.toHaveBeenCalled();
+  });
+});
+
+describe('keep-VMs-once marker', () => {
+  it('is consumed exactly once', async () => {
+    const fs = await import('node:fs');
+    const os = await import('node:os');
+    const path = await import('node:path');
+    const { createKeepVmsOnce } = await import('../services/lima');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lima-keep-'));
+    const marker = createKeepVmsOnce(path.join(dir, 'lima-keep-once'));
+
+    expect(marker.consume()).toBe(false);
+    marker.set();
+    expect(marker.consume()).toBe(true);
+    expect(marker.consume()).toBe(false);
+
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+});
+
+describe('createInstanceLima', () => {
+  async function scratch() {
+    const fs = await import('node:fs');
+    const os = await import('node:os');
+    const path = await import('node:path');
+    const { createInstanceLima } = await import('../services/lima');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lima-instance-'));
+    return { fs, path, dir, createInstanceLima, cleanup: () => fs.rmSync(dir, { recursive: true, force: true }) };
+  }
+  const running = (names: string[]) => ({
+    stdout: names.map((name) => JSON.stringify({ name, status: 'Running', arch: 'x', cpus: 1, memory: 1, disk: 1, dir: '' })).join('\n'),
+  });
+
+  it('remembers a VM it starts in the state folder, where a second instance object finds it', async () => {
+    const s = await scratch();
+    const exec = makeFakeExec({ 'start dev': { stdout: '' }, 'list --json': running(['dev']) });
+
+    await s.createInstanceLima(s.dir, { execLimactl: exec }).service.startVm('dev');
+
+    expect(await s.createInstanceLima(s.dir, { execLimactl: exec }).service.runningStartedVms()).toEqual(['dev']);
+    expect(s.fs.existsSync(s.path.join(s.dir, 'lima-started.json'))).toBe(true);
+    s.cleanup();
+  });
+
+  it('shutdown stops the VMs it started', async () => {
+    const s = await scratch();
+    const exec = makeFakeExec({ 'start dev': { stdout: '' }, 'list --json': running(['dev']), 'stop dev': { stdout: '' } });
+    const lima = s.createInstanceLima(s.dir, { execLimactl: exec });
+    await lima.service.startVm('dev');
+
+    await lima.shutdown();
+
+    expect(exec).toHaveBeenCalledWith(['stop', 'dev'], expect.anything());
+    s.cleanup();
+  });
+
+  it('shutdown leaves them running once after keepVmsOnce.set(), from any instance object', async () => {
+    const s = await scratch();
+    const exec = makeFakeExec({ 'start dev': { stdout: '' }, 'list --json': running(['dev']), 'stop dev': { stdout: '' } });
+    const lima = s.createInstanceLima(s.dir, { execLimactl: exec });
+    await lima.service.startVm('dev');
+    s.createInstanceLima(s.dir).keepVmsOnce.set();
+
+    await lima.shutdown();
+    expect(exec).not.toHaveBeenCalledWith(['stop', 'dev'], expect.anything());
+
+    await lima.shutdown();
+    expect(exec).toHaveBeenCalledWith(['stop', 'dev'], expect.anything());
+    s.cleanup();
+  });
+
+  it('shutdown gives up after its budget', async () => {
+    const s = await scratch();
+    s.fs.writeFileSync(s.path.join(s.dir, 'lima-started.json'), '["dev"]');
+    const hang = s.createInstanceLima(s.dir, { execLimactl: () => new Promise(() => {}) });
+
+    await hang.shutdown(5);
+    s.cleanup();
+  });
 });

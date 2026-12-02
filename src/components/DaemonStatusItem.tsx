@@ -44,6 +44,7 @@ export function DaemonStatusItem({ link }: { link: LinkState }): React.JSX.Eleme
   const [restarting, setRestarting] = useState(false);
   const [restartError, setRestartError] = useState<string | null>(null);
   const [confirmRestart, setConfirmRestart] = useState(false);
+  const [startedVms, setStartedVms] = useState<string[]>([]);
 
   const refresh = useCallback(async () => {
     if (!healthUrl) return;
@@ -77,12 +78,12 @@ export function DaemonStatusItem({ link }: { link: LinkState }): React.JSX.Eleme
 
   const inFlight = health?.sessions.inFlight ?? 0;
 
-  const restart = useCallback(async () => {
+  const restart = useCallback(async (keepVms = false) => {
     setConfirmRestart(false);
     setRestarting(true);
     setRestartError(null);
     try {
-      const { url } = await api.restartDaemon();
+      const { url } = await api.restartDaemon({ keepVms });
       if (!url) setRestartError('The daemon did not come back. See ~/Library/Logs/omnifex-server.log.');
     } catch (err) {
       setRestartError(err instanceof Error ? err.message : String(err));
@@ -94,8 +95,10 @@ export function DaemonStatusItem({ link }: { link: LinkState }): React.JSX.Eleme
 
   if (connection === null) return null;
 
-  const onRestartClick = () => {
-    if (inFlight > 0 && !confirmRestart) {
+  const onRestartClick = async () => {
+    const vms = await api.getLimaStartedRunning().catch(() => [] as string[]);
+    setStartedVms(vms);
+    if ((inFlight > 0 || vms.length > 0) && !confirmRestart) {
       setConfirmRestart(true);
       return;
     }
@@ -199,11 +202,19 @@ export function DaemonStatusItem({ link }: { link: LinkState }): React.JSX.Eleme
           )}
           {confirmRestart && (
             <div data-daemon-restart-prompt className="flex flex-col gap-1.5 rounded-md bg-amber-500/10 px-2 py-1.5 text-[11px] text-amber-500">
-              <span>
-                {inFlight} running {inFlight === 1 ? 'turn' : 'turns'} will be stopped. Open tabs
-                show as stopped until their next message.
-              </span>
-              <div className="flex gap-2">
+              {inFlight > 0 && (
+                <span>
+                  {inFlight} running {inFlight === 1 ? 'turn' : 'turns'} will be stopped. Open tabs
+                  show as stopped until their next message.
+                </span>
+              )}
+              {startedVms.length > 0 && (
+                <span data-daemon-restart-vms>
+                  Lima {startedVms.length === 1 ? 'VM' : 'VMs'} started from OmniFex: {startedVms.join(', ')}.
+                  Stop {startedVms.length === 1 ? 'it' : 'them'} too?
+                </span>
+              )}
+              <div className="flex flex-wrap gap-2">
                 <Button
                   data-daemon-restart-confirm
                   variant="destructive"
@@ -211,8 +222,19 @@ export function DaemonStatusItem({ link }: { link: LinkState }): React.JSX.Eleme
                   className={BUTTON}
                   onClick={() => { void restart(); }}
                 >
-                  Stop and restart
+                  {startedVms.length > 0 ? 'Restart and stop VMs' : 'Stop and restart'}
                 </Button>
+                {startedVms.length > 0 && (
+                  <Button
+                    data-daemon-restart-keep-vms
+                    variant="outline"
+                    size="sm"
+                    className={BUTTON}
+                    onClick={() => { void restart(true); }}
+                  >
+                    Restart, keep VMs
+                  </Button>
+                )}
                 <Button
                   data-daemon-restart-cancel
                   variant="outline"
@@ -243,7 +265,7 @@ export function DaemonStatusItem({ link }: { link: LinkState }): React.JSX.Eleme
               variant="outline"
               size="sm"
               className={BUTTON}
-              onClick={onRestartClick}
+              onClick={() => { void onRestartClick(); }}
               disabled={restarting}
               title="Stop the daemon and start a fresh one"
             >

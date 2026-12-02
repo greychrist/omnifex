@@ -2606,8 +2606,12 @@ export const api = {
   },
 
   /** Kills any turn in flight: ask the user first. */
-  async restartDaemon(): Promise<{ url: string | null }> {
-    return apiCall<{ url: string | null }>('remote:restart', {});
+  async restartDaemon(opts: { keepVms?: boolean } = {}): Promise<{ url: string | null }> {
+    return apiCall<{ url: string | null }>('remote:restart', opts.keepVms ? { keepVms: true } : {});
+  },
+
+  async getLimaStartedRunning(): Promise<string[]> {
+    return apiCall<string[]>('lima_started_running', {});
   },
 
   onTabStatusesChanged(cb: (summaries: TabStatusSummary[]) => void): () => void {

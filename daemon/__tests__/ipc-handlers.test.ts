@@ -1353,8 +1353,18 @@ describe('lima handlers', () => {
       stopVm: vi.fn().mockResolvedValue(undefined),
       startContainer: vi.fn().mockResolvedValue(undefined),
       stopContainer: vi.fn().mockResolvedValue(undefined),
+      runningStartedVms: vi.fn().mockResolvedValue(['dev']),
     };
   }
+
+  it('lima_started_running lists the running VMs OmniFex started', async () => {
+    const handlers = getHandlerMap({ lima: makeLima() });
+    await expect(invoke(handlers, 'lima_started_running')).resolves.toEqual(['dev']);
+  });
+
+  it('lima_started_running is empty without the lima service', async () => {
+    await expect(invoke(getHandlerMap({}), 'lima_started_running')).resolves.toEqual([]);
+  });
 
   it('lima_check_installed returns { installed: true } when service reports true', async () => {
     const lima = makeLima();

@@ -27,6 +27,20 @@ import Testing
     }
 }
 
+@Suite struct VmQuitPolicyTests {
+    @Test func asksNothingWithoutVMs() { #expect(VmQuitPolicy.prompt(vms: []) == nil) }
+
+    @Test func namesTheVMsAndWhatLeavingThemMeans() {
+        let one = VmQuitPolicy.prompt(vms: ["management"])
+        #expect(one?.message == "Stop the Lima VM OmniFex started?")
+        #expect(one?.detail.contains("management") == true)
+        #expect(one?.detail.contains("Running in Background") == true)
+        let two = VmQuitPolicy.prompt(vms: ["a", "b"])
+        #expect(two?.message == "Stop the 2 Lima VMs OmniFex started?")
+        #expect(two?.detail.contains("a, b") == true)
+    }
+}
+
 @Suite struct ReloadPolicyTests {
     @Test func wordingWithNothingWorking() {
         let p = ReloadPolicy.prompt(workingCount: 0)

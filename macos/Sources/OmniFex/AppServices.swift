@@ -22,6 +22,8 @@ final class AppServices {
     private var webViews: [Int: WeakWebView] = [:]
     private var nextSourceId = 1
     var quitAuthorized = false
+    private var vmsDecided = false
+    private var keepVmsOnQuit = false
     var dropStash = DropStash()
 
     /// Computed, never stored: the daemon's address is known only after `ensure`.
@@ -103,7 +105,30 @@ final class AppServices {
         broadcast("session-inflight-count", ["count": count])
     }
 
-    func mayQuit(over window: NSWindow?, daemonInFlight: Int?) -> Bool {
+    func mayQuit(over window: NSWindow?, daemonInFlight: Int?, startedVms: [String]) -> Bool {
+        guard mayStopTurns(daemonInFlight: daemonInFlight) else { return false }
+        return decideVms(startedVms)
+    }
+
+    private func decideVms(_ vms: [String]) -> Bool {
+        guard !vmsDecided, let prompt = VmQuitPolicy.prompt(vms: vms) else { return true }
+        let alert = NSAlert()
+        alert.messageText = prompt.message
+        alert.informativeText = prompt.detail
+        // Leave Running first: Return must never stop a VM, which ends whatever its containers were doing.
+        alert.addButton(withTitle: "Leave Running")
+        alert.addButton(withTitle: "Stop VMs")
+        alert.addButton(withTitle: "Cancel")
+        switch alert.runModal() {
+        case .alertFirstButtonReturn: keepVmsOnQuit = true
+        case .alertSecondButtonReturn: keepVmsOnQuit = false
+        default: return false
+        }
+        vmsDecided = true
+        return true
+    }
+
+    private func mayStopTurns(daemonInFlight: Int?) -> Bool {
         let working = QuitPolicy.workingCount(local: tabStatus.workingTabIds().count, daemon: daemonInFlight)
         switch QuitPolicy.decide(workingCount: working, authorized: quitAuthorized) {
         case .allow:
@@ -131,7 +156,7 @@ final class AppServices {
         inFlightTimer?.invalidate()
         // The daemon must die with the app, or new macOS permission grants never reach its sessions.
         // Wait out stop's own timeout so Quit & Reopen never adopts a daemon still closing.
-        daemon.stopSync(timeout: DaemonCLI.quitStopTimeout)
+        daemon.stopSync(timeout: DaemonCLI.quitStopTimeout, keepVms: keepVmsOnQuit)
     }
 }
 

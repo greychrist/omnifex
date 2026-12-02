@@ -25,6 +25,17 @@ public enum QuitPolicy {
     }
 }
 
+public enum VmQuitPolicy {
+    public static func prompt(vms: [String]) -> PromptText? {
+        guard !vms.isEmpty else { return nil }
+        let one = vms.count == 1
+        return PromptText(
+            message: one ? "Stop the Lima VM OmniFex started?" : "Stop the \(vms.count) Lima VMs OmniFex started?",
+            detail: "\(vms.joined(separator: ", ")). Left running, \(one ? "it keeps" : "they keep") OmniFex marked as Running in Background in the Dock until \(one ? "it stops" : "they stop")."
+        )
+    }
+}
+
 public enum ReloadPolicy {
     public static func prompt(workingCount: Int) -> PromptText {
         let working = max(0, workingCount)

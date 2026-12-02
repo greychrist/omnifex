@@ -34,8 +34,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if services.quitAuthorized { return .terminateNow }
         let window = NSApp.keyWindow
         Task { @MainActor in
-            let remote = await services.daemon.remoteInFlight()
-            NSApp.reply(toApplicationShouldTerminate: services.mayQuit(over: window, daemonInFlight: remote))
+            async let remote = services.daemon.remoteInFlight()
+            async let vms = services.daemon.startedRunningVms()
+            let (inFlight, started) = await (remote, vms)
+            NSApp.reply(toApplicationShouldTerminate: services.mayQuit(over: window, daemonInFlight: inFlight, startedVms: started))
         }
         return .terminateLater
     }

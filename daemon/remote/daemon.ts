@@ -71,7 +71,7 @@ import {
   listChangedFiles as listGitChangedFiles,
   readFileDiff as readGitFileDiff,
 } from '../services/git-diff';
-import { createLimaService } from '../services/lima';
+import { createInstanceLima } from '../services/lima';
 import { createCostHistoryService } from '../services/cost/cost-history';
 import { createCliProcessUsageStore } from '../services/cost/cli-process-usage';
 import { readAutoRecapPolicy } from '../services/sessions/auto-recap';
@@ -548,7 +548,10 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
     sendToRenderer('project-repos-changed', { projectPath });
     void sessionGitWatcher.reconfigure(projectPath);
   });
-  const limaService = createLimaService();
+  const instanceLima = createInstanceLima(config.stateDir);
+  // A marker no shutdown consumed would keep VMs running at some later, unrelated quit.
+  instanceLima.keepVmsOnce.consume();
+  const limaService = instanceLima.service;
   const filesystemService = createFilesystemService();
   const codexSessionWalkerService = createCodexSessionWalker({
     listCodexAccounts: () => accountsService.listAccounts().filter((a) => a.engine === 'codex'),
@@ -885,6 +888,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
       stopVm: (vm) => limaService.stopVm(vm),
       startContainer: (vm, id) => limaService.startContainer(vm, id),
       stopContainer: (vm, id) => limaService.stopContainer(vm, id),
+      runningStartedVms: () => limaService.runningStartedVms(),
     },
     filesystem: filesystemService,
     oneShotTerminal: {
@@ -987,6 +991,8 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
       } catch (err) {
         log.warn('stopAll failed', { error: String(err) });
       }
+      // A VM started here is credited to the app by macOS and shows it as running in the background after quit.
+      await instanceLima.shutdown();
       try {
         db.close();
       } catch (err) {

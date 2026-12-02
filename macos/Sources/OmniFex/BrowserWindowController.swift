@@ -107,8 +107,10 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, WKNav
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         guard services.controllers.count == 1, !services.quitAuthorized else { return true }
         Task { @MainActor [services] in
-            let remote = await services.daemon.remoteInFlight()
-            guard services.mayQuit(over: sender, daemonInFlight: remote) else { return }
+            async let remote = services.daemon.remoteInFlight()
+            async let vms = services.daemon.startedRunningVms()
+            let (inFlight, started) = await (remote, vms)
+            guard services.mayQuit(over: sender, daemonInFlight: inFlight, startedVms: started) else { return }
             services.quitAuthorized = true
             sender.close()
         }

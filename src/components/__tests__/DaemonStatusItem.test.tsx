@@ -18,6 +18,7 @@ const w = window as unknown as {
 let fetchMock: ReturnType<typeof vi.fn>;
 let invokeMock: Mock<(channel: string, params?: unknown) => Promise<unknown>>;
 let appVersion: string;
+let startedVms: string[];
 
 function remote(welcomeVersion = '0.4.156', mode = 'desktop') {
   w.__omnifexRemote = {
@@ -35,8 +36,10 @@ const restartButton = () => document.querySelector<HTMLButtonElement>('[data-dae
 
 beforeEach(() => {
   appVersion = '0.4.156';
+  startedVms = [];
   invokeMock = vi.fn(async (channel: string) => {
     if (channel === 'get_app_version') return appVersion;
+    if (channel === 'lima_started_running') return startedVms;
     return { url: 'ws://100.64.0.1:47700/ws' };
   });
   fetchMock = vi.fn(async () => ({ ok: true, status: 200, json: async () => HEALTH }));
@@ -151,9 +154,9 @@ describe('DaemonStatusItem', () => {
       await waitFor(() => expect(screen.getByText('3 live · 1 running')).toBeTruthy());
 
       fireEvent.click(restartButton());
-      expect(invokeMock).not.toHaveBeenCalledWith('remote:restart', {});
+      await waitFor(() => expect(document.querySelector('[data-daemon-restart-confirm]')).toBeTruthy());
+      expect(invokeMock).not.toHaveBeenCalledWith('remote:restart', expect.anything());
       const confirm = document.querySelector<HTMLButtonElement>('[data-daemon-restart-confirm]')!;
-      expect(confirm).toBeTruthy();
       expect(screen.getByText(/1 running turn will be stopped/)).toBeTruthy();
 
       fireEvent.click(confirm);
@@ -165,7 +168,9 @@ describe('DaemonStatusItem', () => {
       fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ ...HEALTH, sessions: { live: 0, known: 0, inFlight: 0 } }) });
       let finish!: (v: unknown) => void;
       invokeMock.mockImplementation((channel: string) =>
-        channel === 'get_app_version' ? Promise.resolve(appVersion) : new Promise((r) => { finish = r; }));
+        channel === 'get_app_version' ? Promise.resolve(appVersion)
+          : channel === 'lima_started_running' ? Promise.resolve([])
+            : new Promise((r) => { finish = r; }));
       render(<DaemonStatusItem link={LIVE} />);
       fireEvent.click(trigger());
       await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
@@ -177,6 +182,52 @@ describe('DaemonStatusItem', () => {
       act(() => { finish({ url: null }); });
       await waitFor(() => expect(document.querySelector('[data-daemon-restart-error]')).toBeTruthy());
       expect(restartButton().disabled).toBe(false);
+    });
+
+    describe('with Lima VMs OmniFex started', () => {
+      const idle = () => fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ ...HEALTH, sessions: { live: 3, known: 9, inFlight: 0 } }) });
+
+      it('asks whether to stop them, and keeps them on request', async () => {
+        remote();
+        idle();
+        startedVms = ['management', 'ci'];
+        render(<DaemonStatusItem link={LIVE} />);
+        fireEvent.click(trigger());
+        await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+
+        fireEvent.click(restartButton());
+        await waitFor(() => expect(screen.getByText(/management, ci/)).toBeTruthy());
+        expect(invokeMock).not.toHaveBeenCalledWith('remote:restart', expect.anything());
+
+        fireEvent.click(document.querySelector<HTMLButtonElement>('[data-daemon-restart-keep-vms]')!);
+        await waitFor(() => expect(invokeMock).toHaveBeenCalledWith('remote:restart', { keepVms: true }));
+      });
+
+      it('stops them when asked to', async () => {
+        remote();
+        idle();
+        startedVms = ['management'];
+        render(<DaemonStatusItem link={LIVE} />);
+        fireEvent.click(trigger());
+        await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+
+        fireEvent.click(restartButton());
+        await waitFor(() => expect(document.querySelector('[data-daemon-restart-confirm]')).toBeTruthy());
+        fireEvent.click(document.querySelector<HTMLButtonElement>('[data-daemon-restart-confirm]')!);
+        await waitFor(() => expect(invokeMock).toHaveBeenCalledWith('remote:restart', {}));
+      });
+
+      it('names both the running turns and the VMs in one prompt', async () => {
+        remote();
+        startedVms = ['management'];
+        render(<DaemonStatusItem link={LIVE} />);
+        fireEvent.click(trigger());
+        await waitFor(() => expect(screen.getByText('3 live · 1 running')).toBeTruthy());
+
+        fireEvent.click(restartButton());
+        await waitFor(() => expect(screen.getByText(/1 running turn will be stopped/)).toBeTruthy());
+        expect(screen.getByText(/management/)).toBeTruthy();
+      });
     });
   });
 });

@@ -1,3 +1,6 @@
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+
 import { execFileOnPath } from './util/spawn';
 
 export interface LimaVm {
@@ -29,8 +32,54 @@ export interface LimaExecOptions {
   timeoutMs?: number;
 }
 
+export interface StartedVmStore {
+  load(): string[];
+  save(names: string[]): void;
+}
+
+export function createFileStartedVmStore(file: string): StartedVmStore {
+  return {
+    load() {
+      try {
+        const parsed: unknown = JSON.parse(fs.readFileSync(file, 'utf8'));
+        return Array.isArray(parsed) ? parsed.filter((n): n is string => typeof n === 'string') : [];
+      } catch {
+        return [];
+      }
+    },
+    save(names) {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, `${JSON.stringify(names)}\n`, 'utf8');
+    },
+  };
+}
+
+
+export interface KeepVmsOnce {
+  set(): void;
+  consume(): boolean;
+}
+
+export function createKeepVmsOnce(file: string): KeepVmsOnce {
+  return {
+    set() {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, '', 'utf8');
+    },
+    consume() {
+      try {
+        fs.rmSync(file);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+  };
+}
+
 export interface LimaDeps {
   execLimactl?: (args: string[], opts?: LimaExecOptions) => Promise<LimaExecResult>;
+  startedStore?: StartedVmStore;
 }
 
 export interface LimaService {
@@ -41,6 +90,8 @@ export interface LimaService {
   stopVm(vmName: string): Promise<void>;
   startContainer(vmName: string, containerId: string): Promise<void>;
   stopContainer(vmName: string, containerId: string): Promise<void>;
+  stopStartedVms(): Promise<void>;
+  runningStartedVms(): Promise<string[]>;
 }
 
 const DEFAULT_TIMEOUT_MS = 8000;
@@ -111,6 +162,18 @@ function parseNdjson<T>(stdout: string): T[] {
 
 export function createLimaService(deps: LimaDeps = {}): LimaService {
   const exec = deps.execLimactl ?? defaultExecLimactl;
+  const store = deps.startedStore ?? null;
+
+  function remember(name: string): void {
+    if (!store) return;
+    const names = store.load();
+    if (!names.includes(name)) store.save([...names, name]);
+  }
+
+  function forget(names: string[]): void {
+    if (!store || names.length === 0) return;
+    store.save(store.load().filter((n) => !names.includes(n)));
+  }
 
   async function isInstalled(): Promise<boolean> {
     try {
@@ -122,13 +185,17 @@ export function createLimaService(deps: LimaDeps = {}): LimaService {
   }
 
   async function listVms(): Promise<LimaVm[]> {
+    return (await tryListVms()) ?? [];
+  }
+
+  async function tryListVms(): Promise<LimaVm[] | null> {
     let result: LimaExecResult;
     try {
       result = await exec(['list', '--json']);
     } catch {
-      return [];
+      return null;
     }
-    if (result.code !== 0) return [];
+    if (result.code !== 0) return null;
 
     const raw = parseNdjson<RawLimaVmJson>(result.stdout);
     return raw
@@ -172,6 +239,7 @@ export function createLimaService(deps: LimaDeps = {}): LimaService {
       const msg = result.stderr.trim() || result.stdout.trim() || `limactl start exited with code ${result.code}`;
       throw new Error(msg);
     }
+    remember(vmName);
   }
 
   async function stopVm(vmName: string): Promise<void> {
@@ -180,6 +248,26 @@ export function createLimaService(deps: LimaDeps = {}): LimaService {
       const msg = result.stderr.trim() || result.stdout.trim() || `limactl stop exited with code ${result.code}`;
       throw new Error(msg);
     }
+    forget([vmName]);
+  }
+
+  async function runningStartedVms(): Promise<string[]> {
+    const started = store?.load() ?? [];
+    if (started.length === 0) return [];
+    const running = new Set((await listVms()).filter((vm) => vm.status === 'Running').map((vm) => vm.name));
+    return started.filter((name) => running.has(name));
+  }
+
+  async function stopStartedVms(): Promise<void> {
+    const started = store?.load() ?? [];
+    if (started.length === 0) return;
+    const vms = await tryListVms();
+    // An empty listing from a failed limactl is not evidence the VMs stopped.
+    if (!vms) return;
+    const running = new Set(vms.filter((vm) => vm.status === 'Running').map((vm) => vm.name));
+    const notRunning = started.filter((name) => !running.has(name));
+    await Promise.allSettled(started.filter((name) => running.has(name)).map((name) => stopVm(name)));
+    forget(notRunning);
   }
 
   async function startContainer(vmName: string, containerId: string): Promise<void> {
@@ -198,5 +286,29 @@ export function createLimaService(deps: LimaDeps = {}): LimaService {
     }
   }
 
-  return { isInstalled, listVms, listContainers, startVm, stopVm, startContainer, stopContainer };
+  return { isInstalled, listVms, listContainers, startVm, stopVm, startContainer, stopContainer, stopStartedVms, runningStartedVms };
+}
+
+// Under `stop`'s 5s, which the app waits out on quit.
+const INSTANCE_SHUTDOWN_MS = 4000;
+
+export interface InstanceLima {
+  service: LimaService;
+  keepVmsOnce: KeepVmsOnce;
+  shutdown(budgetMs?: number): Promise<void>;
+}
+
+export function createInstanceLima(stateDir: string, deps: Pick<LimaDeps, 'execLimactl'> = {}): InstanceLima {
+  const service = createLimaService({ ...deps, startedStore: createFileStartedVmStore(path.join(stateDir, 'lima-started.json')) });
+  const keepVmsOnce = createKeepVmsOnce(path.join(stateDir, 'lima-keep-once'));
+  return {
+    service,
+    keepVmsOnce,
+    async shutdown(budgetMs = INSTANCE_SHUTDOWN_MS) {
+      if (keepVmsOnce.consume()) return;
+      let timer: NodeJS.Timeout | undefined;
+      await Promise.race([service.stopStartedVms(), new Promise((resolve) => (timer = setTimeout(resolve, budgetMs)))]);
+      clearTimeout(timer);
+    },
+  };
 }

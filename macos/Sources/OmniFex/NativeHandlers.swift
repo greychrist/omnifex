@@ -176,8 +176,8 @@ enum NativeHandlers {
             if let url = s.daemon.url { return url }
             return try? await s.daemon.ensure().get()
         }
-        r.register("remote:restart") { _, _ in
-            ["url": (await s.daemon.restart()) as Any? ?? NSNull()]
+        r.register("remote:restart") { params, _ in
+            ["url": (await s.daemon.restart(keepVms: BridgeParams.bool(params, "keepVms"))) as Any? ?? NSNull()]
         }
     }
 

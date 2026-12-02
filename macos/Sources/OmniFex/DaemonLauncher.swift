@@ -37,8 +37,14 @@ final class DaemonLauncher {
         return result
     }
 
-    func restart() async -> String? {
-        try? await run(["restart"] + devFlags).get()
+    func restart(keepVms: Bool = false) async -> String? {
+        try? await run(["restart"] + devFlags + DaemonCLI.keepVmsFlag(keepVms)).get()
+    }
+
+    /// The Lima VMs this instance started that are still running: the ones quitting would stop.
+    func startedRunningVms() async -> [String] {
+        guard let out = try? await Spawn.output(paths.node, [paths.daemonScript] + DaemonCLI.limaStartedArgs(paths), timeout: 3) else { return [] }
+        return DaemonCLI.parseVmList(out.stdout)
     }
 
     private func run(_ args: [String]) async -> Result<String, Error> {
@@ -69,8 +75,8 @@ final class DaemonLauncher {
     }
 
     /// Synchronous: `applicationWillTerminate` cannot await, and the updater's bundle swap waits for this process to exit.
-    func stopSync(timeout: TimeInterval) {
-        Spawn.runAndWait(paths.node, [paths.daemonScript] + DaemonCLI.stopArgs(paths), timeout: timeout)
+    func stopSync(timeout: TimeInterval, keepVms: Bool) {
+        Spawn.runAndWait(paths.node, [paths.daemonScript] + DaemonCLI.stopArgs(paths, keepVms: keepVms), timeout: timeout)
     }
 
     func remoteInFlight() async -> Int? {

@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import type { ServerConfig } from './config';
 import { devInstanceEnv, type Env } from './dev-instance';
 
-export type CliCommand = 'start' | 'stop' | 'status' | 'ensure' | 'restart' | 'config' | 'help';
+export type CliCommand = 'start' | 'stop' | 'status' | 'ensure' | 'restart' | 'lima-started' | 'config' | 'help';
 
 export interface CliArgs {
   command: CliCommand;
@@ -14,7 +14,7 @@ export interface CliArgs {
   unknown?: string;
 }
 
-const COMMANDS: readonly CliCommand[] = ['start', 'stop', 'status', 'ensure', 'restart', 'config', 'help'];
+const COMMANDS: readonly CliCommand[] = ['start', 'stop', 'status', 'ensure', 'restart', 'lima-started', 'config', 'help'];
 
 export function parseCliArgs(argv: string[]): CliArgs {
   const [first, ...rest] = argv;
@@ -46,11 +46,14 @@ export const HELP = `omnifex-server — the OmniFex Remote daemon
                launch. --app-version <v>, --app-build <stamp>
   restart      stop whatever answers on the port and start this build's;
                same output as ensure
+  lima-started print, as a JSON array, the Lima VMs this instance started that
+               are still running (the ones a shutdown stops)
   config       print the resolved configuration
   help         this
 
-  --dev        (ensure, restart, stop) act on the dev instance:
+  --dev        (ensure, restart, stop, lima-started) act on the dev instance:
                ~/.omnifex-dev, port 47701
+  --keep-vms   (restart, stop) leave the Lima VMs this instance started running
 
 Config: ~/.omnifex/server.json  { host, port, webRoot, ringSize, permissionTimeoutMs, rpcAllow, rpcDeny }
 Env:    OMNIFEX_STATE_DIR (default ~/.omnifex),
