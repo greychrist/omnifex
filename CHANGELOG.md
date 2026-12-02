@@ -5,6 +5,19 @@ All notable changes to OmniFex (formerly GreyChrist) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.63] — 2026-12-02
+
+### Added
+- The context popover shows the auto-compact window against the model's full window (for example 400k of 1M), what set it (Claude Code auto, your settings, or the environment), and where compaction will happen, marked by a line on the bar with the capped remainder striped beyond it.
+- A one-time card for Claude Code's new auto-compact window, with its own choices (apply to all models, apply to this model, keep, not now).
+
+### Changed
+- The context bar fills from left to right: used context, then free space, then the compaction buffer, which is set apart in amber. Deferred tool schemas, which take no window space until used, are listed but kept off the bar. The bar is taller and the legend uses square swatches.
+
+### Fixed
+- `/clear`, `/reset`, `/new` and plan-mode exits that clear the context now follow Claude Code to the new transcript and wipe the tab, instead of tailing a file that never appears.
+- Background agents and shells no longer show as running forever: a successful stop closes the row, Claude Code's "didn't finish before the previous session ended" notice is read, and rows in a tab with no live session read as abandoned after a restart or upgrade.
+
 ## [0.5.62] — 2026-12-01
 
 ### Added
