@@ -5,6 +5,14 @@ All notable changes to OmniFex (formerly GreyChrist) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.65] — 2026-12-02
+
+### Fixed
+- Quitting OmniFex with a Lima VM it started now asks whether to stop the VM. Before, the quit prompt couldn't find `limactl` when OmniFex was opened from Finder or the Dock, so it skipped the question and quitting stopped the VM anyway. If OmniFex can't tell which VMs are running, it now asks about every VM it started.
+
+### Security
+- `ws` upgraded to 8.23.1 and `cross-spawn` to 7.1.2, closing two Dependabot alerts.
+
 ## [0.5.64] — 2026-12-02
 
 ### Added
