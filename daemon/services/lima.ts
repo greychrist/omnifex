@@ -98,13 +98,26 @@ const DEFAULT_TIMEOUT_MS = 8000;
 const LIFECYCLE_TIMEOUT_MS = 5 * 60 * 1000;
 const DEFAULT_MAX_BUFFER = 16 * 1024 * 1024;
 
+const STANDARD_LIMACTL_DIRS = ['/opt/homebrew/bin', '/usr/local/bin'];
+
+/** The app spawns the `lima-started` CLI with launchd's PATH, which has no Homebrew directory. */
+export function limactlSearchPath(pathEnv: string | undefined): string {
+  const dirs = (pathEnv ?? '').split(path.delimiter).filter(Boolean);
+  return [...dirs, ...STANDARD_LIMACTL_DIRS.filter((dir) => !dirs.includes(dir))].join(path.delimiter);
+}
+
 function defaultExecLimactl(args: string[], opts: LimaExecOptions = {}): Promise<LimaExecResult> {
   return new Promise((resolve, reject) => {
     // Resolved, never bare: polled every few seconds (see util/spawn.ts).
     execFileOnPath(
       'limactl',
       args,
-      { timeout: opts.timeoutMs ?? DEFAULT_TIMEOUT_MS, maxBuffer: DEFAULT_MAX_BUFFER, windowsHide: true },
+      {
+        timeout: opts.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+        maxBuffer: DEFAULT_MAX_BUFFER,
+        windowsHide: true,
+        env: { ...process.env, PATH: limactlSearchPath(process.env.PATH) },
+      },
       (err, stdout, stderr) => {
         if (err) {
           // ENOENT and timeouts reject, so callers can tell "not installed" from "ran but failed".
@@ -254,7 +267,10 @@ export function createLimaService(deps: LimaDeps = {}): LimaService {
   async function runningStartedVms(): Promise<string[]> {
     const started = store?.load() ?? [];
     if (started.length === 0) return [];
-    const running = new Set((await listVms()).filter((vm) => vm.status === 'Running').map((vm) => vm.name));
+    const vms = await tryListVms();
+    // Unknown is not stopped: answering none would let quit stop them without asking.
+    if (!vms) return started;
+    const running = new Set(vms.filter((vm) => vm.status === 'Running').map((vm) => vm.name));
     return started.filter((name) => running.has(name));
   }
 

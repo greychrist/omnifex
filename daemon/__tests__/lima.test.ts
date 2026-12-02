@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { createLimaService } from '../services/lima';
+import { createLimaService, limactlSearchPath } from '../services/lima';
 
 function makeFakeExec(map: Record<string, { stdout: string; stderr?: string; code?: number }>) {
   return vi.fn(async (args: string[]) => {
@@ -363,6 +363,15 @@ describe('runningStartedVms', () => {
     expect(await service.runningStartedVms()).toEqual(['a']);
   });
 
+  it.each([
+    ['fails', async () => { throw Object.assign(new Error('spawn limactl ENOENT'), { code: 'ENOENT' }); }],
+    ['exits non-zero', async () => ({ stdout: '', stderr: 'boom', code: 1 })],
+  ])('reports every recorded VM when the listing %s, so the quit prompt still asks', async (_label, execLimactl) => {
+    const service = createLimaService({ execLimactl, startedStore: { load: () => ['a', 'b'], save: () => {} } });
+
+    expect(await service.runningStartedVms()).toEqual(['a', 'b']);
+  });
+
   it('asks limactl nothing when OmniFex started no VM', async () => {
     const exec = vi.fn();
     const service = createLimaService({ execLimactl: exec, startedStore: { load: () => [], save: () => {} } });
@@ -448,5 +457,19 @@ describe('createInstanceLima', () => {
 
     await hang.shutdown(5);
     s.cleanup();
+  });
+});
+
+describe('limactlSearchPath', () => {
+  it('adds the standard install directories a GUI-launched PATH lacks', () => {
+    expect(limactlSearchPath('/usr/bin:/bin').split(':')).toEqual(['/usr/bin', '/bin', '/opt/homebrew/bin', '/usr/local/bin']);
+  });
+
+  it('keeps PATH order and adds no duplicates', () => {
+    expect(limactlSearchPath('/usr/local/bin:/usr/bin').split(':')).toEqual(['/usr/local/bin', '/usr/bin', '/opt/homebrew/bin']);
+  });
+
+  it('works with no PATH at all', () => {
+    expect(limactlSearchPath(undefined).split(':')).toEqual(['/opt/homebrew/bin', '/usr/local/bin']);
   });
 });
