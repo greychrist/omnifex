@@ -131,4 +131,5 @@ export const NOT_A_RECORD: ReadonlyMap<string, string> = new Map([
   ['assistant.text.live', 'the streaming reply; replaced by its record when it lands'],
   // user_prompt_submit is not in jsonlClassifier's SYSTEM_SUBTYPES, so such a record classifies as `unknown`.
   ['system.userPromptSubmit', 'no record classifies to it (see above)'],
+  ['conversation-reset', 'the stream reducer wipes the tab on it and never keeps the frame'],
 ]);

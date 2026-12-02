@@ -14,6 +14,7 @@ import {
   notificationStatsByToolUse,
   countActiveSubagents,
   forwardedByAgentId,
+  withoutLiveProcess,
 } from '../subagentStreams';
 
 const TOOL_USE_ID = 'toolu_TEST_1';
@@ -1766,5 +1767,88 @@ describe('forwarded frames carry agent_id (CLI >= 2.1.292)', () => {
     const nested = subs.find((s) => s.toolUseId === 'toolu_NESTED');
     expect(nested?.model).toBe('claude-haiku-4-5-20251001');
     expect(nested?.latest?.description).toBe('Grepping.');
+  });
+});
+
+// Session 707404a8 (CLI 2.1.334): a TaskStop'd background shell has no closing notice in the transcript,
+// and a "didn't finish before the previous session ended" notice names only <task-id>. Both stayed running after a reload.
+describe('closing rows the transcript can still prove are over', () => {
+  const ack = (toolUseId: string, toolUseResult: Record<string, unknown>, text: string): JsonlNode => ({
+    kind: 'user', userKind: 'tool-result', sessionId: '', receivedAt: '',
+    raw: { type: 'user', toolUseResult, message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolUseId, is_error: false, content: text }] } },
+  }) as unknown as JsonlNode;
+  const call = (id: string, name: string, input: Record<string, unknown>): JsonlNode => ({
+    kind: 'assistant', sessionId: '', receivedAt: '',
+    raw: { type: 'assistant', message: { role: 'assistant', content: [{ type: 'tool_use', id, name, input }] } },
+  }) as unknown as JsonlNode;
+  const stopResult = (id: string, taskId: string, isError = false): JsonlNode => ({
+    kind: 'user', userKind: 'tool-result', sessionId: '', receivedAt: '',
+    raw: {
+      type: 'user',
+      ...(isError ? {} : { toolUseResult: { message: `Successfully stopped task: ${taskId}`, task_id: taskId, task_type: 'local_bash' } }),
+      message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, is_error: isError, content: isError ? `<tool_use_error>No task found with ID: ${taskId}</tool_use_error>` : 'stopped' }] },
+    },
+  }) as unknown as JsonlNode;
+
+  it('closes a background shell that TaskStop stopped', () => {
+    const subs = deriveSubagents([
+      call('toolu_sh', 'Bash', { command: 'pnpm exec vitest run', run_in_background: true }),
+      ack('toolu_sh', { backgroundTaskId: 'bfbdjthfa' }, 'Command running in background with ID: bfbdjthfa.'),
+      call('toolu_stop', 'TaskStop', { task_id: 'bfbdjthfa' }),
+      stopResult('toolu_stop', 'bfbdjthfa'),
+    ]);
+    expect(subs.map((s) => [s.toolUseId, s.status, s.taskId])).toEqual([['toolu_sh', 'failed', 'bfbdjthfa']]);
+  });
+
+  it('leaves a row running when the TaskStop was refused', () => {
+    const subs = deriveSubagents([
+      agentToolUse(TOOL_USE_ID, 'Docs', 'general-purpose', true),
+      ack(TOOL_USE_ID, { status: 'async_launched', agentId: 'a3cc' }, 'Async agent launched successfully.'),
+      call('toolu_stop', 'TaskStop', { task_id: 'a3cc' }),
+      stopResult('toolu_stop', 'a3cc', true),
+    ]);
+    expect(subs[0].status).toBe('running');
+  });
+
+  it('closes a background agent on the CLI\'s "previous session ended" notice, which names only its task id', () => {
+    const notice = [
+      '<task-notification>',
+      '<task-id>aa66f92fe0c738cf3</task-id>',
+      '<status>stopped</status>',
+      '<summary>Background agent "Trace" didn\'t finish before the previous session ended</summary>',
+      '</task-notification>',
+    ].join('\n');
+    const subs = deriveSubagents([
+      agentToolUse(TOOL_USE_ID, 'Trace', 'general-purpose', true),
+      ack(TOOL_USE_ID, { status: 'async_launched', agentId: 'aa66f92fe0c738cf3' }, 'Async agent launched successfully.'),
+      { kind: 'unknown', sessionId: '', receivedAt: '', raw: { type: 'queue-operation', operation: 'enqueue', content: notice } } as unknown as JsonlNode,
+    ]);
+    expect(subs[0]).toMatchObject({ status: 'failed', taskId: 'aa66f92fe0c738cf3' });
+    expect(subs[0].summary).toContain('previous session ended');
+  });
+
+  it('still invents no row from a task-id-only notice that matches nothing', () => {
+    const notice = '<task-notification>\n<task-id>nobody</task-id>\n<status>stopped</status>\n</task-notification>';
+    const subs = deriveSubagents([
+      { kind: 'unknown', sessionId: '', receivedAt: '', raw: { type: 'queue-operation', operation: 'enqueue', content: notice } } as unknown as JsonlNode,
+    ]);
+    expect(subs).toEqual([]);
+  });
+});
+
+describe('withoutLiveProcess', () => {
+  const rows = () => deriveSubagents([
+    agentToolUse(TOOL_USE_ID, 'Running one', 'general-purpose', true),
+    agentToolUse(TOOL_USE_ID_2, 'Done one', 'general-purpose', true),
+    { kind: 'unknown', sessionId: '', receivedAt: '', raw: { type: 'system', subtype: 'task_notification', task_id: 't2', tool_use_id: TOOL_USE_ID_2, status: 'completed', output_file: '', summary: 'ok' } } as unknown as JsonlNode,
+  ]);
+
+  it('shows a still-running row as abandoned once no CLI process holds the session', () => {
+    expect(withoutLiveProcess(rows(), false).map((s) => s.status)).toEqual(['abandoned', 'completed']);
+  });
+
+  it('changes nothing while the process is live', () => {
+    const subs = rows();
+    expect(withoutLiveProcess(subs, true)).toBe(subs);
   });
 });

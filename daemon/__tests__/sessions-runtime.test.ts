@@ -583,8 +583,39 @@ describe('runtime.listenToMessages — JSONL tail as transcript source', () => {
       vi.mocked(sendToRenderer).mock.calls
         .filter((c) => c[0] === channel)
         .map((c) => c[1]);
-    return { engine, sent };
+    return { engine, handle, sent };
   }
+
+  // CLI 2.1.334 probe: the frame's new_conversation_id is not the id the transcript is written under; later frames' session_id is.
+  it('follows a conversation_reset to the session id the next frames carry', async () => {
+    const { engine, handle, sent } = setup();
+    const nextPath = path.join(path.dirname(jsonlPath), 'sess-2.jsonl');
+
+    engine._emitMessage({ type: 'conversation_reset', new_conversation_id: 'conv-x', uuid: 'conv-x', trigger: 'clear', session_id: 'sess-1' });
+    engine._emitMessage({ type: 'system', subtype: 'background_tasks_changed', tasks: [], session_id: 'sess-1' });
+    expect(handle.sessionId).toBe('sess-1');
+    engine._emitMessage({ type: 'system', subtype: 'hook_started', session_id: 'sess-2' });
+
+    expect(handle.sessionId).toBe('sess-2');
+    expect(sent('session-init:tab-1')).toEqual([{ sessionId: 'sess-2', projectPath: '/p' }]);
+
+    fs.appendFileSync(jsonlPath, JSON.stringify({ type: 'assistant', uuid: 'old', message: { role: 'assistant', content: [] } }) + '\n');
+    fs.writeFileSync(nextPath, JSON.stringify({ type: 'assistant', uuid: 'new', message: { role: 'assistant', content: [] } }) + '\n');
+
+    await waitUntil(() => sent('agent-output:tab-1').some((m) => (m as { uuid?: string }).uuid === 'new'));
+    const rows = sent('agent-output:tab-1') as { type?: string; uuid?: string }[];
+    expect(rows.filter((m) => m.type === 'assistant').map((m) => m.uuid)).toEqual(['new']);
+    expect(rows.filter((m) => m.type === 'conversation_reset')).toHaveLength(1);
+  });
+
+  it('never moves to another session id without a conversation_reset first', () => {
+    const { engine, handle, sent } = setup();
+
+    engine._emitMessage({ type: 'system', subtype: 'hook_started', session_id: 'sess-9' });
+
+    expect(handle.sessionId).toBe('sess-1');
+    expect(sent('session-init:tab-1')).toEqual([]);
+  });
 
   it('delivers a committed assistant row from the file on agent-output', async () => {
     const { sent } = setup();

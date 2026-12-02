@@ -227,6 +227,8 @@ export const UNDRAWN_STREAM_TYPES: Readonly<Record<string, string>> = {
   stream_event: 'consumed live',
   // Only when initialize asks for promptSuggestions, which OmniFex never does.
   prompt_suggestion: 'sdk opt-in',
+  // Only when the spawn env sets CLAUDE_CODE_EMIT_TOOL_USE_SUMMARIES, which OmniFex never does.
+  tool_use_summary: 'env opt-in',
 };
 
 /** Flags only the Claude CLI takes — a file holding one of these spawns `claude`. */

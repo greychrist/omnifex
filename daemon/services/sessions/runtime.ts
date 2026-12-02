@@ -107,11 +107,28 @@ export function listenToMessages(
   const backgroundTasks = createBackgroundTaskTracker();
   handle.openBackgroundTasks = () => backgroundTasks.openCount();
 
+  // The reset frame's new_conversation_id is not the transcript's id; the next frame naming another session_id is.
+  let conversationResetPending = false;
+  const followConversationReset = (message: Record<string, unknown>): void => {
+    if (message.type === 'conversation_reset') {
+      conversationResetPending = true;
+      return;
+    }
+    const next = message.session_id;
+    if (!conversationResetPending || typeof next !== 'string' || next === '' || next === handle.sessionId) return;
+    conversationResetPending = false;
+    handle.sessionId = next;
+    teardownJsonlTail(jsonlState);
+    ensureJsonlTail(handle, tabId, jsonlState, sendToRenderer);
+    sendToRenderer(`session-init:${tabId}`, { sessionId: next, projectPath: handle.projectPath });
+  };
+
   const subscriptions = [
     engine.onMessage((agentMsg: AgentMessage) => {
       const message = agentMsg.payload as Record<string, unknown>;
       const event = classifyRuntimeEvent(message);
       (message).receivedAt = agentMsg.receivedAt;
+      followConversationReset(message);
 
       if (message.type === 'assistant') {
         const model = (message.message as { model?: unknown } | undefined)?.model;

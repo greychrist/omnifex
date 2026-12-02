@@ -47,3 +47,40 @@ describe('readContext free-space detection', () => {
     expect(bands.find((b) => b.name === 'Messages')!.color).not.toBe(FREE_COLOR);
   });
 });
+
+describe('readContext band order', () => {
+  const rows: SessionContextUsageCategory[] = [
+    { id: 'system_prompt', name: 'System prompt', tokens: 3_000, color: 'x', kind: 'used' },
+    { id: 'mcp_tools_deferred', name: 'MCP tools (deferred)', tokens: 68_000, color: 'x', kind: 'deferred', isDeferred: true },
+    { id: 'free_space', name: 'Free space', tokens: 130_000, color: 'x', kind: 'free' },
+    { id: 'autocompact_buffer', name: 'Autocompact buffer', tokens: 33_000, color: 'x', kind: 'buffer' },
+    { id: 'messages', name: 'Messages', tokens: 34_000, color: 'x', kind: 'used' },
+  ];
+
+  it('fills from the left: used largest first, then free, then the compaction buffer', () => {
+    const bands = bandsOf(rows);
+    expect(bands.filter((b) => b.inWindow).map((b) => b.name)).toEqual([
+      'Messages', 'System prompt', 'Free space', 'Autocompact buffer',
+    ]);
+  });
+
+  it('keeps deferred rows out of the window, listed last', () => {
+    const bands = bandsOf(rows);
+    expect(bands.at(-1)).toMatchObject({ name: 'MCP tools (deferred)', inWindow: false });
+  });
+
+  it('places synthesized free space before the buffer, ignoring deferred tokens', () => {
+    const bands = bandsOf(rows.filter((r) => r.id !== 'free_space'));
+    expect(bands.filter((b) => b.inWindow).map((b) => [b.name, b.value])).toEqual([
+      ['Messages', 34_000], ['System prompt', 3_000], ['Free', 130_000], ['Autocompact buffer', 33_000],
+    ]);
+  });
+
+  it('classifies by id when a CLI sends no kind', () => {
+    const bands = bandsOf(rows.map(({ kind: _kind, isDeferred: _d, ...r }) => r));
+    expect(bands.filter((b) => b.inWindow).map((b) => b.name)).toEqual([
+      'Messages', 'System prompt', 'Free space', 'Autocompact buffer',
+    ]);
+    expect(bands.at(-1)!.inWindow).toBe(false);
+  });
+});

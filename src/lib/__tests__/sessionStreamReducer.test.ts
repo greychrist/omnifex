@@ -5,6 +5,8 @@ import {
   EMPTY_METRICS_DELTA,
   type StreamReducerContext,
 } from '../sessionStreamReducer';
+import { classifyJsonlLine } from '../jsonlClassifier';
+import { classifyStandaloneKind } from '../messageKind';
 
 const baseCtx: StreamReducerContext = {
   projectPath: '/Users/me/repo',
@@ -503,5 +505,22 @@ describe('forwarded subagent messages (--forward-subagent-text)', () => {
     const r = reduceSessionStreamMessage(node, { ...baseCtx, seenCostKeys: new Set<string>() });
     expect(r.costDelta).toBe(0);
     expect(r.append).toBe('append');
+  });
+});
+
+describe('reduceSessionStreamMessage — conversation_reset', () => {
+  // CLI describe: "a consumer should reset on every conversation_reset frame whatever [trigger] says".
+  it('wipes the tab and appends nothing, whatever the trigger', () => {
+    for (const trigger of ['clear', 'plan_mode_exit', undefined]) {
+      const node = classifyJsonlLine({ type: 'conversation_reset', new_conversation_id: 'c', uuid: 'c', session_id: 's1', ...(trigger && { trigger }) })!;
+      const r = reduceSessionStreamMessage(node, baseCtx);
+      expect(r.conversationReset).toBe(true);
+      expect(r.append).toBe('skip');
+    }
+  });
+
+  it('has its own kind, so it never draws as an unrecognized record', () => {
+    const node = classifyJsonlLine({ type: 'conversation_reset', new_conversation_id: 'c', uuid: 'c', session_id: 's1' })!;
+    expect(classifyStandaloneKind(node, [node])).toBe('conversation-reset');
   });
 });

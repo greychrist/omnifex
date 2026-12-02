@@ -42,6 +42,7 @@ export interface SessionSignals {
 }
 
 export const BOUNDARY_KEY = 'context.boundary';
+export const AUTO_WINDOW_KEY = 'context.auto-window';
 
 export function useSessionSignals(input: SessionSignalsInput): SessionSignals {
   const [state, setState] = useState<SignalState>(EMPTY_SIGNAL_STATE);
@@ -59,6 +60,10 @@ export function useSessionSignals(input: SessionSignalsInput): SessionSignals {
       onSnoozeBoundary: snoozeBoundary,
       onRaiseContextBudget: (tokens) => handlersRef.current.onRaiseContextBudget(tokens),
       onRestartSession: () => handlersRef.current.onRestartSession(),
+      onAutoWindowChoice: (command) => {
+        setState((s) => dismissAction(s, AUTO_WINDOW_KEY));
+        handlersRef.current.onAutoWindowChoice(command);
+      },
     }),
     [snoozeBoundary],
   );
@@ -82,6 +87,7 @@ export function useSessionSignals(input: SessionSignalsInput): SessionSignals {
       input.usageLimitResetsAt,
       input.accountMismatch,
       input.accountRestartable,
+      input.autoWindowAnnouncement,
       boundarySnoozeTokens,
       handlers,
     ],

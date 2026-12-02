@@ -851,15 +851,32 @@ export interface SessionContextUsageCategory {
   tokens: number;
   color: string;
   isDeferred?: boolean;
+  /** 'used' | 'free' | 'buffer' | 'deferred'; a later CLI may add values. */
+  kind?: string;
+}
+
+/** CLI 2.1.334: present once, where the account is owed the notice that 'auto' now compacts below the full window. */
+export interface AutoWindowAnnouncement {
+  title: string;
+  body: string;
+  autoTokens: number;
+  hasSavedSize: boolean;
+  modelName: string;
+  keepLabel: string;
+  savedTokens?: number;
 }
 
 export interface SessionContextUsage {
+  autoWindowAnnouncement?: AutoWindowAnnouncement;
   categories: SessionContextUsageCategory[];
   totalTokens: number;
   maxTokens: number;
   rawMaxTokens: number;
   percentage: number;
   model: string;
+  autocompactSource?: string;
+  autoCompactThreshold?: number;
+  isAutoCompactEnabled?: boolean;
 }
 
 export interface TabStatusTasks {

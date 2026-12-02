@@ -38,6 +38,7 @@ const EMITTABLE_IDS = [
   "cli-state",
   "task-lifecycle",
   "queue-lifecycle",
+  "conversation-reset",
   "user.peerMessage",
 ];
 

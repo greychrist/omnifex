@@ -20,6 +20,7 @@ import type { SessionSignal } from "@/lib/signals/types";
 interface SessionCardProps {
   totalTokens: number;
   contextLimit: number;
+  modelWindow?: number;
   contextUsage?: SessionContextUsage | null;
   sessionStatus?: 'starting' | 'active' | 'ended';
   onReconnect?: () => void;
@@ -42,6 +43,7 @@ interface SessionCardProps {
 export function SessionCard({
   totalTokens,
   contextLimit,
+  modelWindow,
   contextUsage,
   sessionStatus,
   onReconnect,
@@ -105,7 +107,7 @@ export function SessionCard({
       </div>
 
       {(() => {
-        const reading = readContext({ totalTokens, contextLimit, contextUsage, contextLevelSignal });
+        const reading = readContext({ totalTokens, contextLimit, contextUsage, contextLevelSignal, modelWindow });
         if (!reading) return null;
         const { tokens, pct, level, budgetPct } = reading;
         const color = METER_TEXT[level];

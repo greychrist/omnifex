@@ -4,6 +4,7 @@ import {
   drainQueuedPrompt,
   type StreamEffectDeps,
   withoutQueuedImage,
+  resetConversationView,
 } from '../sessionStreamEffects';
 import type { StreamReducerEffect } from '../sessionStreamReducer';
 
@@ -379,5 +380,24 @@ describe('withoutQueuedImage', () => {
 
   it('drops the images key when the last image goes', () => {
     expect(withoutQueuedImage(queue, 'b', 0)[1]).toEqual({ id: 'b', prompt: 'two', model: 'm' });
+  });
+});
+
+describe('resetConversationView', () => {
+  it('empties the transcript, the totals and the cost dedupe, keeping the session itself', () => {
+    const calls: string[] = [];
+    const costSeenKeysRef = { current: new Set(['k']) };
+    resetConversationView({
+      setMessages: (m) => { calls.push(`messages:${m.length}`); },
+      setContextUsage: (u) => { calls.push(`context:${String(u)}`); },
+      setExtractedSessionInfo: (i) => { calls.push(`extracted:${String(i)}`); },
+      setTotalTokens: (n) => { calls.push(`tokens:${n}`); },
+      setSessionCost: (n) => { calls.push(`cost:${n}`); },
+      costSeenKeysRef,
+      clearInflight: () => { calls.push('inflight'); },
+    });
+
+    expect(calls).toEqual(['messages:0', 'context:null', 'extracted:null', 'tokens:0', 'cost:0', 'inflight']);
+    expect(costSeenKeysRef.current.size).toBe(0);
   });
 });

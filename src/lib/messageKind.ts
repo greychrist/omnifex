@@ -82,6 +82,7 @@ export function classifyStandaloneKind(
     if (isCliSidechannelRecord(raw)) return 'cli-state';
     if (isTaskLifecycleMarker(raw)) return 'task-lifecycle';
     if (raw.type === 'command_lifecycle') return 'queue-lifecycle';
+    if (raw.type === 'conversation_reset') return 'conversation-reset';
     return null;
   }
 

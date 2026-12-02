@@ -51,6 +51,7 @@ export function SessionStatusItem({
   contextLimit,
   contextUsage,
   contextLevelSignal,
+  modelWindow,
   sessionStatus,
   promptStatus,
   waitingFor,
@@ -58,7 +59,7 @@ export function SessionStatusItem({
   ...details
 }: SessionStatusItemProps): React.JSX.Element {
   const [open, setOpen] = React.useState(false);
-  const reading = readContext({ totalTokens, contextLimit, contextUsage, contextLevelSignal });
+  const reading = readContext({ totalTokens, contextLimit, contextUsage, contextLevelSignal, modelWindow });
   const state = sessionState(sessionStatus, promptStatus, waitingFor);
 
   const label = (

@@ -35,6 +35,14 @@ export interface SignalHandlers {
   onSnoozeBoundary: () => void;
   onRaiseContextBudget: (tokens: number) => void;
   onRestartSession: () => void;
+  onAutoWindowChoice: (command: string) => void;
+}
+
+export interface AutoWindowAnnouncementFacts {
+  title: string;
+  body: string;
+  modelName: string;
+  keepLabel: string;
 }
 
 export interface SignalInput {
@@ -56,6 +64,7 @@ export interface SignalInput {
   usageLimitResetsAt: number | null;
   accountMismatch: AccountMismatchFacts | null;
   accountRestartable: boolean;
+  autoWindowAnnouncement: AutoWindowAnnouncementFacts | null;
   handlers: SignalHandlers;
 }
 
@@ -68,6 +77,7 @@ export function deriveSessionSignals(input: SignalInput): SessionSignal[] {
     ...cacheTtlEvent(input),
     ...mcpSkippedEvents(input),
     ...accountMismatchAction(input),
+    ...autoWindowAction(input),
   ];
 }
 
@@ -320,6 +330,37 @@ function accountMismatchAction(input: SignalInput): SessionSignal[] {
         detected: accountMismatch.detected,
         configDir: accountMismatch.configDir,
       },
+    },
+  ];
+}
+
+function autoWindowAction(input: SignalInput): SessionSignal[] {
+  const { autoWindowAnnouncement: a, turnInFlight, handlers, tabId } = input;
+  if (!a) return [];
+  const choice = (id: string, label: string, command: string, primary = false): SignalAction => ({
+    id,
+    label,
+    primary,
+    disabled: turnInFlight,
+    run: () => { handlers.onAutoWindowChoice(command); },
+  });
+  return [
+    {
+      id: 'context.auto-window',
+      tabId,
+      kind: 'action',
+      anchor: 'session',
+      priority: 'normal',
+      key: 'context.auto-window',
+      title: a.title,
+      detail: a.body,
+      at: 0,
+      actions: [
+        choice('accept', 'Apply (all models)', '/autocompact auto all', true),
+        choice('accept_model', `Apply (${a.modelName} only)`, '/autocompact auto model'),
+        choice('keep', a.keepLabel, '/autocompact keep all'),
+        choice('not_now', 'Not now', '/autocompact not now'),
+      ],
     },
   ];
 }

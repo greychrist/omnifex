@@ -66,6 +66,123 @@ import { probeBinaryVersion } from './util/exec-text';
  *    and no `Artifact` is working, not broken. Neither present = re-read
  *    the gate.
  *
+ * Last review: 2.1.333 -> 2.1.334 on 2026-12-01. Findings: none broken;
+ * one data fix (tool_use_summary baselined: env opt-in). Follow-ups done
+ * in the same change: conversation_reset followed, auto-window card.
+ *
+ *  - conversation_reset (b -> fixed). Schema: "a consumer should reset on
+ *    every conversation_reset frame whatever [trigger] says" (clear and
+ *    its /reset /new aliases, plan_mode_exit with clear-context,
+ *    fresh_session, onboarding), so intercepting typed /clear was not
+ *    enough. Probe (scratch `-p --input-format stream-json`, typed
+ *    /clear): the frame's new_conversation_id (4916…) is NOT the id the
+ *    CLI writes the new transcript under (a958…); frames after it carry
+ *    the real one as session_id, some still the old one first.
+ *    runtime.ts adopts the first later frame whose session_id differs,
+ *    re-points the JSONL tail and re-sends `session-init`, which the
+ *    renderer already takes as its claudeSessionId. The renderer gives
+ *    the frame kind `conversation-reset` and wipes the tab (messages,
+ *    tokens, cost, context usage). The protocol session keeps its id;
+ *    a later resume by the new id creates a fresh protocol session.
+ *    Known gap: post-reset hidden spend (unlogged-spend) is skipped as
+ *    `no-baseline`, never double counted.
+ *  - autoWindowAnnouncement (c -> taken): an action card in the attention
+ *    slot with the CLI's own labels ("Apply (all models)", "Apply (<model>
+ *    only)", keepLabel, "Not now"), sending `/autocompact auto all|auto
+ *    model|keep all|not now`; held during a turn, hidden on click.
+ *  - Context popover: draws autoCompactThreshold as a line on the bar and
+ *    names autocompactSource (env/settings/experiment/clientdata/
+ *    model-default). Probed: once a request enrolls the session in auto,
+ *    maxTokens AND rawMaxTokens both read 400000, so the model's 1M comes
+ *    from the catalog (resolveContextLimit without sdkMaxTokens).
+ *
+ *  Changelog coverage: 2.1.334 (~285 entries; ~150 of them VS Code, web,
+ *  Remote Control, Claude Tag, Code Review). Both ends installed. Script
+ *  exit 0. Merge map (48), subtypes (175), system subtypes (85), stream
+ *  frame types (11), hook_event_name (34), control envelopes (5), SDK
+ *  requests (59), control schemas (114) identical. /usage anchors
+ *  unchanged (`Estimated cost:` 2 -> 2).
+ *  - Type literals +needs_ask, +page: output shapes of a host-side fetch
+ *    tool (WebFetch over a host bridge). +plugin_rules: an attachment
+ *    `{type, names, rules}` gated by host env CLAUDE_CODE_PLUGIN_RULES
+ *    (listed with Cowork/artifact host envs); OmniFex never sets it, 0 in
+ *    either account. contextLedger unchanged.
+ *  - CLI flags +--check: `claude gateway --config <file> --check config`
+ *    (inert). origin kinds +tool: a mod dispatch origin
+ *    (`session.append` door "tool-result"), not a record's origin (noise).
+ *  - can_use_tool keys +protected_file: sent only to the VS Code panel
+ *    (inert). ask_rule_source / askRuleSource: describe says prompt
+ *    reason source; display-only, not in OmniFex's payload set.
+ *  - Describe, read: control_cancel_request +takes_late_allow
+ *    'rule'|'mode' (a rule or mode now allows a waiting can_use_tool) +
+ *    the call id: "a receiver that does not know this member closes the
+ *    card, as at any cancel". claude-cli-engine.ts handles
+ *    control_cancel_request -> createPermissionCancelHandler (a).
+ *    task_notification +summary_ends_in_waiting_note (summary's last line
+ *    is the CLI's "not reported yet, waits on its own background work";
+ *    "a host can show the task as still waiting"). Set only under
+ *    handback "withheld"; subagentEvents.ts shows it completed with the
+ *    note in the summary (c, not taken; 0 real occurrences).
+ *    summary_is_report existed in 2.1.333. get_context_usage +autoWindow,
+ *    +loadRaise, +autoWindowAnnouncement (a one-time "/autocompact auto"
+ *    card "for a host to show", answered by sending `/autocompact ...`):
+ *    OmniFex's meter reads `maxTokens`, which the CLI sets to the
+ *    effective window, so the ~400K auto window on 1M models shows
+ *    correctly (a); the announcement is shown (c -> taken, above).
+ *    command_lifecycle 'cancelled' +idle mark (lifecycle_idle_v1: no
+ *    result frame owed): OmniFex's turn state does not need it (inert).
+ *    names_plan_file, input_invalid / file_refusal, test-failure kind,
+ *    old_cell_type, page_texts, duration_ms on shell tasks, command
+ *    `builtin`/text kinds, startup-refusal codes, mod pane `full` seat,
+ *    1h cache-write costUSD: display-only or not on our path.
+ *  - Object keys +458 -87: env names (CLAUDE_CODE_EMIT_STOP_HOOK_EVENTS,
+ *    _HOST_NARROWS_SERVED_SETTINGS, _KEEP_LAUNCH_SIGN_IN, _PLUGIN_RULES),
+ *    auto-window, mod seat, refusal internals. Record-bearing ones are
+ *    the describe items above.
+ *  - Coverage: tool_use_summary (open since 2.1.332) is emitted only when
+ *    the spawn env sets CLAUDE_CODE_EMIT_TOOL_USE_SUMMARIES, and never for
+ *    a subagent; OmniFex sets nothing -> baselined in UNDRAWN_STREAM_TYPES.
+ *    conversation_reset is now drawn (above).
+ *  - Changelog, checked: auto-compact near 400K on 1M models in -p/SDK
+ *    too (meter follows `maxTokens`; contextPressure's 250K token default
+ *    still warns before it, percent mode at 80% of 1M will not). Thinking
+ *    off resend: OmniFex never sends thinking disabled. stream-json
+ *    `uuid: null`: writeUserMessage sends no uuid. `--continue` /
+ *    `-p --resume` title fixes: OmniFex resumes by id. Several Skill calls
+ *    re-sending MCP server instructions: fixed upstream, in the Brain's
+ *    favor. modelPricing cacheWrite5m/1h, Haiku 5.5 longPrompt: OmniFex
+ *    prices tokens itself; the long_prompt gap stays as noted in
+ *    src/lib/pricing.ts. Tool-input-not-an-object, empty-response
+ *    auto-compact, Read offset 0, NotebookEdit cell type: in our favor.
+ *  - Changelog, inert: /model search, /config auto-compact row, gateway,
+ *    self-hosted runner, mTLS, worktree fixes, plugin load/update fixes,
+ *    mod `placement: "full"`, Code Mode, Vim, /design-sync, LSP, Grep
+ *    ignore files, voice, Windows, all [VSCode]/web/RC/Tag/Code Review.
+ *
+ *  Script + prompt: tool_use_summary baseline only; every real item was
+ *  visible in the diff.
+ *
+ *  OPEN ITEMS (carry forward; re-check each review):
+ *   - summary_ends_in_waiting_note (c): show such a task as waiting and
+ *     drop the note line; first real occurrence decides.
+ *   - conversation_reset / auto-window card: built from a probe and the
+ *     CLI's describe strings; check the first real plan_mode_exit reset
+ *     and the first real announcement.
+ *   - waiting_on_agents / empty named mod rows: fixed blind (0 real
+ *     occurrences); check the first real one of each.
+ *   - hook_ask_reason on the permission card (c): first real
+ *     `hook_asked` decides.
+ *   - update_queued_message / held peer messages: planned; the first real
+ *     `peer_message_hold` decides whether to build the card.
+ *   - easel: never offered to OmniFex sessions; unchanged.
+ *   - Task ticker reload, fullscreen /usage order, plugin_note, agent_note,
+ *     idle compaction, ui_notify, `supersedes`, keychain expiry stop: all
+ *     still waiting on a first real occurrence (see 2.1.332 block).
+ *   - Auto-mode classifier fallback removal: not in 2.1.334.
+ *   - Skill-tool `model:` ignored (2.1.326, upstream): no changelog fix in
+ *     2.1.334.
+ *   - Haiku 5.5 long_prompt tier: unpriced (src/lib/pricing.ts).
+ * *
  * Last review: 2.1.332 -> 2.1.333 on 2026-11-30. Findings: none broken;
  * three data fixes (denial-counts sidechannel, ui_audio baselined, three
  * SDK requests catalogued); waiting_on_agents, managed_rules_only and
@@ -6334,7 +6451,7 @@ import { probeBinaryVersion } from './util/exec-text';
  * `~/.claude.json` fix (we read-modify-write that file, never replace it), and
  * the VSCode screen-reader work.
  */
-export const REVIEWED_CLI_VERSION = '2.1.333';
+export const REVIEWED_CLI_VERSION = '2.1.334';
 
 // Mirrored in src/lib/api.ts; the renderer can't import from daemon/.
 export const CLI_REVIEW_REPO_DIR_SETTING_KEY = 'cli_review_repo_dir';

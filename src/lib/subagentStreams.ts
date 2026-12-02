@@ -74,7 +74,7 @@ export function notificationStatsByToolUse(
 ): Record<string, NotificationStats> {
   const out: Record<string, NotificationStats> = {};
   for (const ev of messagesToEvents(messages)) {
-    if (ev.kind !== 'TaskNotificationXml') continue;
+    if (ev.kind !== 'TaskNotificationXml' || !ev.toolUseId) continue;
     // Last wins: a resumed agent re-notifies with its running totals.
     out[ev.toolUseId] = {
       status: ev.status,
@@ -327,4 +327,10 @@ export function hasRunningSubagent(subs: Subagent[]): boolean {
 /** Ambient tasks are not activity (CLI contract); a badge wants this, not hasRunningSubagent. */
 export function countActiveSubagents(subs: Subagent[]): number {
   return subs.reduce((n, s) => (s.status === 'running' && !s.ambient ? n + 1 : n), 0);
+}
+
+/** Background work lives inside the CLI process; with none holding the session, a row still marked running cannot be. */
+export function withoutLiveProcess(subs: Subagent[], processLive: boolean): Subagent[] {
+  if (processLive || !subs.some((s) => s.status === 'running')) return subs;
+  return subs.map((s) => (s.status === 'running' ? { ...s, status: 'abandoned' } : s));
 }

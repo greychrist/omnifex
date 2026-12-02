@@ -151,3 +151,24 @@ export function runStreamEffect<Q extends QueuedPrompt = QueuedPrompt>(
       return;
   }
 }
+
+export interface ConversationResetDeps {
+  setMessages: (messages: never[]) => void;
+  setContextUsage: (usage: null) => void;
+  setExtractedSessionInfo: (info: null) => void;
+  setTotalTokens: (n: number) => void;
+  setSessionCost: (n: number) => void;
+  costSeenKeysRef: { current: Set<string> };
+  clearInflight: () => void;
+}
+
+/** The CLI process lives on under a new session id; the daemon re-announces it, so the id is left alone here. */
+export function resetConversationView(deps: ConversationResetDeps): void {
+  deps.setMessages([]);
+  deps.setContextUsage(null);
+  deps.setExtractedSessionInfo(null);
+  deps.setTotalTokens(0);
+  deps.setSessionCost(0);
+  deps.costSeenKeysRef.current = new Set();
+  deps.clearInflight();
+}

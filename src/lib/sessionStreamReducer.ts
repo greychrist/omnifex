@@ -65,6 +65,8 @@ export interface StreamReducerResult {
   replaceWith?: JsonlNode;
   effects: StreamReducerEffect[];
   sessionIdUpdate?: string;
+  /** The CLI discarded the conversation; the daemon re-announces the new session id once the CLI names it. */
+  conversationReset?: true;
   extractedSessionInfo?: { sessionId: string; projectId: string };
   pendingPermission?: PermissionRequestPayload;
   clearUserInterrupted?: boolean;
@@ -294,6 +296,12 @@ export function reduceSessionStreamMessage(
     costDelta,
     activityUpdate: activity ?? undefined,
   };
+
+  if (node.kind === 'unknown' && (node.raw as { type?: string }).type === 'conversation_reset') {
+    result.conversationReset = true;
+    result.append = 'skip';
+    return result;
+  }
 
   // The fetches fire on every init (including restarts); only the duplicate row is skipped.
   if (node.kind === 'cli-stream-init') {

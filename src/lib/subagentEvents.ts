@@ -81,7 +81,7 @@ export interface SubagentState {
   isBackground?: boolean;
   error?: string;
   parentToolUseId?: string;
-  closureSource?: 'tool_result' | 'task_notification' | 'task_notification_xml' | 'task_updated' | 'parent_result';
+  closureSource?: 'tool_result' | 'task_notification' | 'task_notification_xml' | 'task_updated' | 'task_stop' | 'parent_result';
   /** Hidden from countActiveSubagents, but still listed. */
   ambient?: boolean;
   /** Live-frame model; the disk meta's model, once read, takes precedence. */
@@ -105,9 +105,12 @@ export type SubagentEvent =
       isError: boolean;
       /** Launch ACK, not a return. CLI ≥2.1.232 backgrounds spawns by default, so only the result side says so. */
       isBackgroundAck?: boolean;
+      /** The launch result's agentId or backgroundTaskId: the only task id a reloaded transcript keeps. */
+      taskId?: string;
     }
+  | { kind: 'TaskStopped'; taskId: string }
   | { kind: 'TaskNotification'; toolUseId: string; status: 'completed' | 'failed' | 'stopped'; summary?: string; taskId?: string; totalTokens?: number; toolUses?: number; durationMs?: number }
-  | { kind: 'TaskNotificationXml'; toolUseId: string; status: 'completed' | 'failed'; summary?: string; taskId?: string; totalTokens?: number; toolUses?: number; durationMs?: number }
+  | { kind: 'TaskNotificationXml'; toolUseId?: string; status: 'completed' | 'failed'; summary?: string; taskId?: string; totalTokens?: number; toolUses?: number; durationMs?: number }
   | {
       // Keyed by taskId: task_updated carries no tool_use_id.
       kind: 'TaskUpdated';
@@ -176,7 +179,8 @@ export function isTaskNotificationCarrier(m: unknown): boolean {
 
 interface ParsedTaskNotification {
   taskId?: string;
-  toolUseId: string;
+  /** Absent on the CLI's "didn't finish before the previous session ended" notice. */
+  toolUseId?: string;
   status: 'completed' | 'failed';
   summary?: string;
   /** Since CLI 2.1.232, the only carrier of a subagent's run stats that reaches the JSONL. */
@@ -198,10 +202,11 @@ function parseTaskNotificationXml(text: string): ParsedTaskNotification | null {
     return Number.isFinite(n) ? n : undefined;
   };
   const toolUseId = tag('tool-use-id');
-  if (!toolUseId) return null;
+  const taskId = tag('task-id');
+  if (!toolUseId && !taskId) return null;
   const statusRaw = tag('status');
   return {
-    taskId: tag('task-id'),
+    taskId,
     toolUseId,
     status: statusRaw === 'completed' ? 'completed' : 'failed',
     summary: tag('summary'),
@@ -256,6 +261,20 @@ function isAsyncLaunchEnrichment(raw: unknown): boolean {
   if (!tur || typeof tur !== 'object') return false;
   const o = tur as { status?: unknown; isAsync?: unknown };
   return o.status === 'async_launched' || o.isAsync === true;
+}
+
+function launchTaskId(raw: unknown): { taskId?: string } {
+  const tur = (raw as { toolUseResult?: unknown } | null)?.toolUseResult;
+  if (!tur || typeof tur !== 'object') return {};
+  const { agentId, backgroundTaskId } = tur as { agentId?: unknown; backgroundTaskId?: unknown };
+  const id = typeof agentId === 'string' && agentId ? agentId : typeof backgroundTaskId === 'string' && backgroundTaskId ? backgroundTaskId : undefined;
+  return id ? { taskId: id } : {};
+}
+
+function stoppedTaskId(raw: unknown): string | undefined {
+  const tur = (raw as { toolUseResult?: unknown } | null)?.toolUseResult;
+  const id = tur && typeof tur === 'object' ? (tur as { task_id?: unknown }).task_id : undefined;
+  return typeof id === 'string' && id ? id : undefined;
 }
 
 function toolResultText(content: unknown): string | undefined {
@@ -331,6 +350,7 @@ export function messagesToEvents(messages: JsonlNode[]): SubagentEvent[] {
   const subagentStepShells = new Set<string>();
   // Pre-pass: the kickoff prompt arrives after the dispatching tool_use.
   const forkedSkillDispatches = collectForkedSkillDispatches(messages);
+  const taskStopCalls = new Set<string>();
 
   for (let i = 0; i < messages.length; i++) {
     const m = messages[i];
@@ -361,6 +381,7 @@ export function messagesToEvents(messages: JsonlNode[]): SubagentEvent[] {
       if (Array.isArray(content)) {
         for (const block of content as MessageContentBlock[]) {
           if (block.type !== 'tool_use' || !block.id) continue;
+          if (block.name === 'TaskStop') { taskStopCalls.add(block.id); continue; }
           const isAgentTool = block.name === 'Agent' || block.name === 'Task';
           const input = block.input;
           const isBackgroundDispatch = input.run_in_background === true;
@@ -400,6 +421,11 @@ export function messagesToEvents(messages: JsonlNode[]): SubagentEvent[] {
           if (block.type !== 'tool_result') continue;
           const id = block.tool_use_id;
           if (!id) continue;
+          if (taskStopCalls.has(id)) {
+            const stopped = block.is_error === true ? undefined : stoppedTaskId(raw);
+            if (stopped) events.push({ kind: 'TaskStopped', taskId: stopped });
+            continue;
+          }
           const resumed = resumedAgentId(raw, block.content);
           if (resumed) {
             events.push({ kind: 'AgentResumed', taskId: resumed, messageIdx: i });
@@ -410,6 +436,7 @@ export function messagesToEvents(messages: JsonlNode[]): SubagentEvent[] {
             toolUseId: id,
             isError: block.is_error === true,
             isBackgroundAck: enrichedAck || isAsyncLaunchText(block.content),
+            ...launchTaskId(raw),
           });
         }
         continue;
@@ -608,6 +635,7 @@ export function applyEvents(events: SubagentEvent[]): Map<string, SubagentState>
       case 'ToolResult': {
         const s = byId.get(ev.toolUseId);
         if (!s) break;
+        if (ev.taskId && !s.taskId) s.taskId = ev.taskId;
         if (isTerminal(s.status)) break;
         // A background dispatch's success ACK is not a completion. Since CLI 2.1.232 only isBackgroundAck
         // flags it (spawns default to background, so the input has no run_in_background).
@@ -637,7 +665,7 @@ export function applyEvents(events: SubagentEvent[]): Map<string, SubagentState>
       }
       case 'TaskNotificationXml': {
         // A resumed agent's notification is keyed to the SendMessage; its <task-id> is the original agent's.
-        let s = byId.get(ev.toolUseId);
+        let s = ev.toolUseId ? byId.get(ev.toolUseId) : undefined;
         if (!s && ev.taskId) {
           for (const candidate of byId.values()) {
             if (candidate.taskId === ev.taskId) { s = candidate; break; }
@@ -695,6 +723,17 @@ export function applyEvents(events: SubagentEvent[]): Map<string, SubagentState>
         if (patch.endTimeMs !== undefined && isTerminal(s.status)) {
           s.endedAt = new Date(patch.endTimeMs).toISOString();
         }
+        break;
+      }
+      case 'TaskStopped': {
+        let s: SubagentState | undefined;
+        for (const candidate of byId.values()) {
+          if (candidate.taskId === ev.taskId) { s = candidate; break; }
+        }
+        if (!s || isTerminal(s.status)) break;
+        s.status = 'failed';
+        s.closureSource = 'task_stop';
+        s.endedAt = s.endedAt ?? new Date().toISOString();
         break;
       }
       case 'AgentResumed': {

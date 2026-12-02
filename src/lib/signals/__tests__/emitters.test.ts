@@ -76,11 +76,13 @@ function input(over: Partial<SignalInput> = {}): SignalInput {
     usageLimitResetsAt: null,
     accountMismatch: null,
     accountRestartable: false,
+    autoWindowAnnouncement: null,
     handlers: {
       onCompact: noop,
       onSnoozeBoundary: noop,
       onRaiseContextBudget: noop,
       onRestartSession: noop,
+      onAutoWindowChoice: noop,
     },
     ...over,
   };
@@ -274,5 +276,38 @@ describe('deriveSessionSignals — the other migrated notices', () => {
     );
 
     expect(byKey(signals, 'account.mismatch')[0].actions).toEqual([]);
+  });
+});
+
+// CLI 2.1.334 get_context_usage.autoWindowAnnouncement: "for a host to show", answered with /autocompact.
+describe('auto-compact window announcement', () => {
+  const announcement = {
+    title: 'Autocompact now defaults to 400K tokens',
+    body: 'Auto will now compact near 400K tokens instead of 1M.',
+    modelName: 'Opus 5.5',
+    keepLabel: 'Keep 1M',
+  };
+
+  it('offers the CLI\'s three choices and sends the matching /autocompact command', () => {
+    const sent: string[] = [];
+    const signals = deriveSessionSignals(input({
+      autoWindowAnnouncement: announcement,
+      handlers: { ...input().handlers, onAutoWindowChoice: (c) => { sent.push(c); } },
+    }));
+
+    const card = byKey(signals, 'context.auto-window')[0];
+    expect(card).toMatchObject({ kind: 'action', anchor: 'session', title: announcement.title, detail: announcement.body });
+    expect(card.actions?.map((a) => a.label)).toEqual(['Apply (all models)', 'Apply (Opus 5.5 only)', 'Keep 1M', 'Not now']);
+    for (const a of card.actions ?? []) void a.run();
+    expect(sent).toEqual(['/autocompact auto all', '/autocompact auto model', '/autocompact keep all', '/autocompact not now']);
+  });
+
+  it('holds the choices while a turn runs, since a command would queue behind it', () => {
+    const card = byKey(deriveSessionSignals(input({ autoWindowAnnouncement: announcement, turnInFlight: true })), 'context.auto-window')[0];
+    expect(card.actions?.every((a) => a.disabled)).toBe(true);
+  });
+
+  it('shows nothing when the CLI offers no announcement', () => {
+    expect(byKey(deriveSessionSignals(input()), 'context.auto-window')).toEqual([]);
   });
 });

@@ -77,7 +77,7 @@ import {
   resolvePostCompactDirective,
 } from '@/lib/postCompactPrompt';
 import type { ModelPricingInput } from '@/lib/pricing';
-import { runStreamEffect, drainQueuedPrompt, withoutQueuedImage } from '@/lib/sessionStreamEffects';
+import { runStreamEffect, drainQueuedPrompt, withoutQueuedImage, resetConversationView } from '@/lib/sessionStreamEffects';
 import { QueuedPromptsPanel } from '@/components/QueuedPromptsPanel';
 import { appendInflightDelta, appendInflightThinkingDelta, clearInflightThinking } from '@/lib/inflightCoalescer';
 import { maybeAutoGenerateSummaryOnLeave } from "@/lib/sessionSummaryGate";
@@ -107,7 +107,7 @@ import { latestInitMcpCount, modStatusLines, splitPlugins } from "@/lib/sessionL
 import { foldContextLedger } from "@/lib/contextLedger";
 import { useDaemonLink } from "@/hooks/useDaemonLink";
 import { GitWatchStatusIcon } from "./claude-code-session/GitWatchStatusIcon";
-import { deriveSubagents, applySubagentMeta, createSubagentColorAllocator, notificationStatsByToolUse, forwardedByAgentId, countActiveSubagents, type SubagentMetaInput } from '@/lib/subagentStreams';
+import { deriveSubagents, applySubagentMeta, createSubagentColorAllocator, notificationStatsByToolUse, forwardedByAgentId, countActiveSubagents, withoutLiveProcess, type SubagentMetaInput } from '@/lib/subagentStreams';
 import { getTaskList, summarizeTaskList } from "@/lib/taskList";
 import { deriveWaitingFor, type TabWaitingFor } from "@/lib/tabWaitingFor";
 import { deriveBackgroundShells } from "@/lib/backgroundShells";
@@ -815,7 +815,6 @@ export const AgentSession: React.FC<AgentSessionProps> = ({
   const { getTabById, updateTab } = useTabContext();
   const tabTitle = getTabById(tabIdRef.current)?.title ?? projectPath ?? tabIdRef.current;
 
-  const activeSubagentCount = countActiveSubagents(subagents);
   const taskListSummary = useMemo(() => {
     return taskEntries.length > 0
       ? summarizeTaskList(taskEntries)
@@ -870,6 +869,17 @@ export const AgentSession: React.FC<AgentSessionProps> = ({
       pricingOverrides: pricingOverridesRef.current,
     }),
     [sdkMaxTokens, selectedModel, accountDefaultModel, liveDefaultModel, supportedModels],
+  );
+  const modelWindow = useMemo(
+    () => resolveContextLimit({
+      sdkMaxTokens: null,
+      model: selectedModel,
+      defaultModel: accountDefaultModel,
+      runningModel: liveDefaultModel,
+      catalog: supportedModels,
+      pricingOverrides: pricingOverridesRef.current,
+    }),
+    [selectedModel, accountDefaultModel, liveDefaultModel, supportedModels],
   );
 
   // No clock here: ticking at this level would re-render the whole session tree every second.
@@ -1135,6 +1145,12 @@ export const AgentSession: React.FC<AgentSessionProps> = ({
           seenCostKeys: costSeenKeysRef.current,
         });
 
+        if (reduced.conversationReset) {
+          const tid = tabIdRef.current;
+          resetConversationView({ ...ctx, setTotalTokens, setSessionCost, costSeenKeysRef, clearInflight: () => { useClaudeSessionStore.getState().clearInflightAssistant(tid); clearInflightBuffer(tid); clearInflightThinking(tid); } });
+          return;
+        }
+
         if (reduced.activityUpdate) {
           setCurrentActivity(
             reduced.activityUpdate.kind === 'literal'
@@ -1308,6 +1324,11 @@ export const AgentSession: React.FC<AgentSessionProps> = ({
   });
   const isSessionStarting = sessionStatus === 'starting';
   const isSessionActive = sessionStatus === 'started';
+  const shownSubagents = useMemo(
+    () => withoutLiveProcess(subagents, isSessionActive || isSessionStarting),
+    [subagents, isSessionActive, isSessionStarting],
+  );
+  const activeSubagentCount = countActiveSubagents(shownSubagents);
 
   // sessionLive is the strict 'started' predicate, not sessionStarted (also true while dialing and after a failed start).
   const sessionStarted = sessionStatus !== 'stopped';
@@ -1903,6 +1924,7 @@ export const AgentSession: React.FC<AgentSessionProps> = ({
     usageLimitResetsAt,
     accountMismatch,
     accountRestartable: sessionVerification?.needsRestart === true,
+    autoWindowAnnouncement: contextUsage?.autoWindowAnnouncement ?? null,
     handlers: {
       onCompact: handleCompact,
       onSnoozeBoundary: () => {},
@@ -1910,6 +1932,7 @@ export const AgentSession: React.FC<AgentSessionProps> = ({
         logAndForget('claude-code-session:raise-context-budget', setContextPressure({ ...contextPressureSetting, mode: 'tokens', value: tokens }));
       },
       onRestartSession: () => { void handleRestartSession(); },
+      onAutoWindowChoice: (command: string) => { void handleSendPrompt(command, selectedModel); },
     },
   });
 
@@ -1953,8 +1976,8 @@ export const AgentSession: React.FC<AgentSessionProps> = ({
 
   const subagentCost = accountUsage.subagentCost;
   const backgroundWithCost = useMemo<BackgroundWork>(
-    () => ({ ...backgroundWork, subagentCost }),
-    [backgroundWork, subagentCost],
+    () => ({ ...backgroundWork, subagents: shownSubagents, subagentCost }),
+    [backgroundWork, shownSubagents, subagentCost],
   );
 
   // Resumes never fetch usage, so pull once. Re-runs only on the active flag or contextUsage clearing, so it can't loop.
@@ -2026,6 +2049,7 @@ export const AgentSession: React.FC<AgentSessionProps> = ({
         <SessionStatusItem
           totalTokens={totalTokens}
           contextLimit={contextLimit}
+          modelWindow={modelWindow}
           contextUsage={contextUsage}
           contextLevelSignal={contextLevel}
           sessionStatus={displayStatus}
@@ -2192,6 +2216,7 @@ export const AgentSession: React.FC<AgentSessionProps> = ({
               compactDisabled={isLoading || !isSessionActive}
               totalTokens={totalTokens}
               contextLimit={contextLimit}
+              modelWindow={modelWindow}
               contextUsage={contextUsage}
               sessionStatus={displayStatus}
               onReconnect={() => void handleReconnect()}
