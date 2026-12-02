@@ -5,6 +5,11 @@ All notable changes to OmniFex (formerly GreyChrist) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.64] — 2026-12-02
+
+### Added
+- Quitting OmniFex, or restarting its daemon, asks whether to stop the Lima VMs started from the Lima viewer or leave them running. Left running, macOS keeps showing OmniFex as "Running in Background" in the Dock until they stop. OmniFex remembers those VMs across launches and asks again next time; it never stops a VM it didn't start.
+
 ## [0.5.63] — 2026-12-02
 
 ### Added
