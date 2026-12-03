@@ -5,6 +5,11 @@ All notable changes to OmniFex (formerly GreyChrist) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.69] — 2026-12-03
+
+### Fixed
+- The Brain no longer piles up reworded copies of the same facts. A session that is resumed after being indexed is indexed again, and each pass rewords what it extracts, so a note's Key facts and Decisions collected every rewording. Now each note records which lines each session contributed, and a re-index replaces that session's earlier lines instead of adding to them. Lines another session also stated, and lines you've edited, are kept. Duplicates already in a note stay until they're cleaned up; growth stops from the next re-index.
+
 ## [0.5.68] — 2026-12-03
 
 ### Fixed
