@@ -5,6 +5,11 @@ All notable changes to OmniFex (formerly GreyChrist) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.68] — 2026-12-03
+
+### Fixed
+- Installing an OmniFex update now asks whether to stop the Lima VMs OmniFex started, or leave them running, before it quits. Before, the install skipped the question and stopped them. Cancel leaves the update ready to install. A quit that never asked about them now leaves them running.
+
 ## [0.5.67] — 2026-12-03
 
 ### Added

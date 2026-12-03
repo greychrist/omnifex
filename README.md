@@ -127,7 +127,7 @@ The Brain is a per-account **memory vault** distilled from those transcripts.
 
 ### Appearance & the rest
 - Deep theming: per-message-kind colors and icons, and whether Standard shows each kind (set for a whole group or one kind, with a Live-only group for events that are never saved with the session), a preview of a session with every kind of record in either view, card border strength and corner radius, the chat's text typeface, size and weight, and the chat's own look — a live sample, its timeline's icon and color for each kind of step, whether that timeline stays open and shows thoughts, its font and answer size, the color, saturation, brightness and drop shadow of your prompt and of the closing answer's card — either can be switched off to let the page show through, and either can be a bar instead of a card — the answer's on its left, your prompt's on its right — and the color of a failed step — with JSON export/import.
-- **Lima VM viewer**: list and start/stop Lima VMs and their Docker containers. A VM started here belongs to OmniFex: quitting or restarting the daemon asks whether to stop it or leave it running. Left running, macOS keeps showing OmniFex as "Running in Background" in the Dock until the VM stops.
+- **Lima VM viewer**: list and start/stop Lima VMs and their Docker containers. A VM started here belongs to OmniFex: quitting, installing an update or restarting the daemon asks whether to stop it or leave it running. Left running, macOS keeps showing OmniFex as "Running in Background" in the Dock until the VM stops.
 - HTTP/HTTPS **proxy** settings, OS **notifications** with sound preview, and an in-app **auto-updater** that pulls new builds from GitHub Releases.
 
 ## Install
