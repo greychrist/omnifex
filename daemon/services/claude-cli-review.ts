@@ -66,6 +66,86 @@ import { probeBinaryVersion } from './util/exec-text';
  *    and no `Artifact` is working, not broken. Neither present = re-read
  *    the gate.
  *
+ * Last review: 2.1.334 -> 2.1.335 on 2026-12-02. Findings: none broken;
+ * one gap fixed in the same change (Interrupt hook event).
+ *
+ *  - Interrupt hook event (b -> fixed). New event, fires once when an
+ *    interrupt ends the main turn; output ignored. Input: source
+ *    (user|session|system, also the matcher), reason (stop,
+ *    permission_denied, rewind, other), via (terminal|client). Added to
+ *    HOOK_EVENTS / HOOK_EVENT_INFO (Session group, matcher on source).
+ *  - control_request +interrupted_by 'session'|'system' (outside
+ *    `request`): OmniFex's Stop sends none, so the CLI reads it as a
+ *    person's Stop, which it is (a).
+ *  - interrupt +take_back_message_uuids (offer, c, not taken): a Stop that
+ *    names queued user messages whose turn has not begun drops their
+ *    words from the conversation; receipt lists them under taken_back.
+ *    'spared' now also means queued messages go on.
+ *  - get_context_usage +toolSearch {enabled, mode, reason}: display-only
+ *    for a host debugging a full window (c, not taken).
+ *  - idleCompaction describe: now also compacts BEFORE the first message
+ *    when resuming a session whose prompt cache expired. No new compact
+ *    trigger literal (trigger enums identical), so it arrives on the
+ *    existing compact_boundary path. Joins the idle-compaction open item.
+ *  - get_usage +utilization_precise, +behaviors.session_usage,
+ *    +scheduled pct, +per-model weights: OmniFex scrapes /usage and never
+ *    sends get_usage (inert). /usage anchors unchanged (Estimated cost 2->2).
+ *
+ *  Changelog coverage: 2.1.335 (~150 entries, ~45 [VSCode]). Both ends
+ *  installed. Script exit 0. Merge map (48), subtypes (175), system
+ *  subtypes (85), stream frame types (11), control envelopes (5), SDK
+ *  requests (59), control schemas (114), origin kinds (15), can_use_tool
+ *  keys (36) identical.
+ *  - Type literals +hooked, +hooks_taken: mod worker <-> host messages
+ *    (late `on()` registration in session.start), never a record (noise).
+ *  - CLI flags +--trust-only: hidden `claude workspace-trust` option for
+ *    VS Code (inert).
+ *  - Object keys +466 -113: computer use, mod worker, Desktop host
+ *    contract (settingsArgumentKeys, launcherSignInNotAskedReason),
+ *    bash_edit_diff createdFiles/deletedFiles (host-asked only), repeat-
+ *    call metadata removed (other_agent_*, *_since_that_call). None sits
+ *    on a user/assistant record or a permission request we read.
+ *  - Describe, read: model-at-connect / set_model model wording, resume
+ *    compaction timestamp, project_doc hash, api_error largest_part
+ *    (autocompact_thrashing), subagent model for host-started sessions,
+ *    PDF page-image dir lifetime: display-only or not on our path.
+ *  - Changelog, checked: SIGTERM'd `-p` now keeps a running command's
+ *    result in the transcript (in our favor). gh-api PRs now recognized
+ *    (pr-link, in our favor). Headless first start: plugins fetched then
+ *    may not load until a later start or reload (mods.ts reload path
+ *    covers it). session.stop mod event +source/+via (user mods only).
+ *    Autocompact-thrashing names CLAUDE.md (text only).
+ *  - Changelog, inert: claude mcp add --web, Tab completion, click to
+ *    view, cloud plugin loading, gateway IdP sign-in, Linux /desktop,
+ *    /claude-api audits, plugin list requiredByOrganization, /access,
+ *    Windows, Artifact/design-sync fixes, computer use, worktree,
+ *    self-hosted runner, Bitbucket, Bedrock, Remote Control, all [VSCode].
+ *
+ *  Script + prompt: no change; every real item was visible in the diff.
+ *
+ *  OPEN ITEMS (carry forward; re-check each review):
+ *   - take_back_message_uuids (c): queued-prompt Stop could take back
+ *     unstarted messages; not taken.
+ *   - toolSearch in get_context_usage (c): not taken.
+ *   - Idle compaction, now also on resume before the first message:
+ *     waiting on a first real occurrence.
+ *   - summary_ends_in_waiting_note (c): first real occurrence decides.
+ *   - conversation_reset / auto-window card: check the first real
+ *     plan_mode_exit reset and the first real announcement.
+ *   - waiting_on_agents / empty named mod rows: fixed blind; check the
+ *     first real one of each.
+ *   - hook_ask_reason on the permission card (c): first real
+ *     `hook_asked` decides.
+ *   - update_queued_message / held peer messages: first real
+ *     `peer_message_hold` decides.
+ *   - easel: never offered to OmniFex sessions; unchanged.
+ *   - Task ticker reload, fullscreen /usage order, plugin_note,
+ *     agent_note, ui_notify, `supersedes`, keychain expiry stop: still
+ *     waiting on a first real occurrence (see 2.1.332 block).
+ *   - Auto-mode classifier fallback removal: not in 2.1.335.
+ *   - Skill-tool `model:` ignored (2.1.326, upstream): no fix in 2.1.335.
+ *   - Haiku 5.5 long_prompt tier: unpriced (src/lib/pricing.ts).
+ *
  * Last review: 2.1.333 -> 2.1.334 on 2026-12-01. Findings: none broken;
  * one data fix (tool_use_summary baselined: env opt-in). Follow-ups done
  * in the same change: conversation_reset followed, auto-window card.
@@ -6451,7 +6531,7 @@ import { probeBinaryVersion } from './util/exec-text';
  * `~/.claude.json` fix (we read-modify-write that file, never replace it), and
  * the VSCode screen-reader work.
  */
-export const REVIEWED_CLI_VERSION = '2.1.334';
+export const REVIEWED_CLI_VERSION = '2.1.335';
 
 // Mirrored in src/lib/api.ts; the renderer can't import from daemon/.
 export const CLI_REVIEW_REPO_DIR_SETTING_KEY = 'cli_review_repo_dir';

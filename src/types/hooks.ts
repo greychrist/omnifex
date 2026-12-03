@@ -21,7 +21,7 @@ export interface HookMatcher {
 
 /** Every hook event the CLI fires, in lifecycle order; `npm run cli-review:diff` checks it against the CLI. */
 export const HOOK_EVENTS = [
-  'SessionStart', 'Setup', 'SessionEnd', 'Stop', 'StopFailure',
+  'SessionStart', 'Setup', 'SessionEnd', 'Stop', 'StopFailure', 'Interrupt',
   'PreModelSwitch', 'PostModelSwitch',
   'UserPromptSubmit', 'UserPromptExpansion', 'PreSkillShellCommand', 'MessageDisplay',
   'PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'PostToolBatch',
@@ -137,6 +137,15 @@ export const HOOK_EVENT_INFO: Record<HookEvent, HookEventInfo> = {
     matcher: {
       hint: 'Error type',
       examples: ['rate_limit', 'overloaded', 'authentication_failed', 'billing_error'],
+    },
+  },
+  Interrupt: {
+    label: 'Interrupt',
+    description: "An interrupt ends the main conversation's turn; output is ignored",
+    group: 'Session',
+    matcher: {
+      hint: 'Who stopped the turn',
+      examples: ['user', 'session', 'system'],
     },
   },
   UserPromptSubmit: {

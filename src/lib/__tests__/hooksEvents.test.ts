@@ -8,7 +8,7 @@ import {
   type HookEvent,
 } from '@/types/hooks';
 
-// From https://code.claude.com/docs/en/hooks, checked against CLI 2.1.310, plus PreSkillShellCommand (CLI 2.1.332 changelog; not yet in the docs).
+// From https://code.claude.com/docs/en/hooks, checked against CLI 2.1.310, plus PreSkillShellCommand (CLI 2.1.332 changelog) and Interrupt (CLI 2.1.335 changelog), not yet in the docs.
 const DOCUMENTED_EVENTS = [
   'SessionStart', 'Setup', 'UserPromptSubmit', 'UserPromptExpansion',
   'PreToolUse', 'PermissionRequest', 'PermissionDenied', 'PostToolUse',
@@ -18,7 +18,7 @@ const DOCUMENTED_EVENTS = [
   'CwdChanged', 'DirectoryAdded', 'FileChanged', 'WorktreeCreate',
   'WorktreeRemove', 'PreCompact', 'PostCompact', 'Elicitation',
   'ElicitationResult', 'SessionEnd', 'PreModelSwitch', 'PostModelSwitch',
-  'PreSkillShellCommand',
+  'PreSkillShellCommand', 'Interrupt',
 ];
 
 // Per the docs, these fire on every occurrence and ignore `matcher`.
