@@ -22,8 +22,7 @@ final class AppServices {
     private var webViews: [Int: WeakWebView] = [:]
     private var nextSourceId = 1
     var quitAuthorized = false
-    private var vmsDecided = false
-    private var keepVmsOnQuit = false
+    private var vmChoice: VmQuitChoice?
     var dropStash = DropStash()
 
     /// Computed, never stored: the daemon's address is known only after `ensure`.
@@ -111,7 +110,7 @@ final class AppServices {
     }
 
     private func decideVms(_ vms: [String]) -> Bool {
-        guard !vmsDecided, let prompt = VmQuitPolicy.prompt(vms: vms) else { return true }
+        guard vmChoice == nil, let prompt = VmQuitPolicy.prompt(vms: vms) else { return true }
         let alert = NSAlert()
         alert.messageText = prompt.message
         alert.informativeText = prompt.detail
@@ -120,11 +119,10 @@ final class AppServices {
         alert.addButton(withTitle: "Stop VMs")
         alert.addButton(withTitle: "Cancel")
         switch alert.runModal() {
-        case .alertFirstButtonReturn: keepVmsOnQuit = true
-        case .alertSecondButtonReturn: keepVmsOnQuit = false
+        case .alertFirstButtonReturn: vmChoice = .leaveRunning
+        case .alertSecondButtonReturn: vmChoice = .stop
         default: return false
         }
-        vmsDecided = true
         return true
     }
 
@@ -147,6 +145,11 @@ final class AppServices {
         }
     }
 
+    /// An update's quit bypasses applicationShouldTerminate's gate, so it asks about the VMs itself.
+    func mayQuitForUpdate() async -> Bool {
+        decideVms(await daemon.startedRunningVms())
+    }
+
     func quitAuthorizedNow() {
         quitAuthorized = true
         NSApp.terminate(nil)
@@ -156,7 +159,7 @@ final class AppServices {
         inFlightTimer?.invalidate()
         // The daemon must die with the app, or new macOS permission grants never reach its sessions.
         // Wait out stop's own timeout so Quit & Reopen never adopts a daemon still closing.
-        daemon.stopSync(timeout: DaemonCLI.quitStopTimeout, keepVms: keepVmsOnQuit)
+        daemon.stopSync(timeout: DaemonCLI.quitStopTimeout, keepVms: VmQuitPolicy.keepVms(choice: vmChoice))
     }
 }
 

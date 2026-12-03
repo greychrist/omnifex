@@ -45,7 +45,8 @@ final class UpdateController: NSObject {
         }
     }
 
-    func open(_ path: String) throws {
+    func open(_ path: String) async throws {
+        guard await services.mayQuitForUpdate() else { throw InstallError.waitCancelled }
         guard NSWorkspace.shared.open(URL(fileURLWithPath: path)) else { throw BridgeError("Could not open \(path)") }
         Timer.scheduledTimer(withTimeInterval: 1.5, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated { self?.services.quitAuthorizedNow() }
@@ -65,6 +66,7 @@ final class UpdateController: NSObject {
                 emit: { services.broadcast("updater:install-status", $0) },
                 sleep: { try? await Task.sleep(nanoseconds: $0) }
             )
+            guard await services.mayQuitForUpdate() else { throw InstallError.waitCancelled }
             // The helper waits for this process to exit; quitting stops the daemon first, so nothing runs from the old bundle.
             let script = try HelperScript.build(parentPid: getpid(), targetAppPath: target, stagedAppPath: staged)
             let helper = (NSTemporaryDirectory() as NSString).appendingPathComponent("omnifex-installer-\(Int(Date().timeIntervalSince1970 * 1000)).sh")

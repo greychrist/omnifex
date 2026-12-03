@@ -19,7 +19,7 @@ public struct InstallError: Error, LocalizedError, Equatable {
     }
     static let notPackaged = Self(name: "NotPackaged", detail: "this build is not running from an .app bundle")
     static func targetNotWritable(_ p: String) -> Self { .init(name: "TargetNotWritable", detail: p) }
-    static let waitCancelled = Self(name: "WaitCancelled", detail: "the user cancelled the wait")
+    public static let waitCancelled = Self(name: "WaitCancelled", detail: "the user cancelled the wait")
 }
 
 public enum HelperScript {

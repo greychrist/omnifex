@@ -25,7 +25,12 @@ public enum QuitPolicy {
     }
 }
 
+public enum VmQuitChoice: Sendable { case leaveRunning, stop }
+
 public enum VmQuitPolicy {
+    /// A quit that skipped the question must not stop a VM: that ends whatever its containers were doing.
+    public static func keepVms(choice: VmQuitChoice?) -> Bool { choice != .stop }
+
     public static func prompt(vms: [String]) -> PromptText? {
         guard !vms.isEmpty else { return nil }
         let one = vms.count == 1

@@ -39,6 +39,11 @@ import Testing
         #expect(two?.message == "Stop the 2 Lima VMs OmniFex started?")
         #expect(two?.detail.contains("a, b") == true)
     }
+    @Test func stopsVMsOnlyWhenStopWasChosen() {
+        #expect(VmQuitPolicy.keepVms(choice: .stop) == false)
+        #expect(VmQuitPolicy.keepVms(choice: .leaveRunning) == true)
+        #expect(VmQuitPolicy.keepVms(choice: nil) == true)
+    }
 }
 
 @Suite struct ReloadPolicyTests {

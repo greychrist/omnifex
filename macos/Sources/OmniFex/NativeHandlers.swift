@@ -85,7 +85,7 @@ enum NativeHandlers {
         }
         r.register("updater:open") { p, _ in
             guard let path = BridgeParams.string(p, "filePath", "file_path") else { throw BridgeError("updater:open: filePath is required") }
-            try s.updates.open(path)
+            try await s.updates.open(path)
             return nil
         }
         r.register("updater:install") { p, _ in
