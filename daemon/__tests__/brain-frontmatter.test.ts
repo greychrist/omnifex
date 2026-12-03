@@ -87,4 +87,20 @@ describe('serializeNote', () => {
     });
     expect(parseNote(out).frontmatter.aliases).toEqual(['a']);
   });
+
+  it('round-trips fact_sources and omits it when empty', () => {
+    const note = parseNote(serializeNote({
+      frontmatter: {
+        type: 'Topic', aliases: [], keywords: [], created: '2026-01-01', updated: '2026-01-01',
+        sources: ['session:a'], fact_sources: { 'session:a': ['0123abcd', '89abcdef'] },
+      },
+      body: '# T\n',
+    }));
+    expect(note.frontmatter.fact_sources).toEqual({ 'session:a': ['0123abcd', '89abcdef'] });
+    const bare = serializeNote({
+      frontmatter: { type: 'Topic', aliases: [], keywords: [], created: '2026-01-01', updated: '2026-01-01', sources: [], fact_sources: {} },
+      body: '# T\n',
+    });
+    expect(bare).not.toContain('fact_sources');
+  });
 });

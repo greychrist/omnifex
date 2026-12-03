@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { ExtractedEntity } from './extract';
 import type { NoteFrontmatter, ParsedNote } from './types';
 
@@ -114,6 +115,27 @@ function sectionsFor(existing: ParsedNote | null, name: SectionName): string[] {
   return parseSections(existing.body).sections.get(name) ?? [];
 }
 
+const CONTRIBUTED_SECTIONS = ['Decisions', 'Key facts'] as const;
+
+export function lineHash(line: string): string {
+  return createHash('sha1').update(line).digest('hex').slice(0, 8);
+}
+
+/** Re-extraction rewords, so exact-text dedup keeps every rewording; this replaces the source's earlier lines instead. */
+function replaceContributed(
+  existing: readonly string[],
+  incoming: readonly string[],
+  ownHashes: ReadonlySet<string>,
+  othersHashes: ReadonlySet<string>,
+): string[] {
+  const kept = existing.filter((l) => {
+    if (l.trim() === '') return false;
+    const h = lineHash(l);
+    return !ownHashes.has(h) || othersHashes.has(h);
+  });
+  return appendUnique(kept, incoming);
+}
+
 export function merge(
   existing: ParsedNote | null,
   entity: ExtractedEntity,
@@ -144,21 +166,27 @@ export function merge(
     sortTimeline(appendUnique(sectionsFor(existing, 'Timeline'), timelineAdditions)),
   );
 
-  sections.set(
-    'Decisions',
-    appendUnique(
-      sectionsFor(existing, 'Decisions'),
-      entity.decisions.map((d) => `- **${d.date}**: ${d.text}`),
-    ),
+  const priorFactSources = existing?.frontmatter.fact_sources ?? {};
+  const ownHashes = new Set(priorFactSources[provenance.sourceKey] ?? []);
+  const othersHashes = new Set(
+    Object.entries(priorFactSources).filter(([k]) => k !== provenance.sourceKey).flatMap(([, v]) => v),
   );
-
-  sections.set(
-    'Key facts',
-    appendUnique(
-      sectionsFor(existing, 'Key facts'),
-      entity.keyFacts.map((f) => `- ${f}`),
-    ),
-  );
+  const incoming: Record<(typeof CONTRIBUTED_SECTIONS)[number], string[]> = {
+    Decisions: entity.decisions.map((d) => `- **${d.date}**: ${d.text}`),
+    'Key facts': entity.keyFacts.map((f) => `- ${f}`),
+  };
+  for (const name of CONTRIBUTED_SECTIONS) {
+    sections.set(name, replaceContributed(sectionsFor(existing, name), incoming[name], ownHashes, othersHashes));
+  }
+  const present = new Set(CONTRIBUTED_SECTIONS.flatMap((name) => (sections.get(name) ?? []).map(lineHash)));
+  const factSources: Record<string, string[]> = {};
+  for (const [key, hashes] of Object.entries(priorFactSources)) {
+    if (key === provenance.sourceKey) continue;
+    const live = hashes.filter((h) => present.has(h));
+    if (live.length > 0) factSources[key] = live;
+  }
+  const own = [...new Set(CONTRIBUTED_SECTIONS.flatMap((name) => incoming[name]).map(lineHash))];
+  if (own.length > 0) factSources[provenance.sourceKey] = own;
 
   for (const name of SECTION_ORDER) {
     if (HUMAN_SECTIONS.has(name)) sections.set(name, sectionsFor(existing, name));
@@ -175,6 +203,7 @@ export function merge(
     created: minDate(existing?.frontmatter.created, provenance.date),
     updated: maxDate(existing?.frontmatter.updated, provenance.date),
     sources: union(existing?.frontmatter.sources ?? [], [provenance.sourceKey]),
+    fact_sources: Object.keys(factSources).length > 0 ? factSources : undefined,
   };
   if (provenance.projectLink) frontmatter.project = provenance.projectLink;
 

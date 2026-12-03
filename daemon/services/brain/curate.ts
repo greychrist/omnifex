@@ -116,7 +116,7 @@ function collapseSection(
   return [`- ${span}: ${body}`, ...dated.slice(cut), ...undated];
 }
 
-/** Never touches human sections. Key facts is append-only: collapsing oldest-first would delete the best-established facts. */
+/** Never touches human sections, and never collapses Key facts: oldest-first would delete the best-established facts. */
 export function curate(
   note: ParsedNote,
   result: CurationResult,

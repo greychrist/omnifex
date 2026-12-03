@@ -22,6 +22,8 @@ export interface NoteFrontmatter {
   curated_at?: string;
   /** e.g. "session:abc123"; merge dedups on these. */
   sources: string[];
+  /** Source key → short hashes of the Key facts and Decisions lines it contributed, so a re-index replaces them. */
+  fact_sources?: Record<string, string[]>;
 }
 
 export interface ParsedNote {

@@ -19,6 +19,7 @@ const FrontmatterSchema = z.object({
   updated: z.union([z.string(), z.date()]).transform(d => typeof d === 'string' ? d : d.toISOString().split('T')[0]),
   curated_at: z.union([z.string(), z.date()]).optional().transform(d => !d ? undefined : typeof d === 'string' ? d : d.toISOString().split('T')[0]),
   sources: z.array(z.string()).default([]),
+  fact_sources: z.record(z.string(), z.array(z.string())).optional(),
 });
 
 const FENCE = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/;
@@ -61,6 +62,10 @@ export function serializeNote(note: ParsedNote): string {
   fm.updated = note.frontmatter.updated;
   if (note.frontmatter.curated_at !== undefined) fm.curated_at = note.frontmatter.curated_at;
   fm.sources = note.frontmatter.sources;
+  const factSources = note.frontmatter.fact_sources;
+  if (factSources && Object.keys(factSources).length > 0) {
+    fm.fact_sources = Object.fromEntries(Object.keys(factSources).sort().map((k) => [k, factSources[k]]));
+  }
 
   // lineWidth -1: wrapping would reflow aliases per write and break byte-identical idempotency.
   const yaml = dump(fm, { flowLevel: 1, lineWidth: -1, quotingType: '"' });

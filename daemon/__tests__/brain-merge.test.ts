@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { merge, type Provenance } from '../services/brain/merge';
+import { lineHash, merge, type Provenance } from '../services/brain/merge';
 import type { ExtractedEntity } from '../services/brain/extract';
 import type { ParsedNote } from '../services/brain/types';
 
@@ -175,5 +175,68 @@ describe('merge', () => {
     const note = merge(null, bare, prov);
     expect(note.body).toContain('## Timeline');
     expect(note.body).toContain('A thing.');
+  });
+
+  describe('re-indexing a session replaces what it contributed', () => {
+    const facts = (n: ParsedNote) =>
+      (n.body.split('## Key facts\n')[1] ?? '').split('\n## ')[0].split('\n').filter((l) => l.startsWith('- '));
+    const decisions = (n: ParsedNote) =>
+      (n.body.split('## Decisions\n')[1] ?? '').split('\n## ')[0].split('\n').filter((l) => l.startsWith('- '));
+
+    it('drops a reworded fact from the same session instead of keeping both', () => {
+      const once = merge(null, { ...entity, keyFacts: ['Only bypass was handled before.'] }, prov);
+      const again = merge(once, { ...entity, keyFacts: ['Before the fix, only bypass mode was handled.'] }, prov);
+      expect(facts(again)).toEqual(['- Before the fix, only bypass mode was handled.']);
+    });
+
+    it('does the same for decisions', () => {
+      const once = merge(null, entity, prov);
+      const again = merge(once, { ...entity, decisions: [{ date: '2026-05-31', text: 'Enforce it in OmniFex rather than the CLI.' }] }, prov);
+      expect(decisions(again)).toEqual(['- **2026-05-31**: Enforce it in OmniFex rather than the CLI.']);
+    });
+
+    it('keeps facts another session contributed', () => {
+      const a = merge(null, { ...entity, keyFacts: ['Fact from A.'] }, prov);
+      const b = merge(a, { ...entity, keyFacts: ['Fact from B.'] }, { ...prov, sourceKey: 'session:other' });
+      const a2 = merge(b, { ...entity, keyFacts: ['Fact from A, reworded.'] }, prov);
+      expect(facts(a2)).toEqual(['- Fact from B.', '- Fact from A, reworded.']);
+    });
+
+    it('keeps a fact both sessions stated when one of them re-indexes without it', () => {
+      const a = merge(null, { ...entity, keyFacts: ['Shared fact.'] }, prov);
+      const b = merge(a, { ...entity, keyFacts: ['Shared fact.'] }, { ...prov, sourceKey: 'session:other' });
+      const a2 = merge(b, { ...entity, keyFacts: [] }, prov);
+      expect(facts(a2)).toEqual(['- Shared fact.']);
+    });
+
+    it('keeps a fact once hand-edited, even when its session re-indexes', () => {
+      const once = merge(null, { ...entity, keyFacts: ['Machine wording.'] }, prov);
+      const edited: ParsedNote = { ...once, body: once.body.replace('- Machine wording.', '- Greg rewrote this.') };
+      const again = merge(edited, { ...entity, keyFacts: ['Machine wording, again.'] }, prov);
+      expect(facts(again)).toEqual(['- Greg rewrote this.', '- Machine wording, again.']);
+    });
+
+    it('leaves facts with no recorded source alone (notes written before tracking)', () => {
+      const legacy = merge(null, { ...entity, keyFacts: ['Old fact.'] }, prov);
+      const untracked: ParsedNote = { ...legacy, frontmatter: { ...legacy.frontmatter, fact_sources: undefined } };
+      const again = merge(untracked, { ...entity, keyFacts: ['New wording.'] }, prov);
+      expect(facts(again)).toEqual(['- Old fact.', '- New wording.']);
+      const third = merge(again, { ...entity, keyFacts: ['Newer wording.'] }, prov);
+      expect(facts(third)).toEqual(['- Old fact.', '- Newer wording.']);
+    });
+
+    it('forgets hashes of lines no longer in the note', () => {
+      const once = merge(null, { ...entity, keyFacts: ['Gone soon.'] }, prov);
+      const deleted: ParsedNote = { ...once, body: once.body.replace('- Gone soon.\n', '') };
+      const again = merge(deleted, { ...entity, keyFacts: [] }, { ...prov, sourceKey: 'session:other' });
+      expect(once.frontmatter.fact_sources?.['session:abc123']).toContain(lineHash('- Gone soon.'));
+      expect(again.frontmatter.fact_sources?.['session:abc123']).not.toContain(lineHash('- Gone soon.'));
+    });
+
+    it('stays idempotent', () => {
+      const once = merge(null, entity, prov);
+      const b = merge(once, { ...entity, keyFacts: ['From B.'] }, { ...prov, sourceKey: 'session:other' });
+      expect(merge(b, { ...entity, keyFacts: ['From B.'] }, { ...prov, sourceKey: 'session:other' })).toEqual(b);
+    });
   });
 });
