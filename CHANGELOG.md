@@ -5,6 +5,16 @@ All notable changes to OmniFex (formerly GreyChrist) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.70] — 2026-12-03
+
+### Added
+
+- The context panel lists the auto mode rules Claude Code shows the model in auto mode, keeps only the current set in effect, and marks them ended when Claude Code withdraws them.
+
+### Changed
+
+- Reviewed Claude Code 2.1.336 against OmniFex: no breakage. Its new `subagent_file_changes` record (sent only to hosts that ask for it) and `end_session` control request are now accounted for, so the review diff reads clean.
+
 ## [0.5.69] — 2026-12-03
 
 ### Fixed
