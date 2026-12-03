@@ -461,12 +461,13 @@ export const CustomTitlebar: React.FC<CustomTitlebarProps> = ({
               ? { status: 'ready', filePath: '', version: SIMULATED_VERSION }
               : updateState;
             const shownCli = simulateCliReview(cliReview, simulation);
-            const hasUpgrade =
-              shownUpdate.status !== 'idle' ||
-              (!!shownCli?.upgrade_available && !!shownCli.latest_version);
             const unreviewed = !!shownCli?.unreviewed;
+            const cliPending = unreviewed || (!!shownCli?.upgrade_available && !!shownCli.latest_version);
+            const appReady = shownUpdate.status === 'ready' || shownUpdate.status === 'waiting'
+              || shownUpdate.status === 'installing'
+              || (shownUpdate.status === 'error' && shownUpdate.failed === 'install');
             const ringTone: keyof typeof RING_COLORS | null =
-              hasUpgrade ? 'emerald' : unreviewed ? 'amber' : null;
+              cliPending ? 'amber' : appReady ? 'emerald' : null;
             return (
           <Popover
             open={updatesOpen}
@@ -501,8 +502,13 @@ export const CustomTitlebar: React.FC<CustomTitlebarProps> = ({
                 <CircleFadingArrowUp
                   size={16}
                   data-updates-icon
-                  data-upgrade={hasUpgrade ? 'true' : undefined}
-                  className={cn(isCheckingAnything && 'animate-spin', hasUpgrade && 'text-emerald-500 animate-pulse')}
+                  data-tone={ringTone ?? undefined}
+                  className={cn(
+                    isCheckingAnything && 'animate-spin',
+                    ringTone && 'animate-pulse',
+                    ringTone === 'emerald' && 'text-emerald-500',
+                    ringTone === 'amber' && 'text-amber-500',
+                  )}
                 />
                 <span className={TITLEBAR_LABEL}>Updates</span>
                 {unreviewed && (

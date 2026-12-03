@@ -81,11 +81,7 @@ async function renderSettled() {
 }
 
 const unreviewedIcon = () => document.querySelector('[data-updates-unreviewed]');
-const upgradeLit = () => {
-  const icon = document.querySelector('[data-updates-icon]');
-  return !!icon && icon.getAttribute('data-upgrade') === 'true'
-    && (icon.getAttribute('class') ?? '').includes('text-emerald-500');
-};
+const iconTone = () => document.querySelector('[data-updates-icon]')?.getAttribute('data-tone') ?? null;
 const seen = (text: string | RegExp) => screen.queryAllByText(text).length;
 
 describe('CustomTitlebar — Claude Code changelog watermark', () => {
@@ -102,7 +98,7 @@ describe('CustomTitlebar — Claude Code changelog watermark', () => {
     await renderSettled();
 
     await waitFor(() => { expect(unreviewedIcon()).not.toBeNull(); });
-    expect(upgradeLit()).toBe(false);
+    expect(iconTone()).toBe('amber');
     expect(seen(/ahead of the 2\.1\.222 changelog/)).toBeGreaterThan(0);
     expect(seen('2.1.230')).toBeGreaterThan(0);
   });
@@ -121,7 +117,7 @@ describe('CustomTitlebar — Claude Code changelog watermark', () => {
 
     await waitFor(() => { expect(seen('2.1.222')).toBeGreaterThan(0); });
     expect(unreviewedIcon()).toBeNull();
-    expect(upgradeLit()).toBe(false);
+    expect(iconTone()).toBeNull();
     expect(seen(/ahead of the/)).toBe(0);
   });
 
@@ -204,7 +200,7 @@ describe('CustomTitlebar — Claude Code changelog watermark', () => {
     await renderSettled();
 
     await waitFor(() => { expect(seen(/2\.1\.246 available/)).toBeGreaterThan(0); });
-    expect(upgradeLit()).toBe(true);
+    expect(iconTone()).toBe('amber');
     expect(unreviewedIcon()).toBeNull();
     expect(seen(/ahead of the/)).toBe(0);
   });
@@ -213,7 +209,7 @@ describe('CustomTitlebar — Claude Code changelog watermark', () => {
     getClaudeCliReviewStatus.mockResolvedValue(null);
     await renderSettled();
 
-    expect(upgradeLit()).toBe(false);
+    expect(iconTone()).toBeNull();
     expect(unreviewedIcon()).toBeNull();
     expect(seen('Claude Code')).toBe(0);
     expect(seen('OmniFex 0.4.109')).toBeGreaterThan(0);
@@ -393,14 +389,14 @@ describe('CustomTitlebar — Updates disclosure', () => {
     });
     await renderSettled();
     await waitFor(() => { expect(unreviewedIcon()).not.toBeNull(); });
-    expect(upgradeLit()).toBe(false);
+    expect(iconTone()).toBe('amber');
 
     cleanup();
     getClaudeCliReviewStatus.mockResolvedValue({
       ...clean, latest_version: '2.1.250', upgrade_available: true,
     });
     await renderSettled();
-    await waitFor(() => { expect(upgradeLit()).toBe(true); });
+    await waitFor(() => { expect(iconTone()).toBe('amber'); });
     expect(unreviewedIcon()).toBeNull();
   });
 
@@ -409,7 +405,7 @@ describe('CustomTitlebar — Updates disclosure', () => {
     await renderSettled();
 
     await waitFor(() => { expect(seen('Claude Code')).toBeGreaterThan(0); });
-    expect(upgradeLit()).toBe(false);
+    expect(iconTone()).toBeNull();
     expect(unreviewedIcon()).toBeNull();
   });
 });

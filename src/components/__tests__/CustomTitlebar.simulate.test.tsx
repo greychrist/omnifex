@@ -101,11 +101,11 @@ afterEach(() => {
 });
 
 describe('CustomTitlebar — dev update simulation', () => {
-  it('fakes a Claude Code release: green, pulsing, and the row says so', async () => {
+  it('fakes a Claude Code release: amber, pulsing, and the row says so', async () => {
     await openPopover();
-    expect(icon().getAttribute('data-upgrade')).toBeNull();
+    expect(icon().getAttribute('data-tone')).toBeNull();
     fireEvent.click(box(/claude code update/i));
-    expect(icon().getAttribute('data-upgrade')).toBe('true');
+    expect(icon().getAttribute('data-tone')).toBe('amber');
     expect(cls()).toMatch(/animate-pulse/);
     expect(screen.getByText('2.1.322 → 9.9.9 available')).toBeTruthy();
   });
@@ -123,6 +123,7 @@ describe('CustomTitlebar — dev update simulation', () => {
     await openPopover();
     fireEvent.click(box(/omnifex update/i));
     expect(cls()).toMatch(/animate-pulse/);
+    expect(icon().getAttribute('data-tone')).toBe('emerald');
     expect(screen.getByText('OmniFex 0.4.152 → 9.9.9 ready')).toBeTruthy();
     fireEvent.click(document.querySelector('[data-app-update-install]')!);
     await settle();
@@ -133,7 +134,7 @@ describe('CustomTitlebar — dev update simulation', () => {
     await openPopover();
     fireEvent.click(box(/not yet reviewed/i));
     expect(document.querySelector('[data-updates-unreviewed]')).not.toBeNull();
-    expect(icon().getAttribute('data-upgrade')).toBeNull();
+    expect(icon().getAttribute('data-tone')).toBe('amber');
     fireEvent.click(document.querySelector('[data-cli-review-mark]')!);
     await settle();
     expect(saveSetting).not.toHaveBeenCalled();
@@ -167,7 +168,7 @@ describe('CustomTitlebar — dev update simulation', () => {
     vi.stubEnv('DEV', false);
     await openPopover();
     expect(screen.queryByRole('checkbox')).toBeNull();
-    expect(icon().getAttribute('data-upgrade')).toBeNull();
+    expect(icon().getAttribute('data-tone')).toBeNull();
     expect(document.querySelector('[data-updates-unreviewed]')).toBeNull();
   });
 });

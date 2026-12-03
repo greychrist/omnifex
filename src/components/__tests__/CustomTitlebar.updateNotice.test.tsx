@@ -126,7 +126,7 @@ describe('CustomTitlebar — new Claude Code release notification', () => {
     render(<CustomTitlebar />);
     await settle();
     expect(notifyClaudeCliRelease).not.toHaveBeenCalled();
-    expect(icon().getAttribute('data-upgrade')).toBeNull();
+    expect(icon().getAttribute('data-tone')).toBeNull();
   });
 
   it('opens the Updates popover when its notification is clicked', async () => {
@@ -161,23 +161,24 @@ describe('CustomTitlebar — background check', () => {
     expect(icon().getAttribute('class') ?? '').not.toMatch(/animate-spin/);
   });
 
-  it('turns the icon green for a Claude Code release found in the background', async () => {
+  it('turns the icon amber, not green, for a Claude Code release found in the background', async () => {
     render(<CustomTitlebar />);
     await settle();
-    expect(icon().getAttribute('data-upgrade')).toBeNull();
+    expect(icon().getAttribute('data-tone')).toBeNull();
     expect(icon().getAttribute('class') ?? '').not.toMatch(/animate-pulse/);
     expect(document.querySelector('[data-updates-ring]')).toBeNull();
     getClaudeCliReviewStatus.mockResolvedValue(newer());
     await settle(BACKGROUND_CHECK_MS);
-    expect(icon().getAttribute('data-upgrade')).toBe('true');
-    expect(icon().getAttribute('class')).toMatch(/text-emerald-500/);
+    expect(icon().getAttribute('data-tone')).toBe('amber');
+    expect(icon().getAttribute('class')).toMatch(/text-amber-500/);
+    expect(icon().getAttribute('class')).not.toMatch(/emerald/);
     expect(icon().getAttribute('class')).toMatch(/animate-pulse/);
     // Inline, never a `ring-*` utility: styles.css forces `box-shadow: none
     // !important` on those, which jsdom cannot see.
     const ring = document.querySelector<HTMLElement>('[data-updates-ring]');
     expect(ring?.getAttribute('class')).toMatch(/animate-pulse/);
     expect(ring?.getAttribute('class') ?? '').not.toMatch(/\bring-/);
-    expect(ring?.getAttribute('style') ?? '').toMatch(/emerald/);
+    expect(ring?.getAttribute('style') ?? '').toMatch(/amber/);
     expect(ring?.getAttribute('class')).toMatch(/-inset-px/);
   });
 });
@@ -195,14 +196,54 @@ describe('CustomTitlebar — Updates button border', () => {
     expect(document.querySelector('[data-updates-unreviewed]')?.getAttribute('class')).toMatch(/animate-pulse/);
   });
 
-  it('stays green when an upgrade is also waiting', async () => {
+  it('stays amber when a Claude Code upgrade is also waiting', async () => {
     getClaudeCliReviewStatus.mockResolvedValue(
       status({ installed_version: '2.1.323', unreviewed: true, latest_version: '2.1.324', upgrade_available: true }),
     );
     render(<CustomTitlebar />);
     await settle();
+    expect(ring()?.getAttribute('data-tone')).toBe('amber');
+  });
+
+  it('turns green once the OmniFex update is downloaded and Claude Code needs nothing', async () => {
+    checkForUpdate.mockResolvedValue(APP_RELEASE);
+    render(<CustomTitlebar />);
+    await settle();
     expect(ring()?.getAttribute('data-tone')).toBe('emerald');
     expect(ring()?.getAttribute('style') ?? '').toMatch(/emerald/);
+    expect(icon().getAttribute('data-tone')).toBe('emerald');
+    expect(icon().getAttribute('class')).toMatch(/text-emerald-500/);
+  });
+
+  it('is not green while the OmniFex update is still downloading', async () => {
+    checkForUpdate.mockResolvedValue(APP_RELEASE);
+    downloadUpdate.mockReturnValue(new Promise<string>(() => {}));
+    render(<CustomTitlebar />);
+    await settle();
+    expect(downloadUpdate).toHaveBeenCalled();
+    expect(ring()).toBeNull();
+    expect(icon().getAttribute('data-tone')).toBeNull();
+  });
+
+  it('is not green after a failed OmniFex download', async () => {
+    checkForUpdate.mockResolvedValue(APP_RELEASE);
+    downloadUpdate.mockRejectedValue(new Error('offline'));
+    render(<CustomTitlebar />);
+    await settle();
+    expect(ring()).toBeNull();
+  });
+
+  it('stays amber over a downloaded OmniFex update until Claude Code is reviewed', async () => {
+    checkForUpdate.mockResolvedValue(APP_RELEASE);
+    getClaudeCliReviewStatus.mockResolvedValue(status({ installed_version: '2.1.323', unreviewed: true }));
+    render(<CustomTitlebar />);
+    await settle();
+    expect(ring()?.getAttribute('data-tone')).toBe('amber');
+    expect(icon().getAttribute('data-tone')).toBe('amber');
+
+    getClaudeCliReviewStatus.mockResolvedValue(status({ installed_version: '2.1.323', reviewed_version: '2.1.323' }));
+    await settle(BACKGROUND_CHECK_MS);
+    expect(ring()?.getAttribute('data-tone')).toBe('emerald');
   });
 
   it('has no border when nothing is waiting', async () => {
@@ -221,7 +262,7 @@ describe('CustomTitlebar — OmniFex update', () => {
     render(<CustomTitlebar />);
     await settle();
     expect(downloadUpdate).toHaveBeenCalledWith(APP_RELEASE.downloadUrl, APP_RELEASE.assetName);
-    expect(icon().getAttribute('data-upgrade')).toBe('true');
+    expect(icon().getAttribute('data-tone')).toBe('emerald');
     expect(icon().getAttribute('class')).toMatch(/animate-pulse/);
 
     fireEvent.click(trigger());
