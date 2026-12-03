@@ -91,4 +91,57 @@ describe('project repos service', () => {
     svc.remove(root, path.join(root, 'b'));
     expect((await svc.get(root)).repos.find((r) => r.name === 'b')).toBeUndefined();
   });
+
+  describe('a repo outside the project folder', () => {
+    let home: string;
+    let outside: string;
+    let other: ProjectReposService;
+
+    beforeEach(() => {
+      home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'gc-prj-home-')));
+      outside = fakeRepo(path.join(home, '.claude-personal'));
+      other = createProjectReposService({ db, discover, homeDir: home });
+    });
+    afterEach(() => { fs.rmSync(home, { recursive: true, force: true }); });
+
+    it('is added watched, named from the home folder, and marked external', async () => {
+      const listener = vi.fn();
+      other.onChange(listener);
+      other.add(root, outside);
+      expect(listener).toHaveBeenCalledWith(root);
+      const row = (await other.get(root)).repos.find((r) => r.path === outside);
+      expect(row).toEqual({ path: outside, name: '~/.claude-personal', watched: true, missing: false, external: true });
+      expect(other.watchedRepos(root)).toEqual([{ path: outside, name: '~/.claude-personal' }]);
+    });
+
+    it('keeps its absolute path as the name outside the home folder', () => {
+      const elsewhere = fakeRepo(fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'gc-prj-else-'))));
+      try {
+        other.add(root, elsewhere);
+        expect(other.watchedRepos(root)).toEqual([{ path: elsewhere, name: elsewhere }]);
+      } finally {
+        fs.rmSync(elsewhere, { recursive: true, force: true });
+      }
+    });
+
+    it('stays listed when unwatched, until removed', async () => {
+      other.add(root, outside);
+      other.setWatched(root, outside, false);
+      expect((await other.get(root)).repos.find((r) => r.path === outside)?.watched).toBe(false);
+      expect(other.watchedRepos(root)).toEqual([]);
+      other.remove(root, outside);
+      expect((await other.get(root)).repos.find((r) => r.path === outside)).toBeUndefined();
+    });
+
+    it('refuses a folder that is not a git repo', () => {
+      const plain = path.join(home, 'plain');
+      fs.mkdirSync(plain);
+      expect(() => { other.add(root, plain); }).toThrow(/not a git repo/i);
+      expect(other.watchedRepos(root)).toEqual([]);
+    });
+
+    it('marks discovered repos inside the project as not external', async () => {
+      expect((await other.get(root)).repos.every((r) => !r.external)).toBe(true);
+    });
+  });
 });

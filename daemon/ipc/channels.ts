@@ -204,6 +204,7 @@ export const INVOKE_CHANNELS: readonly string[] = [
   'branch_colors_upsert',
   'branch_colors_delete',
   'get_project_repos',
+  'add_project_repo',
   'set_project_repo_watched',
   'set_project_repo_scan_depth',
   'remove_project_repo',

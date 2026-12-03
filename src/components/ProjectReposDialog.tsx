@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { ChevronDown, ChevronRight, FolderGit2, RefreshCw, Trash2 } from 'lucide-react';
+import { ChevronDown, ChevronRight, FolderGit2, FolderPlus, RefreshCw, Trash2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -18,6 +18,15 @@ function tildeHome(p: string): string {
 function basename(p: string): string {
   const parts = p.split('/').filter(Boolean);
   return parts[parts.length - 1] ?? p;
+}
+
+async function pickFolder(): Promise<string | null> {
+  const paths = await window.electronAPI.showOpenDialog({
+    properties: ['openDirectory', 'showHiddenFiles'],
+    title: 'Add a git repo',
+    defaultPath: await api.getHomeDirectory(),
+  }) as string[] | null;
+  return paths?.[0] ?? null;
 }
 
 function useProjectRepos(projectPath: string, enabled: boolean) {
@@ -68,11 +77,12 @@ interface RowProps {
   watched: boolean;
   locked?: boolean;
   missing?: boolean;
+  external?: boolean;
   onWatch?: (watched: boolean) => void;
   onRemove?: () => void;
 }
 
-const RepoRow: React.FC<RowProps> = ({ name, path, alias, watched, locked, missing, onWatch, onRemove }) => {
+const RepoRow: React.FC<RowProps> = ({ name, path, alias, watched, locked, missing, external, onWatch, onRemove }) => {
   const [expanded, setExpanded] = React.useState(false);
   return (
     <div className="rounded border border-border/50">
@@ -91,13 +101,22 @@ const RepoRow: React.FC<RowProps> = ({ name, path, alias, watched, locked, missi
             <span className="flex flex-wrap items-baseline gap-x-1.5">
               <span className="font-mono text-xs break-all">{name}</span>
               {locked && <span className="text-[10px] text-muted-foreground">project folder</span>}
+              {external && <span className="text-[10px] text-muted-foreground">outside project</span>}
               {missing && <span className="text-[10px] text-rose-400">missing</span>}
             </span>
             <span className="text-[10px] text-muted-foreground/70 break-all" title={path}>{tildeHome(path)}</span>
           </span>
         </button>
         {!missing && <AliasField name={name} path={path} alias={alias} />}
-        {missing && onRemove ? (
+        {!missing && (
+          <Switch
+            aria-label={`Watch ${name}`}
+            checked={watched}
+            disabled={locked}
+            onCheckedChange={(v) => { onWatch?.(v); }}
+          />
+        )}
+        {(missing || external) && onRemove && (
           <Button
             size="sm"
             variant="ghost"
@@ -107,13 +126,6 @@ const RepoRow: React.FC<RowProps> = ({ name, path, alias, watched, locked, missi
           >
             <Trash2 className="h-3.5 w-3.5" />
           </Button>
-        ) : (
-          <Switch
-            aria-label={`Watch ${name}`}
-            checked={watched}
-            disabled={locked}
-            onCheckedChange={(v) => { onWatch?.(v); }}
-          />
         )}
       </div>
       {expanded && !missing && (
@@ -149,6 +161,19 @@ export const ProjectReposDialog: React.FC<ProjectReposDialogProps> = ({ projectP
     await api.removeProjectRepo(projectPath, repoPath);
     await reload();
   };
+  const [addError, setAddError] = React.useState<string | null>(null);
+  const addOutside = async () => {
+    setAddError(null);
+    const folder = await pickFolder();
+    if (!folder) return;
+    try {
+      await api.addProjectRepo(projectPath, folder);
+    } catch (err) {
+      setAddError((err as Error)?.message || 'Could not add that folder.');
+      return;
+    }
+    await reload();
+  };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -182,7 +207,18 @@ export const ProjectReposDialog: React.FC<ProjectReposDialogProps> = ({ projectP
             <RefreshCw className={loading ? 'h-3.5 w-3.5 animate-spin' : 'h-3.5 w-3.5'} />
             Rescan
           </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={fireAndLog('project-repos:add', addOutside)}
+            title="Watch a repo outside this project's folder"
+            className="h-7 gap-1 px-2 text-xs"
+          >
+            <FolderPlus className="h-3.5 w-3.5" />
+            Add repo…
+          </Button>
         </div>
+        {addError && <p className="text-xs text-rose-400">{addError}</p>}
 
         {data?.truncated && (
           <p className="text-xs text-amber-500">Showing the first 50 repos. Lower the scan depth to narrow it.</p>
@@ -200,6 +236,7 @@ export const ProjectReposDialog: React.FC<ProjectReposDialogProps> = ({ projectP
               alias={aliases[repo.path] ?? ''}
               watched={repo.watched}
               missing={repo.missing}
+              external={repo.external}
               onWatch={fireAndLog('project-repos:watch', (v: boolean) => setWatched(repo.path, v))}
               onRemove={fireAndLog('project-repos:remove', () => remove(repo.path))}
             />
@@ -219,7 +256,7 @@ export const ProjectReposCard: React.FC<{ projectPath: string }> = ({ projectPat
   const [open, setOpen] = React.useState(false);
   const { data } = useProjectRepos(projectPath, true);
   const watched = (data?.rootIsRepo ? 1 : 0) + (data?.repos.filter((r) => r.watched && !r.missing).length ?? 0);
-  const found = data?.repos.filter((r) => !r.watched).length ?? 0;
+  const found = data?.repos.filter((r) => !r.watched && !r.external).length ?? 0;
   return (
     <Card className="flex h-full flex-col gap-2 p-4">
       <h2 className="text-sm font-semibold">Repos &amp; branch colors</h2>

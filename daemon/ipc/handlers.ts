@@ -212,6 +212,7 @@ export interface Services {
   };
   projectRepos?: {
     get(projectPath: string): Promise<unknown>;
+    add(projectPath: string, repoPath: string): void;
     setWatched(projectPath: string, repoPath: string, watched: boolean): void;
     setScanDepth(projectPath: string, depth: number): void;
     remove(projectPath: string, repoPath: string): void;
@@ -863,6 +864,13 @@ export function getHandlerMap(services: Services = {}): Record<string, HandlerFn
     get_project_repos: wrapWith(async (p: Record<string, unknown>) =>
       (await projectRepos?.get((p?.projectPath ?? p?.project_path) as string)) ?? null,
     ),
+    add_project_repo: wrapWith((p: Record<string, unknown>) => {
+      projectRepos?.add(
+        (p?.projectPath ?? p?.project_path) as string,
+        (p?.repoPath ?? p?.repo_path) as string,
+      );
+      return null;
+    }),
     set_project_repo_watched: wrapWith((p: Record<string, unknown>) => {
       projectRepos?.setWatched(
         (p?.projectPath ?? p?.project_path) as string,

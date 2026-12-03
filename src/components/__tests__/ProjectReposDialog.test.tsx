@@ -7,6 +7,8 @@ const api = vi.hoisted(() => ({
   setProjectRepoWatched: vi.fn(),
   setProjectRepoScanDepth: vi.fn(),
   removeProjectRepo: vi.fn(),
+  addProjectRepo: vi.fn(async () => {}),
+  getHomeDirectory: vi.fn(async () => '/Users/me'),
   onProjectReposChanged: vi.fn(() => () => {}),
   listBranchColors: vi.fn(async () => []),
   listGitBranches: vi.fn(async () => ['main']),
@@ -26,15 +28,20 @@ const repos = {
   rootPath: '/p',
   truncated: false,
   repos: [
-    { path: '/p/api', name: 'api', watched: true, missing: false },
-    { path: '/p/web', name: 'web', watched: false, missing: false },
-    { path: '/p/gone', name: 'gone', watched: true, missing: true },
+    { path: '/p/api', name: 'api', watched: true, missing: false, external: false },
+    { path: '/p/web', name: 'web', watched: false, missing: false, external: false },
+    { path: '/p/gone', name: 'gone', watched: true, missing: true, external: false },
   ],
 };
+
+const showOpenDialog = vi.fn<(o: unknown) => Promise<string[] | null>>();
 
 beforeEach(() => {
   for (const f of Object.values(api)) f.mockClear();
   api.getProjectRepos.mockResolvedValue(repos);
+  api.addProjectRepo.mockReset().mockResolvedValue(undefined);
+  showOpenDialog.mockReset().mockResolvedValue(null);
+  (window as unknown as { electronAPI: unknown }).electronAPI = { showOpenDialog };
 });
 afterEach(() => { cleanup(); });
 
@@ -127,5 +134,43 @@ describe('ProjectReposDialog', () => {
     fireEvent.change(field, { target: { value: '' } });
     fireEvent.keyDown(field, { key: 'Enter' });
     await waitFor(() => { expect(api.setRepoAlias).toHaveBeenCalledWith('/p/api', ''); });
+  });
+
+  describe('repos outside the project folder', () => {
+    it('adds a folder picked in the folder dialog, then rescans', async () => {
+      showOpenDialog.mockResolvedValue(['/Users/me/.claude-personal']);
+      open();
+      fireEvent.click(await screen.findByRole('button', { name: /add repo/i }));
+      await waitFor(() => { expect(api.addProjectRepo).toHaveBeenCalledWith('/p', '/Users/me/.claude-personal'); });
+      expect(showOpenDialog.mock.calls[0][0]).toMatchObject({ properties: ['openDirectory', 'showHiddenFiles'] });
+      await waitFor(() => { expect(api.getProjectRepos).toHaveBeenCalledTimes(2); });
+    });
+
+    it('adds nothing when the dialog is cancelled', async () => {
+      open();
+      fireEvent.click(await screen.findByRole('button', { name: /add repo/i }));
+      await waitFor(() => { expect(showOpenDialog).toHaveBeenCalled(); });
+      expect(api.addProjectRepo).not.toHaveBeenCalled();
+    });
+
+    it('says why a folder was refused', async () => {
+      showOpenDialog.mockResolvedValue(['/Users/me/plain']);
+      api.addProjectRepo.mockRejectedValue(new Error('Not a git repo: /Users/me/plain'));
+      open();
+      fireEvent.click(await screen.findByRole('button', { name: /add repo/i }));
+      expect(await screen.findByText(/not a git repo/i)).toBeTruthy();
+    });
+
+    it('offers both watching and removal for an outside repo', async () => {
+      api.getProjectRepos.mockResolvedValue({
+        ...repos,
+        repos: [{ path: '/Users/me/.claude-work', name: '~/.claude-work', watched: false, missing: false, external: true }],
+      });
+      open();
+      expect(await screen.findByRole('switch', { name: /watch ~\/\.claude-work/i })).toBeTruthy();
+      expect(screen.getByText(/outside project/i)).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: /remove ~\/\.claude-work/i }));
+      await waitFor(() => { expect(api.removeProjectRepo).toHaveBeenCalledWith('/p', '/Users/me/.claude-work'); });
+    });
   });
 });

@@ -120,10 +120,11 @@ export type ValidateCliPathResult = { ok: true } | { ok: false; error: string };
 
 export interface ProjectRepo {
   path: string;
-  /** Relative to the project folder. */
+  /** Relative to the project folder; `~/…` or absolute when outside it. */
   name: string;
   watched: boolean;
   missing: boolean;
+  external: boolean;
 }
 
 export interface ProjectRepos {
@@ -2648,6 +2649,9 @@ export const api = {
 
   async getProjectRepos(projectPath: string): Promise<ProjectRepos | null> {
     return apiCall<ProjectRepos | null>('get_project_repos', { projectPath });
+  },
+  async addProjectRepo(projectPath: string, repoPath: string): Promise<void> {
+    await apiCall('add_project_repo', { projectPath, repoPath });
   },
   async setProjectRepoWatched(projectPath: string, repoPath: string, watched: boolean): Promise<void> {
     await apiCall('set_project_repo_watched', { projectPath, repoPath, watched });

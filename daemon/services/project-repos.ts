@@ -7,6 +7,7 @@ import {
   type DiscoveryResult,
 } from './git-repos';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 export interface ProjectRepo {
@@ -14,6 +15,7 @@ export interface ProjectRepo {
   name: string;
   watched: boolean;
   missing: boolean;
+  external: boolean;
 }
 
 export interface ProjectRepos {
@@ -31,6 +33,7 @@ export interface WatchedRepo {
 
 export interface ProjectReposService {
   get(projectPath: string): Promise<ProjectRepos>;
+  add(projectPath: string, repoPath: string): void;
   setWatched(projectPath: string, repoPath: string, watched: boolean): void;
   setScanDepth(projectPath: string, depth: number): void;
   remove(projectPath: string, repoPath: string): void;
@@ -42,6 +45,7 @@ export interface ProjectReposService {
 export interface ProjectReposDeps {
   db: Database;
   discover: (projectPath: string, depth: number) => Promise<DiscoveryResult>;
+  homeDir?: string;
 }
 
 function realpathOr(p: string): string {
@@ -52,12 +56,20 @@ function realpathOr(p: string): string {
   }
 }
 
-function relName(root: string, p: string): string {
-  return path.relative(root, p).split(path.sep).join('/');
+function isInside(root: string, p: string): boolean {
+  const rel = path.relative(root, p);
+  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+}
+
+function repoName(root: string, home: string, p: string): string {
+  if (isInside(root, p)) return path.relative(root, p).split(path.sep).join('/');
+  if (isInside(home, p)) return ['~', ...path.relative(home, p).split(path.sep)].join('/');
+  return p;
 }
 
 export function createProjectReposService(deps: ProjectReposDeps): ProjectReposService {
   const raw = deps.db.raw;
+  const home = realpathOr(deps.homeDir ?? os.homedir());
   const listeners = new Set<(projectPath: string) => void>();
 
   const depthStmt = raw.prepare('SELECT scan_depth FROM project_git_settings WHERE project_path = ?');
@@ -97,14 +109,23 @@ export function createProjectReposService(deps: ProjectReposDeps): ProjectReposS
         name: r.name,
         watched: saved.get(r.path) === true,
         missing: false,
+        external: false,
       }));
       const listed = new Set(repos.map((r) => r.path));
       for (const [p, watched] of saved) {
-        if (!watched || listed.has(p)) continue;
-        repos.push({ path: p, name: relName(rootPath, p), watched, missing: !isRepoDir(p) });
+        const external = !isInside(rootPath, p);
+        if (listed.has(p) || (!watched && !external)) continue;
+        repos.push({ path: p, name: repoName(rootPath, home, p), watched, missing: !isRepoDir(p), external });
       }
       repos.sort((a, b) => a.name.localeCompare(b.name));
       return { scanDepth: depth, rootIsRepo: found.rootIsRepo, rootPath, repos, truncated: found.truncated };
+    },
+
+    add(projectPath, repoPath) {
+      const real = realpathOr(repoPath);
+      if (!isRepoDir(real)) throw new Error(`Not a git repo: ${repoPath}`);
+      setWatchedStmt.run(projectPath, real, 1);
+      notify(projectPath);
     },
 
     setWatched(projectPath, repoPath, watched) {
@@ -128,7 +149,7 @@ export function createProjectReposService(deps: ProjectReposDeps): ProjectReposS
       if (repoIdentity(rootPath)) out.push({ path: rootPath, name: '' });
       const subs: WatchedRepo[] = [];
       for (const [p, watched] of savedRows(projectPath)) {
-        if (watched && p !== rootPath && isRepoDir(p)) subs.push({ path: p, name: relName(rootPath, p) });
+        if (watched && p !== rootPath && isRepoDir(p)) subs.push({ path: p, name: repoName(rootPath, home, p) });
       }
       subs.sort((a, b) => a.name.localeCompare(b.name));
       return [...out, ...subs];

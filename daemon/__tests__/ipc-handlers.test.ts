@@ -1525,6 +1525,7 @@ describe('project repos handlers', () => {
   function makeProjectRepos() {
     return {
       get: vi.fn().mockResolvedValue({ scanDepth: 1, repos: [] }),
+      add: vi.fn(),
       setWatched: vi.fn(),
       setScanDepth: vi.fn(),
       remove: vi.fn(),
@@ -1545,6 +1546,14 @@ describe('project repos handlers', () => {
     await invoke(handlers, 'set_project_repo_watched', { projectPath: '/p', repoPath: '/p/a', watched: true });
     await invoke(handlers, 'set_project_repo_watched', { project_path: '/p', repo_path: '/p/b', watched: false });
     expect(projectRepos.setWatched.mock.calls).toEqual([['/p', '/p/a', true], ['/p', '/p/b', false]]);
+  });
+
+  it('add_project_repo forwards project and repo in either case', async () => {
+    const projectRepos = makeProjectRepos();
+    const handlers = getHandlerMap({ projectRepos });
+    await invoke(handlers, 'add_project_repo', { projectPath: '/p', repoPath: '/elsewhere/a' });
+    await invoke(handlers, 'add_project_repo', { project_path: '/p', repo_path: '/elsewhere/b' });
+    expect(projectRepos.add.mock.calls).toEqual([['/p', '/elsewhere/a'], ['/p', '/elsewhere/b']]);
   });
 
   it('set_project_repo_scan_depth forwards the depth', async () => {
