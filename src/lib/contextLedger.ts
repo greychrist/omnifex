@@ -11,7 +11,8 @@ export type ContextEntryKind =
   | 'skills'
   | 'deferred-tool'
   | 'project-doc'
-  | 'plugin-note';
+  | 'plugin-note'
+  | 'auto-mode-rules';
 
 /** Open: the CLI adds scopes; unknown ones pass through. */
 export type ContextScope =
@@ -49,7 +50,12 @@ const IN_SCOPE = new Set([
   'skill_listing',
   'project_doc_reads',
   'plugin_note',
+  'auto_mode_rules',
 ]);
+
+// The CLI's own retraction text, sent as `content` when auto mode's rules stop applying.
+const AUTO_MODE_RULES_RETRACTED = 'The auto mode rules listed earlier are no longer current. Disregard that list.';
+const AUTO_MODE_RULES_LABEL = 'Auto mode rules';
 
 /** Null while held: content [] with only heldContent has not reached the model. */
 function pluginNoteText(att: Record<string, unknown>): string | null {
@@ -216,6 +222,16 @@ export function foldContextLedger(records: readonly JsonlNode[]): ContextLedger 
         open('skills', content, at, { content });
         break;
       }
+
+      case 'auto_mode_rules': {
+        const content = str(att.content);
+        if (content === undefined) break;
+        const id = `auto-mode-rules:${content}`;
+        if (liveIdx.has(id)) break;
+        retainOnly('auto-mode-rules', new Set(), at);
+        if (content !== AUTO_MODE_RULES_RETRACTED) open('auto-mode-rules', AUTO_MODE_RULES_LABEL, at, { content, id });
+        break;
+      }
     }
   }
 
@@ -275,6 +291,12 @@ export function summariseContextAttachment(
 
     case 'skill_listing':
       return str(attachment.content) ? 'Skills listing' : null;
+
+    case 'auto_mode_rules': {
+      const content = str(attachment.content);
+      if (!content) return null;
+      return content === AUTO_MODE_RULES_RETRACTED ? 'Auto mode rules withdrawn' : AUTO_MODE_RULES_LABEL;
+    }
 
     default:
       return null;

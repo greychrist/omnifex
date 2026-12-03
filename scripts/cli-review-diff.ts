@@ -217,6 +217,8 @@ export const UNDRAWN_SYSTEM_SUBTYPES: Readonly<Record<string, string>> = {
   late_allow_not_run: 'remote',
   // Only for an initialize hook matcher with `replacedByFrame`; OmniFex registers no hook callbacks.
   shell_cwd: 'host opt-in',
+  // Only to a host that sets hostDrawsBashEditDiff at start, which OmniFex never does.
+  subagent_file_changes: 'host opt-in',
   // Only while a ui_attach viewer holds a surface, and never to a local host on macOS; OmniFex attaches none.
   ui_audio: 'host opt-in',
 };

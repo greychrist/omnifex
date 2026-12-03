@@ -288,6 +288,41 @@ describe('foldContextLedger', () => {
     });
   });
 
+  describe('snapshot rule — auto_mode_rules', () => {
+    const RETRACTED = 'The auto mode rules listed earlier are no longer current. Disregard that list.';
+
+    it('keeps only the newest rules live, under one label', () => {
+      const ledger = foldContextLedger([
+        att('auto_mode_rules', { content: 'r1' }, T1),
+        att('auto_mode_rules', { content: 'r2' }, T2),
+      ]);
+
+      expect(ledger.entries).toHaveLength(2);
+      expect(ledger.entries[0]).toMatchObject({ kind: 'auto-mode-rules', label: 'Auto mode rules', content: 'r1', live: false, endedAt: T2 });
+      expect(ledger.entries[1]).toMatchObject({ kind: 'auto-mode-rules', label: 'Auto mode rules', content: 'r2', live: true });
+      expect(ledger.liveCount).toBe(1);
+    });
+
+    it('treats a repeat of the live rules as the same entry', () => {
+      const ledger = foldContextLedger([
+        att('auto_mode_rules', { content: 'r1' }, T1),
+        att('auto_mode_rules', { content: 'r1' }, T2),
+      ]);
+      expect(ledger.entries).toHaveLength(1);
+      expect(ledger.entries[0]).toMatchObject({ live: true, at: T1 });
+    });
+
+    it('closes the rules when the CLI retracts them, and opens nothing', () => {
+      const ledger = foldContextLedger([
+        att('auto_mode_rules', { content: 'r1' }, T1),
+        att('auto_mode_rules', { content: RETRACTED }, T2),
+      ]);
+      expect(ledger.entries).toHaveLength(1);
+      expect(ledger.entries[0]).toMatchObject({ content: 'r1', live: false, endedAt: T2 });
+      expect(ledger.liveCount).toBe(0);
+    });
+  });
+
   describe('ordering and purity', () => {
     it('returns entries in arrival order across kinds', () => {
       const ledger = foldContextLedger([
@@ -425,6 +460,12 @@ describe('summariseContextAttachment', () => {
 
   it('uses addedTypes for agents', () => {
     expect(sum('agent_listing_delta', { addedTypes: ['Explore'] })).toBe('Agents +1');
+  });
+
+  it('names auto mode rules, and their retraction', () => {
+    expect(sum('auto_mode_rules', { content: 'Denied tool calls: ...' })).toBe('Auto mode rules');
+    expect(sum('auto_mode_rules', { content: 'The auto mode rules listed earlier are no longer current. Disregard that list.' }))
+      .toBe('Auto mode rules withdrawn');
   });
 
   it('marks a skills listing without pretending to count it', () => {

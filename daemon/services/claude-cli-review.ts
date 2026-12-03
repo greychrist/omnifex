@@ -66,6 +66,99 @@ import { probeBinaryVersion } from './util/exec-text';
  *    and no `Artifact` is working, not broken. Neither present = re-read
  *    the gate.
  *
+ * Last review: 2.1.335 -> 2.1.336 on 2026-12-03. Findings: none broken;
+ * no bug. Two baseline/catalog entries added in the same change, and
+ * auto_mode_rules taken into the context ledger.
+ *
+ *  - system subtype +subagent_file_changes (a -> baselined). Files that
+ *    subagents and Stop hooks changed, written before a turn's result
+ *    (stream frame + kept row). Gated by `otn`'s `YXe()` =
+ *    `hostDrawsBashEditDiff` (a host start flag) && not HIPAA-tainted;
+ *    OmniFex never sets it, and no transcript on either account holds
+ *    one. Added to UNDRAWN_SYSTEM_SUBTYPES as 'host opt-in'.
+ *  - SDK control request +end_session {reason?} (declined, catalogued):
+ *    the SDK's shutDownForHostClosing. Aborts the turn, discards the
+ *    queued backlog. OmniFex SIGTERMs; same outcome for us.
+ *  - control schema +set_hook_idle {event:'PostToolBatch', matcher,
+ *    idle}: reaches only host hook callbacks registered over stdin;
+ *    OmniFex registers none (inert).
+ *  - can_use_tool +no_sandbox: "only to the editor extension's panel",
+ *    display only (inert; OmniFex shows no sandbox wording).
+ *  - Attachment +auto_mode_rules (c -> taken): the auto-mode rules
+ *    text shown to the model in auto mode (main/teammate, not bare
+ *    forks), re-sent when it changes; the retraction is the fixed
+ *    string "The auto mode rules listed earlier are no longer current.
+ *    ...". Now in contextLedger.ts (IN_SCOPE, snapshot kind
+ *    'auto-mode-rules', retraction closes it) and the context panel.
+ *    Built from the binary; none on disk yet, so check the first real one.
+ *  - Type literals, noise: routine_fire (attachment, cloud routines,
+ *    flag tengu_plum_gannet), harness_file_send (in-memory virtual row
+ *    pair at turn end), dependency-mismatch-exempt (plugin dependency
+ *    resolver result).
+ *  - Describes, read: subagent task_notification +turn_limit,
+ *    +no_report_note, +api error parts, +failure (filtered task_ path,
+ *    display-only); plan approval text beside plan_content (host-drawn
+ *    plan flow, not ours); additionalDirectories via initialize
+ *    (--await-initialize hosts only); ClientFocus / ui.focus (remote
+ *    surfaces); dictate, deny `what refused` wording, managed
+ *    allowManagedExcludedCommandsOnly / allowedAdminConsoleOrgUUIDs.
+ *    None sits on a user/assistant record or a permission field we read.
+ *
+ *  Changelog coverage: 2.1.336 (~200 entries, ~90 [VSCode], a few web).
+ *  Both ends installed. Script exit 0. Merge map (48), stream frame
+ *  types (11), hook events (35), control envelopes (5), CLI flags (119),
+ *  origin kinds (15) identical. /usage anchors count-identical
+ *  (Estimated cost 2 -> 2). Object keys +485 -784: minifier/internal
+ *  (env names, mod worker, Admin Console, computer use).
+ *  - Changelog, in our favor: session silently stops answering prompts
+ *    (2.1.335 regression) fixed; message stopped right after sending no
+ *    longer lost in SDK sessions; Stop now ends a turn while built-in
+ *    skills load; finished tool call no longer re-runs on a repeated
+ *    permission answer (>5 MB transcripts); typed /mcp__server__prompt
+ *    no longer sent as plain text in headless sessions while
+ *    connecting; old tool results freed after /clear; /model drops
+ *    retired models (models.ts reads initialize, so the picker follows).
+ *  - Changelog, checked: `plugin validate` warns on bin/ files; only
+ *    --strict fails, and mods.ts runs `validate --json` without it.
+ *    "A line that says when automatic compaction gives up": no new
+ *    record type or system subtype in the diff, so it arrives, if at
+ *    all, on an existing path. BASH_DEFAULT_BACKGROUND_TIMEOUT_MS
+ *    (SDK/cloud background shells): not set by OmniFex, not needed.
+ *  - Changelog, inert: Enterprise Admin Console (hooks, status line,
+ *    base URLs, /status rows, IdP sign-in, OTEL), Remote Control, cloud
+ *    sessions, mods $.process.open / view.isScrolledBack (user mods),
+ *    Artifact list last-opened, retry watchdog env, /help search, vim,
+ *    Windows, computer use, status line percentages (OmniFex draws its
+ *    own meter from get_context_usage), all [VSCode] and web entries.
+ *
+ *  Script + prompt: no change; every real item was visible in the diff.
+ *
+ *  OPEN ITEMS (carry forward; re-check each review):
+ *   - auto_mode_rules in the context ledger: built blind; check the
+ *     first real record.
+ *   - take_back_message_uuids (c): queued-prompt Stop could take back
+ *     unstarted messages; not taken.
+ *   - toolSearch in get_context_usage (c): not taken.
+ *   - Idle compaction, also on resume before the first message:
+ *     waiting on a first real occurrence.
+ *   - summary_ends_in_waiting_note (c): first real occurrence decides.
+ *   - conversation_reset / auto-window card: check the first real
+ *     plan_mode_exit reset and the first real announcement.
+ *   - waiting_on_agents / empty named mod rows: fixed blind; check the
+ *     first real one of each.
+ *   - hook_ask_reason on the permission card (c): first real
+ *     `hook_asked` decides.
+ *   - update_queued_message / held peer messages: first real
+ *     `peer_message_hold` decides.
+ *   - easel: never offered to OmniFex sessions; unchanged.
+ *   - Task ticker reload, fullscreen /usage order, plugin_note,
+ *     agent_note, ui_notify, `supersedes`, keychain expiry stop: still
+ *     waiting on a first real occurrence (see 2.1.332 block).
+ *   - Auto-mode classifier fallback removal: not in 2.1.336 ("review
+ *     more Bash commands" is a scope change, not the removal).
+ *   - Skill-tool `model:` ignored (2.1.326, upstream): no fix in 2.1.336.
+ *   - Haiku 5.5 long_prompt tier: unpriced (src/lib/pricing.ts).
+ *
  * Last review: 2.1.334 -> 2.1.335 on 2026-12-02. Findings: none broken;
  * one gap fixed in the same change (Interrupt hook event).
  *
@@ -6531,7 +6624,7 @@ import { probeBinaryVersion } from './util/exec-text';
  * `~/.claude.json` fix (we read-modify-write that file, never replace it), and
  * the VSCode screen-reader work.
  */
-export const REVIEWED_CLI_VERSION = '2.1.335';
+export const REVIEWED_CLI_VERSION = '2.1.336';
 
 // Mirrored in src/lib/api.ts; the renderer can't import from daemon/.
 export const CLI_REVIEW_REPO_DIR_SETTING_KEY = 'cli_review_repo_dir';
