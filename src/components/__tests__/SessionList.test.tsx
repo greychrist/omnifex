@@ -3,8 +3,8 @@ import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vite
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import type { Session, SessionSummary } from '@/lib/api';
 
-// framer-motion is deliberately NOT mocked: a `require('react')` mock resolves
-// Vite's CJS copy, a second React, and state in that subtree never updates.
+// framer-motion is deliberately NOT mocked: a Proxy mock that builds a new
+// component per access remounts the subtree every render and wipes its state.
 
 // Frozen, so the stub returns the SAME reference every render; otherwise the
 // `[projectPath, accounts]` effect re-fires and exhausts mockResolvedValueOnce.
