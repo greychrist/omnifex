@@ -5,6 +5,14 @@ All notable changes to OmniFex (formerly GreyChrist) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.66] — 2026-12-03
+
+### Added
+- The project's repos dialog can watch a git repo outside the project folder. "Add repo…" picks any folder, including hidden ones such as a tool's config folder, and its changes show in the git bar beside the project's own repos. It's named from your home folder, marked "outside project", and stays listed when turned off until you remove it.
+
+### Changed
+- The Updates button turns amber whenever Claude Code needs something: a new release to install, or an installed version that hasn't been reviewed. It turns green only once a new OmniFex has finished downloading and is ready to install, with nothing pending for Claude Code. Before, any update turned it green, including one still downloading.
+
 ## [0.5.65] — 2026-12-02
 
 ### Fixed
