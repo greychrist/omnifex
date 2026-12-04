@@ -66,6 +66,102 @@ import { probeBinaryVersion } from './util/exec-text';
  *    and no `Artifact` is working, not broken. Neither present = re-read
  *    the gate.
  *
+ * Last review: 2.1.336 -> 2.1.337 on 2026-12-04. Findings: none broken;
+ * no bug. One baseline entry added (ready_idle).
+ *
+ *  - system subtype +ready_idle (a -> baselined). writeReadyIdle tees it
+ *    only to a self-hosted runner's activity fd (tellsRunner), and the
+ *    runner sets CLAUDE_RUNNER_REPORT_READY_IDLE; the runner reads it to
+ *    start --release-idle-session-min. Added to UNDRAWN_SYSTEM_SUBTYPES
+ *    as 'remote'.
+ *  - Auto mode unchecked actions -> is_error (a). A success result whose
+ *    permission_denials carry auto_mode_unchecked ('no_check_in_session'
+ *    | 'no_verdict') becomes is_error:true with an errors[] line ("Auto
+ *    mode could not check some actions ... [auto_mode_unchecked]"); -p
+ *    exits 1. Exempt: CLAUDE_CODE_DISABLE_UNCHECKED_ACTIONS_ERROR, and
+ *    some stream-json hosts (sdkUrl / remote relay; the third predicate
+ *    is a minified-name collision, not resolved). If it reaches an
+ *    OmniFex session, events.ts already reads result.is_error and shows
+ *    `result` text as an error notification: correct, the turn did skip
+ *    work. Rare: the same release makes most unchecked actions ask
+ *    instead. summary-query.ts runs bypassPermissions (never auto).
+ *  - task_notification +reason 'unfinished_at_resume' (+task_type): the
+ *    resume-orphan close existed (orphaned_on_resume in 2.1.336); only
+ *    the reason is new. subagentEvents.ts TaskNotification closes by
+ *    toolUseId whatever the reason (a, in our favor).
+ *  - can_use_tool +org_ceiling_ask_only: "Sent in a remote session" (inert).
+ *  - origin kind -composer: never referenced by OmniFex (inert).
+ *  - Type literals: blocked_prompts_withdrawn (attachment; the model's
+ *    view of earlier flagged prompts is replaced by a standIn, the user
+ *    rows stay; renders nothing, correctly), web_fetch_scope_notice
+ *    (attachment to the model on WebFetch scope by permission mode; not
+ *    in the context ledger, minor c, not taken), attached_file_names
+ *    (bridge/remote uploads), mcp-bundle-left-out (plugin load warning),
+ *    refused/failure (enum values); removed dangerous_tool_use, dialog,
+ *    download, popup (browser/computer-use internals). Noise.
+ *  - CLI flags +--add-cases --compare --controls-for --extras --history
+ *    --limit --max-cost --resolve --run --sample --trace: a subcommand's
+ *    options (eval tooling), not the session's. Inert.
+ *  - Describes, read: hook MCP server `built_in` (tool hook inputs; we
+ *    register none), background_tasks level signal (unchanged contract,
+ *    reworded), result memory-check / message_stop stopped_by reasons,
+ *    session name zero-width joiner rule, /diff live replies, Remote
+ *    Control model/effort echo, outside_reads_blocked/auth_overridden
+ *    gateway wording. None on a user/assistant record or a permission
+ *    field we read.
+ *
+ *  Changelog coverage: 2.1.337 (~120 entries, ~25 [VSCode]). Both ends
+ *  installed. Script exit 0. Merge map (48), stream frame types (11),
+ *  hook events (35), control envelopes (5), SDK requests (60), control
+ *  schemas (115) identical. /usage anchors present (Estimated cost
+ *  2 -> 4, more copies). Object keys +671 -177: env names, runner,
+ *  cowork, artifact room removal, browser internals.
+ *  - Changelog, checked: "∷ mark" on warnings/notices is a TUI glyph
+ *    (`"∷"` in the figures table beside ⏺), not transcript text;
+ *    no OmniFex parser anchors on a notice prefix. --allowedTools /
+ *    --tools bare `*` regression (2.1.333) fixed: OmniFex passes only
+ *    named tools (mcp-registration.ts) and `--disallowed-tools '*'`
+ *    (summary-query.ts), which the regression did not cover. Plugins
+ *    installed elsewhere now load without /reload-plugins (mods.ts, in
+ *    our favor). Hook MCP `built_in` field: input-only, no editor change.
+ *  - Changelog, inert: mod UI additions (overflowY, picture cards,
+ *    Progress spinner; user mods), /plugin install <git address>,
+ *    background skills (Desktop/cloud/RC), artifact private wording,
+ *    git status after compaction, worktree path/branch refusals,
+ *    /loop double-run after fork, self-hosted runner, Remote Control,
+ *    cloud sessions, Bedrock, Windows, computer use, voice, /feedback,
+ *    /diff color.ui, Enterprise Admin Console, terminal titles,
+ *    dialogs/keys/fullscreen, all [VSCode] entries.
+ *
+ *  Script + prompt: one baseline entry (ready_idle); no method change.
+ *
+ *  OPEN ITEMS (carry forward; re-check each review):
+ *   - auto_mode_rules in the context ledger: built blind; still no real
+ *     record on either account (checked transcripts from the last 3 days).
+ *   - web_fetch_scope_notice in the context ledger (c): not taken.
+ *   - take_back_message_uuids (c): queued-prompt Stop could take back
+ *     unstarted messages; not taken.
+ *   - toolSearch in get_context_usage (c): not taken.
+ *   - Idle compaction, also on resume before the first message:
+ *     waiting on a first real occurrence.
+ *   - summary_ends_in_waiting_note (c): first real occurrence decides.
+ *   - conversation_reset / auto-window card: check the first real
+ *     plan_mode_exit reset and the first real announcement.
+ *   - waiting_on_agents / empty named mod rows: fixed blind; check the
+ *     first real one of each.
+ *   - hook_ask_reason on the permission card (c): first real
+ *     `hook_asked` decides.
+ *   - update_queued_message / held peer messages: first real
+ *     `peer_message_hold` decides.
+ *   - easel: never offered to OmniFex sessions; unchanged.
+ *   - Task ticker reload, fullscreen /usage order, plugin_note,
+ *     agent_note, ui_notify, `supersedes`, keychain expiry stop: still
+ *     waiting on a first real occurrence (see 2.1.332 block).
+ *   - Auto-mode classifier fallback removal: 2.1.337 goes the other way
+ *     (unchecked actions now ask, or end -p with is_error); still open.
+ *   - Skill-tool `model:` ignored (2.1.326, upstream): no fix in 2.1.337.
+ *   - Haiku 5.5 long_prompt tier: unpriced (src/lib/pricing.ts).
+ *
  * Last review: 2.1.335 -> 2.1.336 on 2026-12-03. Findings: none broken;
  * no bug. Two baseline/catalog entries added in the same change, and
  * auto_mode_rules taken into the context ledger.
@@ -6624,7 +6720,7 @@ import { probeBinaryVersion } from './util/exec-text';
  * `~/.claude.json` fix (we read-modify-write that file, never replace it), and
  * the VSCode screen-reader work.
  */
-export const REVIEWED_CLI_VERSION = '2.1.336';
+export const REVIEWED_CLI_VERSION = '2.1.337';
 
 // Mirrored in src/lib/api.ts; the renderer can't import from daemon/.
 export const CLI_REVIEW_REPO_DIR_SETTING_KEY = 'cli_review_repo_dir';

@@ -211,6 +211,8 @@ export const UNDRAWN_SYSTEM_SUBTYPES: Readonly<Record<string, string>> = {
   placed: 'remote',
   // Only to a self-hosted runner's activity fd, never stdout.
   start_folder: 'remote',
+  // Only to a self-hosted runner's activity fd, and only when it sets CLAUDE_RUNNER_REPORT_READY_IDLE.
+  ready_idle: 'remote',
   // Stored form of a voice-call message; stdout carries the user form, and OmniFex never stamps that origin.
   voice_call_talk: 'host-only',
   // Needs the input-only `keeps_request_id`, which OmniFex never sends.
