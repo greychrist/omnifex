@@ -5,6 +5,13 @@ All notable changes to OmniFex (formerly GreyChrist) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.72] — 2026-12-06
+
+### Fixed
+- An agent resumed with `SendMessage` no longer stays "running" in the Agents popover after it finishes. Its completion now closes the original row instead of creating a blank one.
+- An expanded agent row no longer lists the same "finished" entry twice.
+- Stop in the Agents popover now always ends the row. When the CLI accepts the stop but never reports back, which happens for an agent that had already finished, the row shows a stopped icon and can be dismissed.
+
 ## [0.5.71] — 2026-12-04
 
 ### Changed
