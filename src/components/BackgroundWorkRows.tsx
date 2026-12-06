@@ -7,6 +7,7 @@ import {
   CircleDashed,
   AlertCircle,
   Ghost,
+  OctagonX,
   X,
   SquareTerminal,
   Square,
@@ -136,6 +137,10 @@ export const SubagentRow: React.FC<SubagentRowProps> = ({ sub, onDismiss, costs,
       </span>
     ) : sub.status === 'failed' ? (
       <AlertCircle className="h-3.5 w-3.5 text-destructive" />
+    ) : sub.status === 'stopped_unconfirmed' ? (
+      <span title="Stopped — the CLI never confirmed it">
+        <OctagonX className="h-3.5 w-3.5 text-muted-foreground" />
+      </span>
     ) : sub.status === 'abandoned' ? (
       <span title="Session ended before this returned">
         <Ghost className="h-3.5 w-3.5 text-muted-foreground" />
@@ -285,7 +290,7 @@ export const SubagentRow: React.FC<SubagentRowProps> = ({ sub, onDismiss, costs,
               barState === 'done' && 'bg-emerald-400',
               barState === 'inferred' && cn(color.dot, 'opacity-60'),
               barState === 'failed' && 'bg-destructive',
-              barState === 'abandoned' && 'bg-muted-foreground/40',
+              (barState === 'abandoned' || barState === 'stopped_unconfirmed') && 'bg-muted-foreground/40',
             )}
           />
         </span>

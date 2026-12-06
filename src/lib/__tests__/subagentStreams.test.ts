@@ -15,6 +15,7 @@ import {
   countActiveSubagents,
   forwardedByAgentId,
   withoutLiveProcess,
+  withLocalStops,
 } from '../subagentStreams';
 
 const TOOL_USE_ID = 'toolu_TEST_1';
@@ -1166,6 +1167,59 @@ describe('XML task-notification (queue-operation / attachment)', () => {
       expect(subs[0].status).toBe('running');
     });
 
+    function structuredNotification(toolUseId: string): JsonlNode {
+      return {
+        kind: 'unknown', sessionId: '', receivedAt: '',
+        raw: {
+          type: 'system', subtype: 'task_notification', task_id: AGENT_ID, tool_use_id: toolUseId,
+          status: 'completed', summary: 'Agent "map sessions" finished',
+          usage: { total_tokens: 56192, tool_uses: 11, duration_ms: 182029 },
+        },
+      } as unknown as JsonlNode;
+    }
+
+    function resumedXml(): JsonlNode {
+      return {
+        kind: 'unknown', sessionId: '', receivedAt: '',
+        raw: {
+          type: 'queue-operation',
+          operation: 'enqueue',
+          content: [
+            '<task-notification>',
+            `<task-id>${AGENT_ID}</task-id>`,
+            '<tool-use-id>toolu_sendmessage</tool-use-id>',
+            '<status>completed</status>',
+            '<summary>Agent "map sessions" finished</summary>',
+            '</task-notification>',
+          ].join('\n'),
+        },
+      } as unknown as JsonlNode;
+    }
+
+    it('closes the original row when the structured notification is keyed to the SendMessage', () => {
+      const subs = deriveSubagents([
+        ...finished(),
+        sendMessageResult(AGENT_ID, { enrichment: true }),
+        structuredNotification('toolu_sendmessage'),
+        resumedXml(),
+      ]);
+      expect(subs).toHaveLength(1);
+      expect(subs[0].toolUseId).toBe(TOOL_USE_ID);
+      expect(subs[0].status).toBe('completed');
+      expect(subs[0].latest?.totalTokens).toBe(56192);
+    });
+
+    it('records one final entry when the XML closes a run before its structured notification', () => {
+      const subs = deriveSubagents([
+        bashBg(TOOL_USE_ID, 'map sessions'),
+        bgAck(TOOL_USE_ID),
+        ...finished().slice(2),
+        structuredNotification(TOOL_USE_ID),
+      ]);
+      const finals = subs[0].events.filter((e) => e.description === 'Agent "map sessions" finished');
+      expect(finals).toHaveLength(1);
+    });
+
     it('ignores a resume naming an agent we have no row for', () => {
       // SendMessage also addresses other Claude sessions (CLI 2.1.232's @-mention).
       const subs = deriveSubagents([...finished(), sendMessageResult('some-other-session', { enrichment: true })]);
@@ -1850,5 +1904,27 @@ describe('withoutLiveProcess', () => {
   it('changes nothing while the process is live', () => {
     const subs = rows();
     expect(withoutLiveProcess(subs, true)).toBe(subs);
+  });
+});
+
+describe('withLocalStops', () => {
+  const rows = () => applySubagentMeta(deriveSubagents([
+    agentToolUse(TOOL_USE_ID, 'Running one', 'general-purpose', true),
+    { kind: 'unknown', sessionId: '', receivedAt: '', raw: { type: 'system', subtype: 'task_started', task_id: 'a1', tool_use_id: TOOL_USE_ID, description: 'Running one' } } as unknown as JsonlNode,
+    agentToolUse(TOOL_USE_ID_2, 'Done one', 'general-purpose', true),
+    { kind: 'unknown', sessionId: '', receivedAt: '', raw: { type: 'system', subtype: 'task_notification', task_id: 'a2', tool_use_id: TOOL_USE_ID_2, status: 'completed', output_file: '', summary: 'ok' } } as unknown as JsonlNode,
+  ]), {});
+
+  it('marks a running row whose stop the CLI accepted as stopped, unconfirmed', () => {
+    expect(withLocalStops(rows(), new Set(['a1'])).map((s) => s.status)).toEqual(['stopped_unconfirmed', 'completed']);
+  });
+
+  it('leaves a status the CLI reported alone', () => {
+    expect(withLocalStops(rows(), new Set(['a1', 'a2']))[1].status).toBe('completed');
+  });
+
+  it('returns the same array when nothing was stopped', () => {
+    const subs = rows();
+    expect(withLocalStops(subs, new Set())).toBe(subs);
   });
 });

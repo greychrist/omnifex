@@ -107,6 +107,7 @@ import { latestInitMcpCount, modStatusLines, splitPlugins } from "@/lib/sessionL
 import { foldContextLedger } from "@/lib/contextLedger";
 import { useDaemonLink } from "@/hooks/useDaemonLink";
 import { GitWatchStatusIcon } from "./claude-code-session/GitWatchStatusIcon";
+import { useAcceptedStops } from '@/hooks/useAcceptedStops';
 import { deriveSubagents, applySubagentMeta, createSubagentColorAllocator, notificationStatsByToolUse, forwardedByAgentId, countActiveSubagents, withoutLiveProcess, type SubagentMetaInput } from '@/lib/subagentStreams';
 import { getTaskList, summarizeTaskList } from "@/lib/taskList";
 import { deriveWaitingFor, type TabWaitingFor } from "@/lib/tabWaitingFor";
@@ -708,9 +709,11 @@ export const AgentSession: React.FC<AgentSessionProps> = ({
   subagentMetaRef.current = subagentMeta;
   const notificationStats = useMemo(() => notificationStatsByToolUse(messages), [messages]);
   const forwardedLive = useMemo(() => forwardedByAgentId(messages), [messages]);
+  const sendStopTask = useCallback((taskId: string) => api.sessionStopTask(tabIdRef.current, taskId), []);
+  const { stopTask, apply: applyAcceptedStops } = useAcceptedStops(sendStopTask);
   const subagents = useMemo(
-    () => applySubagentMeta(baseSubagents, subagentMeta, notificationStats, forwardedLive),
-    [baseSubagents, subagentMeta, notificationStats, forwardedLive],
+    () => applyAcceptedStops(applySubagentMeta(baseSubagents, subagentMeta, notificationStats, forwardedLive)),
+    [baseSubagents, subagentMeta, notificationStats, forwardedLive, applyAcceptedStops],
   );
   // Must not depend on subagentMeta (the fetch sets it), or it loops.
   const completedSubagentIds = useMemo(
@@ -759,11 +762,6 @@ export const AgentSession: React.FC<AgentSessionProps> = ({
   }, []);
   const readShellOutput = useCallback(
     (taskId: string) => api.sessionTaskOutput(tabIdRef.current, taskId),
-    [],
-  );
-  // Ask only: rows change state solely on the CLI's own task events.
-  const stopTask = useCallback(
-    (taskId: string) => api.sessionStopTask(tabIdRef.current, taskId),
     [],
   );
   const backgroundTask = useCallback(

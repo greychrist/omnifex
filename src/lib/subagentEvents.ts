@@ -53,7 +53,8 @@ export type SubagentStatus =
   | 'completed'
   | 'failed'
   | 'completed_inferred'
-  | 'abandoned';
+  | 'abandoned'
+  | 'stopped_unconfirmed';
 
 export interface SubagentProgressEntry {
   description: string;
@@ -540,6 +541,7 @@ const TERMINAL_STATUSES: ReadonlySet<SubagentStatus> = new Set<SubagentStatus>([
   'failed',
   'completed_inferred',
   'abandoned',
+  'stopped_unconfirmed',
 ]);
 
 function isTerminal(status: SubagentStatus): boolean {
@@ -647,7 +649,15 @@ export function applyEvents(events: SubagentEvent[]): Map<string, SubagentState>
         break;
       }
       case 'TaskNotification': {
-        const s = ensureState(byId, ev.toolUseId);
+        // A resumed agent's notification is keyed to the SendMessage; a new row there strands the original as running.
+        let s = byId.get(ev.toolUseId);
+        if (!s && ev.taskId) {
+          for (const candidate of byId.values()) {
+            if (candidate.taskId === ev.taskId) { s = candidate; break; }
+          }
+        }
+        s ??= ensureState(byId, ev.toolUseId);
+        if (s.closureSource === 'task_notification_xml') s.events.pop();
         s.status = ev.status === 'completed' ? 'completed' : 'failed';
         s.closureSource = 'task_notification';
         s.summary = ev.summary ?? s.summary;

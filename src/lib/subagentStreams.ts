@@ -329,6 +329,14 @@ export function countActiveSubagents(subs: Subagent[]): number {
   return subs.reduce((n, s) => (s.status === 'running' && !s.ambient ? n + 1 : n), 0);
 }
 
+/** The CLI accepts stop_task for a task it no longer runs and reports nothing, so an accepted stop must end the row itself. */
+export function withLocalStops(subs: Subagent[], stoppedTaskIds: ReadonlySet<string>): Subagent[] {
+  if (stoppedTaskIds.size === 0) return subs;
+  return subs.map((s) =>
+    s.status === 'running' && s.taskId && stoppedTaskIds.has(s.taskId) ? { ...s, status: 'stopped_unconfirmed' } : s,
+  );
+}
+
 /** Background work lives inside the CLI process; with none holding the session, a row still marked running cannot be. */
 export function withoutLiveProcess(subs: Subagent[], processLive: boolean): Subagent[] {
   if (processLive || !subs.some((s) => s.status === 'running')) return subs;

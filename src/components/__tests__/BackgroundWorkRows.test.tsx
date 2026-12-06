@@ -449,6 +449,13 @@ describe('task controls', () => {
     expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
   });
 
+  it('shows a stop the CLI never confirmed, with no Stop button and a Dismiss', () => {
+    render(<SubagentRow sub={makeSub({ toolUseId: 't1', taskId: 'a1', status: 'stopped_unconfirmed' })} onStop={vi.fn()} onDismiss={vi.fn()} />);
+    expect(screen.getByTitle(/Stopped.*never confirmed/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Dismiss' })).toBeTruthy();
+  });
+
   it('moves a running foreground agent to the background by its tool_use id', async () => {
     const onBackground = vi.fn(async () => true);
     render(<SubagentRow sub={makeSub({ toolUseId: 't1', status: 'running', isBackground: false })} onBackground={onBackground} />);
