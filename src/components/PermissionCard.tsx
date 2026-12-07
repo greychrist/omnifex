@@ -234,7 +234,7 @@ function ClaudePermissionCard({ request, onAllow, onDeny }: PermissionCardProps)
             Save to
           </label>
           <Select value={scope} onValueChange={(v) => { setScope(v as ScopeValue); }}>
-            <SelectTrigger className="h-auto py-2">
+            <SelectTrigger className="h-auto py-2 [&>span]:line-clamp-none">
               <SelectValue>
                 <div className="flex flex-col items-start text-left">
                   <span className="text-xs font-medium">{activeScope.label}</span>
