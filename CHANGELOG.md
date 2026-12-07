@@ -5,6 +5,23 @@ All notable changes to OmniFex (formerly GreyChrist) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.74] — 2026-12-07
+
+### Added
+
+- Permission cards now say when auto mode's safety check did not run for a call (for example behind a gateway that drops it). OmniFex asks you instead of the CLI refusing, and such an ask is allow-once only.
+- Permission cards show the reason a PreToolUse hook gave when it forced the prompt.
+- The context panel shows a "WebFetch scope" group: whether WebFetch may open any URL or only ones the conversation showed.
+- Haiku 5.5's long-prompt tier is priced: a request whose prompt is over 100K tokens bills at $0.50 / $2.50 per MTok, cache rates to match. The Model Pricing editor can set the tier for any model. Cost history is re-priced once on first launch.
+
+### Fixed
+
+- Sessions no longer show "Unrecognized record" lines for the `api-request-route` record Claude Code 2.1.337 started writing.
+
+### Changed
+
+- Reviewed against Claude Code 2.1.339.
+
 ## [0.5.73] — 2026-12-07
 
 ### Added
