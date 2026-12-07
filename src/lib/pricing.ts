@@ -18,6 +18,8 @@ export const PRICING_FIELDS = [
   { row: 'cacheReadPerM', column: 'cache_read_per_m', label: 'Cache read' },
   { row: 'cacheWrite5mPerM', column: 'cache_write_5m_per_m', label: 'Write 5m' },
   { row: 'cacheWrite1hPerM', column: 'cache_write_1h_per_m', label: 'Write 1h' },
+  { row: 'longInputPerM', column: 'long_input_per_m', label: 'Long in' },
+  { row: 'longOutputPerM', column: 'long_output_per_m', label: 'Long out' },
 ] as const;
 
 export type PricingRateField = (typeof PRICING_FIELDS)[number]['row'];
@@ -35,6 +37,11 @@ export interface ModelPricingInput {
   cacheReadPerM?: number;
   cacheWrite5mPerM?: number;
   cacheWrite1hPerM?: number;
+  /** Prompt tokens (input + cache read + cache write) a request must exceed to bill every token at the long rates. */
+  longPromptAbove?: number;
+  /** Cache rates over the threshold derive from this by multiplier; absolute cache rates apply below it only. */
+  longInputPerM?: number;
+  longOutputPerM?: number;
   /** Its version ("Opus 5.5") also ranks the model's shade within its tier. */
   label?: string;
   /** Native window WITHOUT a `[1m]` opt-in, from the CLI's model table (`context.window`), not inferred. */
@@ -92,8 +99,7 @@ export const SHIPPED_PRICING: ModelPricingInput[] = [
   // LEGACY catch-all priced for Opus 3: every modern Opus needs its own row or it bills at 3x.
   { pattern: 'opus', effectiveFrom: '2024-01-01', inputPerM: 15, outputPerM: 75, contextWindow: 200_000 },
 
-  // Known gap: prompts over 100K input bill at $0.50/$2.50 upstream (`long_prompt`); there is no per-request tier.
-  { pattern: 'haiku-5-5', effectiveFrom: '2024-01-01', inputPerM: 0.1, outputPerM: 0.5, label: 'Haiku 5.5', contextWindow: 1_000_000 },
+  { pattern: 'haiku-5-5', effectiveFrom: '2024-01-01', inputPerM: 0.1, outputPerM: 0.5, longPromptAbove: 100_000, longInputPerM: 0.5, longOutputPerM: 2.5, label: 'Haiku 5.5', contextWindow: 1_000_000 },
   { pattern: 'haiku-4-5', effectiveFrom: '2024-01-01', inputPerM: 1, outputPerM: 5, label: 'Haiku 4.5' },
   { pattern: 'haiku', effectiveFrom: '2024-01-01', inputPerM: 0.25, outputPerM: 1.25, contextWindow: 200_000 },
 
@@ -176,12 +182,13 @@ function matchingRows(
 }
 
 // A rate and its fast variant resolve together, or a user standard rate inherits the shipped fast premium.
-const RATE_GROUPS: readonly (readonly PricingRateField[])[] = [
+const RATE_GROUPS: readonly (readonly (PricingRateField | 'longPromptAbove')[])[] = [
   ['inputPerM', 'fastInputPerM'],
   ['outputPerM', 'fastOutputPerM'],
   ['cacheReadPerM'],
   ['cacheWrite5mPerM'],
   ['cacheWrite1hPerM'],
+  ['longPromptAbove', 'longInputPerM', 'longOutputPerM'],
 ];
 
 export function resolvePricing(
@@ -220,14 +227,20 @@ export function resolveRates(
     speed?: string | null;
     /** `YYYY-MM-DD`; historical callers must pass each row's own date. */
     date?: string;
+    /** One request's prompt; omitted prices at the base tier. */
+    promptTokens?: number;
   },
 ): { rates: ModelRates; estimated: boolean } {
   const date = opts?.date ?? today();
   const { row } = resolvePricing(model, date, userRows);
   const fast = opts?.speed === 'fast';
+  const long = row.longPromptAbove != null && (opts?.promptTokens ?? 0) > row.longPromptAbove;
 
-  const inputPerM = (fast ? row.fastInputPerM : undefined) ?? row.inputPerM ?? DEFAULT_RATES.inputPerM;
-  const outputPerM = (fast ? row.fastOutputPerM : undefined) ?? row.outputPerM ?? DEFAULT_RATES.outputPerM;
+  const inputPerM = (fast ? row.fastInputPerM : undefined) ?? (long ? row.longInputPerM : undefined) ?? row.inputPerM ?? DEFAULT_RATES.inputPerM;
+  const outputPerM = (fast ? row.fastOutputPerM : undefined) ?? (long ? row.longOutputPerM : undefined) ?? row.outputPerM ?? DEFAULT_RATES.outputPerM;
+  const cacheReadPerM = long ? undefined : row.cacheReadPerM;
+  const cacheWrite5mPerM = long ? undefined : row.cacheWrite5mPerM;
+  const cacheWrite1hPerM = long ? undefined : row.cacheWrite1hPerM;
 
   const input = inputPerM / MTOK;
   const mult = ratePeriodFor(CACHE_MULTIPLIERS, date) ?? CACHE_MULTIPLIERS[0];
@@ -236,9 +249,9 @@ export function resolveRates(
     rates: {
       input,
       output: outputPerM / MTOK,
-      cacheRead: row.cacheReadPerM != null ? row.cacheReadPerM / MTOK : input * mult.read,
-      cacheWrite5m: row.cacheWrite5mPerM != null ? row.cacheWrite5mPerM / MTOK : input * mult.write5m,
-      cacheWrite1h: row.cacheWrite1hPerM != null ? row.cacheWrite1hPerM / MTOK : input * mult.write1h,
+      cacheRead: cacheReadPerM != null ? cacheReadPerM / MTOK : input * mult.read,
+      cacheWrite5m: cacheWrite5mPerM != null ? cacheWrite5mPerM / MTOK : input * mult.write5m,
+      cacheWrite1h: cacheWrite1hPerM != null ? cacheWrite1hPerM / MTOK : input * mult.write1h,
     },
     // A label-only row must not clear this: it is the only signal a new model is costed by fallback.
     estimated: row.inputPerM == null && row.outputPerM == null,
@@ -268,8 +281,11 @@ export function computeMessageCost(
   userRows?: readonly ModelPricingInput[] | null,
   /** Historical callers must pass the row's own date or a rate change re-prices the past. */
   date?: string,
+  /** `summed`: tokens added up across requests, so no per-request prompt-length tier can be told. */
+  opts?: { summed?: boolean },
 ): MessageCost {
-  const { rates, estimated } = resolveRates(model, userRows, { speed: usage.speed, date });
+  const promptTokens = opts?.summed ? undefined : totalInputTokens(usage);
+  const { rates, estimated } = resolveRates(model, userRows, { speed: usage.speed, date, promptTokens });
   const inputUsd = (usage.input_tokens ?? 0) * rates.input;
   const outputUsd = (usage.output_tokens ?? 0) * rates.output;
   const cacheReadUsd = (usage.cache_read_input_tokens ?? 0) * rates.cacheRead;

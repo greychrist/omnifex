@@ -44,6 +44,8 @@ export const CLI_SIDECHANNEL_RECORD_TYPES: ReadonlySet<string> = new Set([
   'api-request-shape',
   'api-request-blob',
   'api-request-resumed',
+  // Appended outside the merge map, through a constant.
+  'api-request-route',
   // Dropped from the CLI's map in 2.1.276; older transcripts still carry them.
   'marble-origami-commit',
   'marble-origami-snapshot',

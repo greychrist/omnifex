@@ -73,7 +73,26 @@ grep, a file read or a transcript behind it.
      would draw as "Unrecognized record" (subtypes already judged not to
      reach us sit in \`UNDRAWN_SYSTEM_SUBTYPES\` in the script), hook events missing from \`HOOK_EVENTS\`, control
      subtypes we send and flags we pass that the binary no longer has, and
-     SDK requests we never use.
+     SDK requests we never use;
+   - **Transcripts written by** \`{installedVersion}\`: every line it wrote
+     under each account's \`projects/\` (accounts from OmniFex's database,
+     or \`CLI_REVIEW_CONFIG_DIRS\`) run through the classifier, plus the
+     top-level keys and attachment types \`{reviewedVersion}\` never wrote.
+     This is the only check that sees a record appended through a constant
+     (\`api-request-route\`, 2.1.337, which every literal set missed). Zero
+     files means run a session on the new CLI first.
+
+   From 2.1.339 the binary is **compiled ahead of time**: literals sit in
+   a string pool with no JS around them, so nothing new can be extracted
+   from it. The script detects this and switches mode: what the older
+   version had that the pool no longer holds (a substring test), \`/usage\`
+   anchors as plain counts (the pool stores each string once, so a drop
+   means nothing), and a diff of \`@anthropic-ai/claude-agent-sdk\`
+   (\`0.3.<patch>\`, fetched with \`npm pack\`, checked by its
+   \`claudeCodeVersion\`): its control requests, its \`HOOK_EVENTS\`, and
+   every changed \`sdk.d.ts\` line. Those doc comments are the old
+   \`.describe()\` strings; read them as step 4 says. Record, frame and
+   \`system\`-subtype discovery then comes from the transcripts only.
 
    Read the output; don't just quote it. Lists stop at 40 items; add
    \`--full\` to see all of them. Do ad-hoc binary searches with \`node\`, not

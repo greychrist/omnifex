@@ -14,6 +14,10 @@ export interface PermissionRequestPayload {
   suggestions: PermissionSuggestion[];
   /** The CLI refuses a persistent rule for this ask: offer allow-once / deny only. */
   suppressAlwaysAllowRule?: boolean;
+  /** Auto mode's safety check did not run for this call; an allow covers this call only. */
+  autoModeUnchecked?: boolean;
+  /** Written by the hook that asked: shown, never trusted. */
+  hookAskReason?: string;
   agent?: 'claude' | 'codex';
   /** Set only when a subagent asked. */
   agentId?: string;

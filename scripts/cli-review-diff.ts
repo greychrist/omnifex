@@ -1,6 +1,7 @@
 /**
  * An extractor that finds nothing must fail (ANCHOR NOT FOUND, exit 2): an empty set reads exactly like "no change".
  */
+import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -172,6 +173,7 @@ export interface Inventory {
   cliFlagsPassed: string[];
   isUnrecognizedRecord(type: string): boolean;
   isUnrecognizedSystemSubtype(subtype: string): boolean;
+  isUnrecognizedLine(raw: Record<string, unknown>): boolean;
 }
 
 function walk(dir: string, out: string[] = []): string[] {
@@ -266,6 +268,11 @@ export async function loadInventory(repoRoot: string): Promise<Inventory> {
     },
     isUnrecognizedSystemSubtype: (subtype) =>
       classifyJsonlLine({ type: 'system', subtype, timestamp: '2026-01-01T00:00:00.000Z', session_id: 'probe', uuid: 'probe' })?.kind === 'unknown',
+    isUnrecognizedLine: (raw) => {
+      if (typeof raw.type === 'string' && RENDERED_FROM_UNKNOWN.includes(raw.type)) return false;
+      const node = classifyJsonlLine(raw);
+      return node?.kind === 'unknown' && classifyStandaloneKind(node, [node]) === null;
+    },
   };
 }
 
@@ -344,6 +351,176 @@ export function coverage(text: string, inv: Inventory): CoverageFinding[] {
   ];
 }
 
+/**
+ * From 2.1.339 the binary is compiled ahead of time: string literals sit end to end in a pool with no
+ * JS around them, so the extractors above find nothing. Only presence can be tested there.
+ */
+export function isCompiledBundle(text: string): boolean {
+  const noJs = extractMergeMap(text).length === 0 && !/this\.request\(\{subtype:"/.test(text) && !text.includes('.describe("');
+  // Positive evidence too: a file with no JS and no protocol strings is not a CLI at all.
+  return noJs && text.includes('can_use_tool');
+}
+
+/** The printable runs of a compiled binary: a tenth of its size, so thousands of lookups stay cheap. */
+function stringPool(text: string): string {
+  return (text.match(/[\x20-\x7e]{4,}/g) ?? []).join('\n');
+}
+
+/** Extractor sets worth a presence check; object keys and describes are too many, and the SDK typings cover describes. */
+const PRESENCE_CHECKED = new Set([
+  'merge-strategy map', 'type literals', 'subtype literals', 'system subtypes', 'stream-json frame types',
+  'hook_event_name', 'control envelopes', 'SDK control requests', 'control request schemas', 'CLI flags',
+  'origin kinds', 'can_use_tool payload keys',
+]);
+
+/** The Agent SDK ships the CLI's stream-json contract as JS + typings, versioned in step (`claudeCodeVersion`). */
+export interface SdkSurface {
+  claudeCodeVersion: string;
+  dts: string;
+  requests: string[];
+  hookEvents: string[];
+}
+
+export function readSdkSurface(packageRoot: string): SdkSurface {
+  const pkg = path.join(packageRoot, 'package');
+  const js = fs.readdirSync(pkg).filter((f) => /\.m?js$/.test(f)).map((f) => fs.readFileSync(path.join(pkg, f), 'utf8')).join('\n');
+  const dts = fs.readFileSync(path.join(pkg, 'sdk.d.ts'), 'utf8');
+  const hooks = /HOOK_EVENTS: readonly \[([^\]]*)\]/.exec(dts)?.[1] ?? '';
+  return {
+    claudeCodeVersion: JSON.parse(fs.readFileSync(path.join(pkg, 'package.json'), 'utf8')).claudeCodeVersion,
+    dts,
+    requests: all(/this\.request\(\{subtype:"([a-z_]+)"/g, js),
+    hookEvents: [...hooks.matchAll(/'([A-Za-z]+)'/g)].map((m) => m[1]),
+  };
+}
+
+/** `<sdkDir>/<cliVersion>/package`, fetched with `npm pack` when absent and allowed. */
+export function loadSdk(cliVersion: string, sdkDir: string, fetch: boolean): SdkSurface | string {
+  const root = path.join(sdkDir, cliVersion);
+  if (!fs.existsSync(path.join(root, 'package', 'sdk.d.ts'))) {
+    if (!fetch) return `no SDK package at ${root}`;
+    const [, , patch] = cliVersion.split('.');
+    try {
+      fs.mkdirSync(root, { recursive: true });
+      const tgz = execFileSync('npm', ['pack', `@anthropic-ai/claude-agent-sdk@0.3.${patch}`, '--silent'], { cwd: root, encoding: 'utf8' }).trim();
+      execFileSync('tar', ['xzf', tgz], { cwd: root });
+    } catch (err) {
+      return `npm pack of @anthropic-ai/claude-agent-sdk@0.3.${patch} failed: ${err instanceof Error ? err.message : err}`;
+    }
+  }
+  const sdk = readSdkSurface(root);
+  return sdk.claudeCodeVersion === cliVersion ? sdk : `SDK at ${root} is for ${sdk.claudeCodeVersion}, not ${cliVersion}`;
+}
+
+/** Changed lines of two typings files, doc comments included: where host obligations are written down. */
+export function typingsDiff(from: string, to: string): { added: string[]; removed: string[] } {
+  const norm = (t: string) => t.split('\n')
+    .map((l) => l.trim().replace(/^\/\*\*\s?|^\*(?!\/)\s?/, '').replace(/\s?\*\/$/, '').trim())
+    .filter(Boolean);
+  return diffSets(uniqueSorted(norm(from)), uniqueSorted(norm(to)));
+}
+
+export interface TranscriptScan {
+  files: number;
+  unrecognized: string[];
+  newKeys: string[];
+  newAttachmentTypes: string[];
+}
+
+function jsonlFiles(dir: string, sinceMs: number, out: string[] = []): string[] {
+  let entries: fs.Dirent[];
+  try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return out; }
+  for (const e of entries) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) jsonlFiles(p, sinceMs, out);
+    else if (e.name.endsWith('.jsonl') && fs.statSync(p).mtimeMs >= sinceMs) out.push(p);
+  }
+  return out;
+}
+
+/**
+ * What the CLI really wrote: the only check that survives a compiled binary, and the one that catches a
+ * record appended through a constant (`api-request-route`, 2.1.337), which no literal extractor sees.
+ */
+export function scanTranscripts(configDirs: string[], from: string, to: string, inv: Inventory, sinceMs = 0): TranscriptScan {
+  const keys = { [from]: new Set<string>(), [to]: new Set<string>() };
+  const attachments = { [from]: new Set<string>(), [to]: new Set<string>() };
+  const unrecognized = new Set<string>();
+  let files = 0;
+  for (const dir of configDirs) {
+    for (const file of jsonlFiles(path.join(dir, 'projects'), sinceMs)) {
+      const rows: Record<string, unknown>[] = [];
+      for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+        if (!line.trim()) continue;
+        try { rows.push(JSON.parse(line)); } catch { /* a partly written last line */ }
+      }
+      if (!rows.some((r) => r.version === to)) {
+        for (const r of rows) if (r.version === from) collect(r, from);
+        continue;
+      }
+      files++;
+      for (const r of rows) {
+        if (r.version === from || r.version === to) collect(r, r.version);
+        if (r.version !== undefined && r.version !== to) continue;
+        if (inv.isUnrecognizedLine(r)) unrecognized.add(String(r.type) + (r.subtype ? `/${r.subtype}` : ''));
+      }
+    }
+  }
+  function collect(r: Record<string, unknown>, v: string) {
+    for (const k of Object.keys(r)) keys[v].add(`${r.type}.${k}`);
+    const a = r.attachment as { type?: unknown } | undefined;
+    if (r.type === 'attachment' && typeof a?.type === 'string') attachments[v].add(a.type);
+  }
+  return {
+    files,
+    unrecognized: uniqueSorted(unrecognized),
+    newKeys: uniqueSorted([...keys[to]].filter((k) => !keys[from].has(k))),
+    newAttachmentTypes: uniqueSorted([...attachments[to]].filter((t) => !attachments[from].has(t))),
+  };
+}
+
+/** Coverage against a compiled binary: presence in its string pool, discovery from the SDK. */
+export function compiledCoverage(pool: string, inv: Inventory, sdk: SdkSurface): CoverageFinding[] {
+  const offered = new Set(sdk.requests);
+  return [
+    {
+      check: 'hook events missing from HOOK_EVENTS',
+      meaning: 'gap: the hooks editor cannot add these (src/types/hooks.ts); read from the SDK typings',
+      items: sdk.hookEvents.filter((h) => !inv.hookEvents.includes(h)),
+    },
+    {
+      check: 'HOOK_EVENTS the binary never fires',
+      meaning: 'stale or renamed event in src/types/hooks.ts',
+      items: inv.hookEvents.filter((h) => !sdk.hookEvents.includes(h) && !pool.includes(h)),
+    },
+    {
+      check: 'control subtypes we send that the binary lacks',
+      meaning: 'BUG if confirmed: the request will fail or hang',
+      items: inv.controlSubtypesSent.filter((s) => !pool.includes(s)),
+    },
+    {
+      check: 'CLI flags we pass that the binary lacks',
+      meaning: 'BUG if confirmed: the spawn will exit on an unknown option',
+      items: inv.cliFlagsPassed.filter((f) => !pool.includes(f)),
+    },
+    {
+      check: 'undrawn-subtype baseline entries the binary no longer has',
+      meaning: 'stale: drop them from UNDRAWN_SYSTEM_SUBTYPES',
+      items: Object.keys(UNDRAWN_SYSTEM_SUBTYPES).filter((s) => !pool.includes(s)).sort(),
+    },
+    {
+      check: 'SDK control requests not in the catalog',
+      meaning: 'new capability: classify it wired / planned / declined in daemon/services/sessions/cli-control-catalog.ts',
+      items: sdk.requests.filter((s) => !inv.catalogued.has(s)),
+    },
+    {
+      check: 'catalog entries the SDK no longer offers',
+      meaning: 'removed or renamed upstream: drop or update the entry',
+      items: [...inv.catalogued].filter((s) => s !== 'initialize' && !offered.has(s) && !pool.includes(s)).sort(),
+    },
+  ];
+}
+
 function resolveBundle(versionOrPath: string, versionsDir: string): string {
   return versionOrPath.includes('/') ? versionOrPath : path.join(versionsDir, versionOrPath);
 }
@@ -368,9 +545,19 @@ export interface ReviewArgs {
   versionsDir: string;
   repoRoot: string;
   full?: boolean;
+  /** Holds `<cliVersion>/package/` of @anthropic-ai/claude-agent-sdk. */
+  sdkDir?: string;
+  fetchSdk?: boolean;
+  /** Each account's config dir; its `projects/` is scanned for what the CLI really wrote. */
+  configDirs?: string[];
 }
 
-export async function runReview({ from, to, versionsDir, repoRoot, full = false }: ReviewArgs): Promise<{
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export async function runReview({
+  from, to, versionsDir, repoRoot, full = false,
+  sdkDir = path.join(os.tmpdir(), 'cli-review-sdk'), fetchSdk = true, configDirs = [],
+}: ReviewArgs): Promise<{
   report: string;
   anchorsMissing: string[];
 }> {
@@ -382,14 +569,31 @@ export async function runReview({ from, to, versionsDir, repoRoot, full = false 
   const out: string[] = [`# Claude Code bundle review: ${from} -> ${to}`, ''];
   const anchorsMissing = new Set<string>();
   const toText = readBundle(toPath);
-  const toSets = new Map(EXTRACTORS.map((e) => [e.name, e.extract(toText)]));
-  for (const [name, set] of toSets) if (set.length === 0) anchorsMissing.add(name);
+  const compiled = isCompiledBundle(toText);
+  const fromText = fs.existsSync(fromPath) ? readBundle(fromPath) : null;
+  const inv = await loadInventory(repoRoot);
 
   out.push(`## Version to version`);
-  if (!fs.existsSync(fromPath)) {
+  if (fromText === null) {
     out.push(`${from} is not installed (looked for ${fromPath}) — version diff skipped; coverage below still applies.`);
+  } else if (compiled) {
+    out.push(`${to} is compiled ahead of time: its literals sit in a string pool with no JS to parse, so nothing new can be listed.`,
+      `Below: what ${from} had that ${to}'s pool no longer holds (a substring test, so a removal can hide inside a longer string).`);
+    const pool = stringPool(toText);
+    const fromCompiled = isCompiledBundle(fromText);
+    for (const e of EXTRACTORS.filter((x) => PRESENCE_CHECKED.has(x.name))) {
+      const a = fromCompiled ? [] : e.extract(fromText).map((v) => v.split('=')[0]);
+      if (a.length === 0) {
+        out.push(`- ${e.name}: not extractable from ${from}`);
+        continue;
+      }
+      const gone = a.filter((v) => !pool.includes(v));
+      out.push(gone.length === 0 ? `- ${e.name}: all ${a.length} still present` : `- ${e.name}: ${gone.length} of ${a.length} no longer in ${to}`);
+      out.push(...listLines('-', gone, full));
+    }
   } else {
-    const fromText = readBundle(fromPath);
+    const toSets = new Map(EXTRACTORS.map((e) => [e.name, e.extract(toText)]));
+    for (const [name, set] of toSets) if (set.length === 0) anchorsMissing.add(name);
     for (const e of EXTRACTORS) {
       const a = e.extract(fromText);
       const b = toSets.get(e.name) ?? [];
@@ -406,6 +610,9 @@ export async function runReview({ from, to, versionsDir, repoRoot, full = false 
         out.push(...listLines('+', added, full), ...listLines('-', removed, full));
       }
     }
+  }
+
+  if (fromText !== null && !compiled) {
     out.push('', `## /usage anchors (occurrences ${from} -> ${to}; 0 means the scraper is blind)`);
     for (const a of USAGE_ANCHORS) {
       const before = fromText.split(a).length - 1;
@@ -415,21 +622,68 @@ export async function runReview({ from, to, versionsDir, repoRoot, full = false 
       const dropped = after < before ? ' — DROPPED: check the string still renders, not just the changelog' : '';
       out.push(`- ${a}: ${before} -> ${after}${dropped}`);
     }
-  }
-  if (!fs.existsSync(fromPath)) {
-    out.push('', `## /usage anchors in ${to} (0 means the scraper is blind)`);
+  } else {
+    // A compiled pool stores each literal once, so counts across versions mean nothing.
+    out.push('', `## /usage anchors in ${to} (0 means the scraper is blind${compiled ? '; the pool stores each string once' : ''})`);
     for (const a of USAGE_ANCHORS) out.push(`- ${a}: ${toText.split(a).length - 1}`);
   }
 
+  let toSdk: SdkSurface | null = null;
+  if (compiled) {
+    out.push('', `## Agent SDK typings ${from} -> ${to} (the stream-json contract and its doc comments)`);
+    const fromSdk = loadSdk(from, sdkDir, fetchSdk);
+    const sdk = loadSdk(to, sdkDir, fetchSdk);
+    if (typeof sdk === 'string') {
+      anchorsMissing.add('SDK typings');
+      out.push(`- ${sdk}`);
+    } else {
+      toSdk = sdk;
+      if (typeof fromSdk === 'string') {
+        out.push(`- ${fromSdk}: typings diff skipped`);
+      } else {
+        const reqs = diffSets(fromSdk.requests, sdk.requests);
+        out.push(`- SDK control requests: +${reqs.added.length} -${reqs.removed.length} (${sdk.requests.length})`);
+        out.push(...listLines('+', reqs.added, full), ...listLines('-', reqs.removed, full));
+        const lines = typingsDiff(fromSdk.dts, sdk.dts);
+        out.push(`- sdk.d.ts lines: +${lines.added.length} -${lines.removed.length}`);
+        out.push(...listLines('+', lines.added, full), ...listLines('-', lines.removed, full));
+      }
+    }
+  }
+
+  const since = (fs.existsSync(fromPath) ? fs.statSync(fromPath) : fs.statSync(toPath)).mtimeMs - DAY_MS;
+  const scan = scanTranscripts(configDirs, from, to, inv, since);
+  out.push('', `## Transcripts written by ${to} (${scan.files} files across ${configDirs.length} config dirs)`);
+  if (configDirs.length > 0 && scan.files === 0) out.push(`- none yet: run a session on ${to} and rerun before calling this clean`);
+  out.push(`- records OmniFex draws as Unrecognized: ${scan.unrecognized.length === 0 ? 'none' : `${scan.unrecognized.length} — BUG: classify in src/lib/jsonlClassifier.ts or list in src/lib/cliSidechannelRecords.ts`}`);
+  out.push(...listLines('*', scan.unrecognized, full));
+  out.push(`- top-level keys ${from} never wrote: ${scan.newKeys.length}`);
+  out.push(...listLines('+', scan.newKeys, full));
+  out.push(`- attachment types ${from} never wrote: ${scan.newAttachmentTypes.length}`);
+  out.push(...listLines('+', scan.newAttachmentTypes, full));
+
   out.push('', `## Installed ${to} vs OmniFex`);
-  for (const f of coverage(toText, await loadInventory(repoRoot))) {
+  const findings = compiled
+    ? (toSdk ? compiledCoverage(stringPool(toText), inv, toSdk) : [])
+    : coverage(toText, inv);
+  for (const f of findings) {
     out.push(`- ${f.check}: ${f.items.length === 0 ? 'none' : `${f.items.length} — ${f.meaning}`}`);
     out.push(...listLines('*', f.items, full));
   }
+  if (compiled) out.push(`- record, frame and system-subtype coverage: from the transcripts above; the pool cannot list them`);
   if (anchorsMissing.size > 0) {
     out.push('', `ANCHOR NOT FOUND: ${[...anchorsMissing].join(', ')}. The CLI or this script moved — fix scripts/cli-review-diff.ts; an empty set is not a clean result.`);
   }
   return { report: out.join('\n'), anchorsMissing: [...anchorsMissing] };
+}
+
+/** Account config dirs from OmniFex's own database; `CLI_REVIEW_CONFIG_DIRS` (colon-separated) overrides. */
+function accountConfigDirs(): string[] {
+  if (process.env.CLI_REVIEW_CONFIG_DIRS) return process.env.CLI_REVIEW_CONFIG_DIRS.split(':').filter(Boolean);
+  const dbPath = path.join(process.env.OMNIFEX_USER_DATA_DIR ?? path.join(os.homedir(), 'Library/Application Support/OmniFex'), 'greychrist.db');
+  if (!fs.existsSync(dbPath)) return [];
+  const rows = execFileSync('sqlite3', ['-readonly', dbPath, "SELECT config_dir FROM accounts WHERE engine = 'claude'"], { encoding: 'utf8' });
+  return rows.split('\n').filter(Boolean);
 }
 
 async function main(argv: string[]): Promise<number> {
@@ -442,7 +696,7 @@ async function main(argv: string[]): Promise<number> {
   const versionsDir = process.env.CLAUDE_VERSIONS_DIR ?? path.join(os.homedir(), '.local/share/claude/versions');
   try {
     const { report, anchorsMissing } = await runReview({
-      from, to, versionsDir, full, repoRoot: path.resolve(import.meta.dirname, '..'),
+      from, to, versionsDir, full, repoRoot: path.resolve(import.meta.dirname, '..'), configDirs: accountConfigDirs(),
     });
     console.log(report);
     return anchorsMissing.length > 0 ? 2 : 0;

@@ -323,6 +323,26 @@ describe('foldContextLedger', () => {
     });
   });
 
+  describe('snapshot rule — web_fetch_scope_notice', () => {
+    const REFUSED = 'WebFetch opens only URLs shown in this conversation.';
+    const MAY_OPEN = 'When this message came, this chat was in Auto mode, so the earlier note on which URLs WebFetch opens no longer holds.';
+
+    it('keeps only the newest scope note live', () => {
+      const ledger = foldContextLedger([
+        att('web_fetch_scope_notice', { scope: 'refused', lines: [REFUSED] }, T1),
+        att('web_fetch_scope_notice', { scope: 'may_open', lines: [MAY_OPEN] }, T2),
+      ]);
+      expect(ledger.entries).toHaveLength(2);
+      expect(ledger.entries[0]).toMatchObject({ kind: 'web-fetch-scope', label: 'WebFetch: shown URLs only', content: REFUSED, live: false, endedAt: T2 });
+      expect(ledger.entries[1]).toMatchObject({ kind: 'web-fetch-scope', label: 'WebFetch: any URL', content: MAY_OPEN, live: true });
+      expect(ledger.liveCount).toBe(1);
+    });
+
+    it('ignores a note with no lines', () => {
+      expect(foldContextLedger([att('web_fetch_scope_notice', { scope: 'refused', lines: [] }, T1)]).entries).toEqual([]);
+    });
+  });
+
   describe('ordering and purity', () => {
     it('returns entries in arrival order across kinds', () => {
       const ledger = foldContextLedger([
@@ -463,6 +483,9 @@ describe('summariseContextAttachment', () => {
   });
 
   it('names auto mode rules, and their retraction', () => {
+    expect(sum('web_fetch_scope_notice', { scope: 'refused', lines: ['x'] })).toBe('WebFetch: shown URLs only');
+    expect(sum('web_fetch_scope_notice', { scope: 'may_open', lines: ['x'] })).toBe('WebFetch: any URL');
+    expect(sum('web_fetch_scope_notice', { scope: 'refused', lines: [] })).toBeNull();
     expect(sum('auto_mode_rules', { content: 'Denied tool calls: ...' })).toBe('Auto mode rules');
     expect(sum('auto_mode_rules', { content: 'The auto mode rules listed earlier are no longer current. Disregard that list.' }))
       .toBe('Auto mode rules withdrawn');

@@ -29,6 +29,7 @@ type RawRow = {
   effective_from: string;
   label: string | null;
   context_window: number | null;
+  long_prompt_above: number | null;
   updated_at: string;
 } & Record<string, number | string | null>;
 
@@ -45,6 +46,7 @@ function toRow(r: RawRow): ModelPricingRow {
   }
   if (r.label !== null) out.label = r.label;
   if (r.context_window != null) out.contextWindow = r.context_window;
+  if (r.long_prompt_above != null) out.longPromptAbove = r.long_prompt_above;
   return out;
 }
 
@@ -79,12 +81,13 @@ function validate(input: ModelPricingInput): ModelPricingInput {
     }
   }
 
-  if (input.contextWindow != null) {
-    const w = input.contextWindow;
+  for (const field of ['contextWindow', 'longPromptAbove'] as const) {
+    const w = input[field];
+    if (w == null) continue;
     if (!Number.isInteger(w) || w <= 0) {
-      throw new Error(`model pricing: contextWindow must be a positive integer, got ${String(w)}`);
+      throw new Error(`model pricing: ${field} must be a positive integer, got ${String(w)}`);
     }
-    clean.contextWindow = w;
+    clean[field] = w;
     states = true;
   }
 
@@ -96,9 +99,9 @@ function validate(input: ModelPricingInput): ModelPricingInput {
 
 // Generated from PRICING_FIELDS: a hand-written list that falls behind silently stops persisting a rate.
 const RATE_COLUMNS = PRICING_FIELDS.map((f) => f.column);
-const INSERT_COLUMNS = ['pattern', 'effective_from', ...RATE_COLUMNS, 'label', 'context_window'];
-const INSERT_PARAMS = ['@pattern', '@effectiveFrom', ...PRICING_FIELDS.map((f) => `@${f.row}`), '@label', '@contextWindow'];
-const UPDATE_ASSIGNMENTS = [...RATE_COLUMNS, 'label', 'context_window']
+const INSERT_COLUMNS = ['pattern', 'effective_from', ...RATE_COLUMNS, 'label', 'context_window', 'long_prompt_above'];
+const INSERT_PARAMS = ['@pattern', '@effectiveFrom', ...PRICING_FIELDS.map((f) => `@${f.row}`), '@label', '@contextWindow', '@longPromptAbove'];
+const UPDATE_ASSIGNMENTS = [...RATE_COLUMNS, 'label', 'context_window', 'long_prompt_above']
   .map((c) => `${c} = excluded.${c}`)
   .join(', ');
 
@@ -125,6 +128,7 @@ export function createModelPricingService(db: Database): ModelPricingService {
       effectiveFrom: v.effectiveFrom,
       label: v.label ?? null,
       contextWindow: v.contextWindow ?? null,
+      longPromptAbove: v.longPromptAbove ?? null,
     };
     for (const { row: field } of PRICING_FIELDS) params[field] = v[field] ?? null;
 

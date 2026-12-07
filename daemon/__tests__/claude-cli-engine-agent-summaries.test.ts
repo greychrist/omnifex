@@ -33,7 +33,8 @@ describe('ClaudeCliEngine — agent progress summaries', () => {
     const sent = lines();
     const i = sent.findIndex((l) => l.type === 'control_request' && l.request?.subtype === 'initialize');
     expect(i).toBeGreaterThanOrEqual(0);
-    expect(sent[i].request).toEqual({ subtype: 'initialize', agentProgressSummaries: true });
+    // A person answers every card, so the CLI may ask instead of refusing when auto mode's check cannot run.
+    expect(sent[i].request).toEqual({ subtype: 'initialize', agentProgressSummaries: true, askWhenAutoModeCannotCheck: true });
     expect(i).toBeLessThan(sent.findIndex((l) => l.type === 'user'));
   });
 });

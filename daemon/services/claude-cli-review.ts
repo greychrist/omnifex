@@ -66,6 +66,141 @@ import { probeBinaryVersion } from './util/exec-text';
  *    and no `Artifact` is working, not broken. Neither present = re-read
  *    the gate.
  *
+ * Last review: 2.1.337 -> 2.1.339 on 2026-12-07. Findings: none broken
+ * by 2.1.339; one bug carried in from 2.1.337, fixed. No 2.1.338 (no
+ * changelog entry, never installed).
+ *
+ *  - api-request-route record (b, fixed). New in 2.1.337, appended as
+ *    `{type:fQ,...}` through a constant (`var fQ="api-request-route"`),
+ *    outside the merge map, so neither the merge-map nor the
+ *    `{type:"…",sessionId}` extractor saw it and the 2.1.337 review read
+ *    clean. Every session since drew "Unrecognized record" lines (18
+ *    transcripts). Added to CLI_SIDECHANNEL_RECORD_TYPES. Fields:
+ *    provider, credential ('login'|'key'|'token'|'cloud'|'gateway'|'none').
+ *  - 2.1.339 is compiled ahead of time (changelog: "binaries ... compiled
+ *    ahead of time"): 412 MB -> 307 MB, literals pooled end to end with no
+ *    JS around them. Every extractor read 0, exit 2. Script now detects
+ *    it (isCompiledBundle) and switches to: presence of the older
+ *    version's sets in the pool, plain /usage counts, a diff of
+ *    @anthropic-ai/claude-agent-sdk 0.3.<patch> (requests, HOOK_EVENTS,
+ *    sdk.d.ts doc comments = the old describes), and a scan of the
+ *    transcripts the new CLI wrote (scanTranscripts), which is also what
+ *    finds a record written through a constant. Prompt updated to match.
+ *  - Presence, 2.1.337 sets in 2.1.339's pool: merge map 48, subtypes 177,
+ *    system subtypes 87, frame types 11, hooks 35, envelopes 5, SDK
+ *    requests 60, control schemas 115, flags 130, origin kinds 14,
+ *    can_use_tool keys 38: all present. Type literals gone (7):
+ *    allow-outside-read-once, block-outside-reads (the auto-mode
+ *    outside-read question, removed per changelog), artifact_ack,
+ *    artifact_result, detail-scheduled, next-question, prev-question
+ *    (TUI question nav, option previews removed). None referenced by
+ *    OmniFex. Inert.
+ *  - /usage anchors present (Current session 1, Current week 2, What's
+ *    contributing to your usage 1, Estimated cost: 1). The pre-2.1.339
+ *    "DROPPED" was pool dedupe, not a reword. Scraper not re-run live.
+ *  - SDK typings (0.3.337 -> 0.3.339), read:
+ *    - initialize `askWhenAutoModeCannotCheck` + can_use_tool
+ *      `auto_mode_unchecked` (c, not taken): where auto mode's check is
+ *      unavailable the CLI asks the host instead of refusing. OmniFex has
+ *      a person answering, so it qualifies; the card would need an
+ *      "unchecked" marker and must drop permission updates on allow.
+ *      Pairs with the changelog's "auto mode's built-in safety check is
+ *      ending" warning for direct-API sessions.
+ *    - initialize reply `resumes_deferred_tool`: PreToolUse defer hooks;
+ *      OmniFex registers none and keeps stdin open. Inert.
+ *    - rename_session `source: 'model'`: OmniFex sends user renames only.
+ *      Inert.
+ *    - capability `rewind_replaces_restart_v1`: rewind parked. Inert.
+ *    - cancel_async_message now reaches held messages; interrupt receipt
+ *      wording; `supersedes` / truncated wording widened to broken
+ *      streams; set_max_thinking_tokens Claude 3 note; settings docs
+ *      (attribution project, sandbox, hook onFailure, sshConfigs,
+ *      blockReadsOutsideWorkingDirectories). No host obligation change.
+ *  - Transcripts by 2.1.339 (2: this session, one Work session): after
+ *    the api-request-route fix nothing draws Unrecognized; no top-level
+ *    key or attachment type 2.1.337 never wrote. Coverage: control
+ *    subtypes we send, flags we pass, HOOK_EVENTS, catalog, baselines all
+ *    present.
+ *
+ *  Changelog coverage: 2.1.339 (~125 entries, ~45 [VSCode]/web/RC).
+ *  - Changelog, checked: account-continuation prompt + "belongs to
+ *    another account" dialog `don't ask again` / CLAUDE_CODE_DISABLE_
+ *    ACCOUNT_DIALOG. Stream-json text in the pool: "This session belongs
+ *    to another account, so nothing was sent. Send a message to choose
+ *    which account to use." OmniFex resumes under the owning account
+ *    (resolve() step 3), so only a moved/re-routed project could hit it;
+ *    open, see below. Permission prompts waiting on an unsent message:
+ *    TUI state; prompt_draft_activity (which we send) still in the pool,
+ *    can_use_tool unchanged. /btw (side_question) now follows
+ *    promptCacheTtl: cheaper side chat, in our favor. First message after
+ *    resume sent twice: fixed upstream, in our favor. New plugins load
+ *    without /reload-plugins (mods.ts, in our favor). AOT stack limit
+ *    540 KB: omnifexd children inherit the macOS default 8 MB. BUN_*
+ *    env: OmniFex sets none. Numeric env units / `~` in `=` flags:
+ *    OmniFex passes neither form.
+ *  - Changelog, inert: Haiku 5.5 on Bedrock/Vertex/Foundry, Code Mode,
+ *    Remote Control, /fork, mods $.model.complete `from` + no-JIT, self-
+ *    hosted runner (all), worktree removal fixes, CRLF Edit, CJK paste,
+ *    Ctrl+C/D, fullscreen/mouse/keys, /add-dir quoting, CLAUDE.md import
+ *    punctuation, $EDITOR quoting, MCP prompt quoting, artifact edits
+ *    with files, /code-review label, Stop hook last_assistant_message,
+ *    peer-message loss notice, scheduled tasks, Linux/Windows, computer
+ *    use macOS 14, subagent model choice, multiple-choice typing,
+ *    plugin install scope, HTTP hooks behind proxy, all [VSCode] /
+ *    [web] / [Remote Control] / [Claude Tag].
+ *
+ *  Script + prompt: compiled-binary mode, SDK typings diff, transcript
+ *  scan (see above).
+ *
+ *  OPEN ITEMS (carry forward; re-check each review):
+ *   - Compiled binaries: new record/frame/system-subtype types are now
+ *     found only once a transcript shows them; stdout-only frames are not
+ *     covered at all. A scratch stream-json probe is the remaining check.
+ *   - askWhenAutoModeCannotCheck / auto_mode_unchecked: TAKEN 2026-12-07.
+     initialize declares it (claude-cli-engine.ts); permissions.ts forwards
+     auto_mode_unchecked, offers allow-once only, and never lets
+     acceptEdits auto-allow it; both cards say the check did not run
+     (PermissionAskNotes). Built blind: check the first real one.
+ *   - Cross-account resume dialog in stream-json: check the first real
+ *     "belongs to another account" occurrence.
+ *   - auto_mode_rules in the context ledger: built blind; still no real
+ *     record.
+ *   - web_fetch_scope_notice: TAKEN 2026-12-07. Ledger kind
+     'web-fetch-scope', snapshot rule (newest live), label by `scope`
+     ('refused' | 'may_open'), content = `lines`. Shape from the 2.1.337
+     emitter; no real record yet.
+ *   - take_back_message_uuids: DECLINED 2026-12-07 on evidence. Scratch
+     probe (2.1.339, Haiku): interrupt {take_back_message_uuids:[u]} sent
+     0 ms after the prompt, both before and after system/init, answered
+     without taken_back and the prompt was written to the transcript. For
+     a local stdio host the prompt is committed before a Stop can land;
+     the CLI's own sender is the Remote Control client. Also learned: a
+     stdin `uuid` on a user message becomes the record's uuid.
+ *   - toolSearch in get_context_usage (c): not taken.
+ *   - Idle compaction, also on resume before the first message:
+ *     waiting on a first real occurrence.
+ *   - summary_ends_in_waiting_note (c): first real occurrence decides.
+ *   - conversation_reset / auto-window card: first real plan_mode_exit
+ *     reset and first real announcement.
+ *   - waiting_on_agents / empty named mod rows: fixed blind.
+ *   - hook_ask_reason: TAKEN 2026-12-07, only with hook_asked, shown as
+     "A hook asked: …", never read as a decision. Built blind: check the
+     first real `hook_asked`.
+ *   - update_queued_message / held peer messages: first real
+ *     `peer_message_hold`.
+ *   - easel: never offered to OmniFex sessions; unchanged.
+ *   - Task ticker reload, fullscreen /usage order, plugin_note,
+ *     agent_note, ui_notify, `supersedes`, keychain expiry stop: still
+ *     waiting on a first real occurrence (see 2.1.332 block).
+ *   - Auto-mode classifier fallback removal: 2.1.339 asks in more cases
+ *     instead of refusing; still open.
+ *   - Skill-tool `model:` ignored (2.1.326, upstream): no fix in 2.1.339.
+ *   - Haiku 5.5 long_prompt tier: PRICED 2026-12-07 (longPromptAbove
+     100K, $0.50/$2.50, cache rates derived; counts input + cache read +
+     cache write, per Anthropic's pricing page). Migration v36,
+     COST_SCAN_VERSION 2. Still at base rates: unlogged-spend.ts, which
+     prices summed totals and cannot tell a single request's size.
+ *
  * Last review: 2.1.336 -> 2.1.337 on 2026-12-04. Findings: none broken;
  * no bug. One baseline entry added (ready_idle).
  *
@@ -6720,7 +6855,7 @@ import { probeBinaryVersion } from './util/exec-text';
  * `~/.claude.json` fix (we read-modify-write that file, never replace it), and
  * the VSCode screen-reader work.
  */
-export const REVIEWED_CLI_VERSION = '2.1.337';
+export const REVIEWED_CLI_VERSION = '2.1.339';
 
 // Mirrored in src/lib/api.ts; the renderer can't import from daemon/.
 export const CLI_REVIEW_REPO_DIR_SETTING_KEY = 'cli_review_repo_dir';

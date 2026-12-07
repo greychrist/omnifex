@@ -14,8 +14,11 @@ import {
   coverage,
   diffSets,
   extractMergeMap,
+  isCompiledBundle,
   loadInventory,
+  readSdkSurface,
   runReview,
+  scanTranscripts,
 } from '../../scripts/cli-review-diff';
 
 const REPO = path.resolve(__dirname, '../..');
@@ -300,3 +303,106 @@ describe('runReview', () => {
     expect(report).toContain('hook events missing from HOOK_EVENTS');
   });
 });
+
+/** 2.1.339 onward: strings pooled end to end, no JS left to parse. */
+function compiledBundle(extra = ''): string {
+  return `\u0000can_use_toolrename_sessionapply_flag_settingsside_questioninterruptPreToolUseStop--resume--print${extra}Current session\u0000`;
+}
+
+function tmpDir(files: Record<string, string>): string {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cli-review-diff-'));
+  for (const [name, body] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
+    fs.writeFileSync(path.join(dir, name), body);
+  }
+  return dir;
+}
+
+function sdkPackage(cliVersion: string, dts: string, mjs: string): Record<string, string> {
+  return {
+    [`${cliVersion}/package/package.json`]: JSON.stringify({ version: '0.0.0', claudeCodeVersion: cliVersion }),
+    [`${cliVersion}/package/sdk.d.ts`]: dts,
+    [`${cliVersion}/package/sdk.mjs`]: mjs,
+  };
+}
+
+describe('isCompiledBundle', () => {
+  it('tells an ahead-of-time binary from one that embeds its JS', () => {
+    expect(isCompiledBundle(fakeBundle())).toBe(false);
+    expect(isCompiledBundle(compiledBundle())).toBe(true);
+  });
+});
+
+describe('readSdkSurface', () => {
+  it('reads the requests, hook events and typings an SDK package carries', () => {
+    const dir = tmpDir(sdkPackage('1.0.1',
+      "export declare const HOOK_EVENTS: readonly ['PreToolUse', 'Stop'];\n",
+      'this.request({subtype:"interrupt"});this.request({subtype:"set_model"});'));
+    const sdk = readSdkSurface(path.join(dir, '1.0.1'));
+    expect(sdk.requests).toEqual(['interrupt', 'set_model']);
+    expect(sdk.hookEvents).toEqual(['PreToolUse', 'Stop']);
+    expect(sdk.claudeCodeVersion).toBe('1.0.1');
+  });
+});
+
+describe('scanTranscripts', () => {
+  it('reads only the two versions, and reports what the newer one writes that the older never did', async () => {
+    const inv = await loadInventory(REPO);
+    const line = (o: object) => JSON.stringify(o);
+    const dir = tmpDir({
+      'projects/-p/a.jsonl': [
+        line({ type: 'user', version: '1.0.0', sessionId: 's', uuid: 'u1', timestamp: 't', message: { role: 'user', content: 'hi' } }),
+        line({ type: 'attachment', version: '1.0.0', attachment: { type: 'date' } }),
+      ].join('\n'),
+      'projects/-p/b.jsonl': [
+        line({ type: 'user', version: '1.0.1', sessionId: 's', uuid: 'u2', timestamp: 't', newField: 1, message: { role: 'user', content: 'hi' } }),
+        line({ type: 'attachment', version: '1.0.1', attachment: { type: 'brand_new_attachment' } }),
+        line({ type: 'brand-new-record', sessionId: 's' }),
+        line({ type: 'atis-latch', sessionId: 's' }),
+        line({ type: 'user', version: '0.9.0', sessionId: 's', ignored: 1 }),
+      ].join('\n'),
+    });
+    const scan = scanTranscripts([dir], '1.0.0', '1.0.1', inv);
+    expect(scan.files).toBe(1);
+    expect(scan.unrecognized).toEqual(['brand-new-record']);
+    expect(scan.newKeys).toEqual(['user.newField']);
+    expect(scan.newAttachmentTypes).toEqual(['brand_new_attachment']);
+  });
+});
+
+describe('runReview on a compiled binary', () => {
+  it('falls back to presence checks, the SDK typings and the transcripts instead of reporting every set empty', async () => {
+    const versions = tmpDir({ '1.0.0': fakeBundle(), '1.0.1': compiledBundle() });
+    const sdk = tmpDir({
+      ...sdkPackage('1.0.0', "export declare const HOOK_EVENTS: readonly ['PreToolUse', 'Stop'];\n/** old text */\n",
+        'this.request({subtype:"interrupt"});'),
+      ...sdkPackage('1.0.1', "export declare const HOOK_EVENTS: readonly ['PreToolUse', 'Stop', 'BrandNewHook'];\n/** new text */\n",
+        'this.request({subtype:"interrupt"});this.request({subtype:"brand_new_request"});'),
+    });
+    const { report, anchorsMissing } = await runReview({
+      from: '1.0.0', to: '1.0.1', versionsDir: versions, repoRoot: REPO, sdkDir: sdk, configDirs: [],
+    });
+    expect(anchorsMissing).toEqual([]);
+    expect(report).toContain('compiled ahead of time');
+    expect(report).not.toContain('ANCHOR NOT FOUND');
+    // In 1.0.0's sets, gone from 1.0.1's string pool.
+    expect(report).toMatch(/control request schemas: 1 of 2 no longer in 1\.0\.1[\s\S]*- prompt_draft_activity/);
+    expect(report).toContain('+ new text');
+    expect(report).toContain('- old text');
+    const cov = report.slice(report.indexOf('## Installed'));
+    expect(cov).toMatch(/hook events missing from HOOK_EVENTS: 1[\s\S]*\* BrandNewHook/);
+    expect(cov).toMatch(/SDK control requests not in the catalog: 1[\s\S]*\* brand_new_request/);
+    expect(cov).toMatch(/control subtypes we send that the binary lacks: \d+/);
+    expect(cov).not.toMatch(/\* side_question/);
+    expect(cov).not.toMatch(/\* rename_session/);
+  });
+
+  it('fails loudly when the SDK typings for a compiled binary cannot be had', async () => {
+    const versions = tmpDir({ '1.0.0': fakeBundle(), '1.0.1': compiledBundle() });
+    const { anchorsMissing } = await runReview({
+      from: '1.0.0', to: '1.0.1', versionsDir: versions, repoRoot: REPO, sdkDir: tmpDir({}), configDirs: [], fetchSdk: false,
+    });
+    expect(anchorsMissing).toContain('SDK typings');
+  });
+});
+

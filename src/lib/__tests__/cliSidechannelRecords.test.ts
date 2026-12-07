@@ -107,6 +107,19 @@ describe('isCliSidechannelRecord', () => {
     ).toBe(true);
   });
 
+  // CLI 2.1.337: `api-request-route`, appended through a constant
+  // (`{type:fQ,...}`), outside the merge map.
+  it('recognises the 2.1.337 api-request-route record', () => {
+    expect(
+      isCliSidechannelRecord({
+        type: 'api-request-route',
+        provider: 'anthropic',
+        credential: 'login',
+        sessionId: 's',
+      }),
+    ).toBe(true);
+  });
+
   // CLI 2.1.329: `hybrid-organization`, written with the session metadata and
   // into subagent files; `last-wins`.
   it('recognises the 2.1.329 hybrid-organization record', () => {

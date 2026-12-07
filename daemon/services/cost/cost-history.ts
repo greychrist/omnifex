@@ -224,7 +224,7 @@ const PERIOD_EXPR: Record<'day' | 'week' | 'month', string> = {
 };
 
 /** Bump when extraction or pricing code changes: a restart does not re-price. */
-const COST_SCAN_VERSION = 1;
+const COST_SCAN_VERSION = 2;
 
 const SCAN_CONCURRENCY = 2;
 

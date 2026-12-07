@@ -48,6 +48,22 @@ describe('model_pricing schema', () => {
     expect(svc.list()[0].contextWindow).toBe(1_000_000);
   });
 
+  it('round-trips a long-prompt threshold with its rates', () => {
+    const svc = createModelPricingService(db);
+    const saved = svc.upsert({
+      pattern: 'haiku-5-5', effectiveFrom: '2026-12-01', longPromptAbove: 100_000, longInputPerM: 0.5, longOutputPerM: 2.5,
+    });
+    expect(saved).toMatchObject({ longPromptAbove: 100_000, longInputPerM: 0.5, longOutputPerM: 2.5 });
+    expect(svc.list()[0]).toMatchObject(saved);
+  });
+
+  it('rejects a long-prompt threshold that is not a positive integer', () => {
+    const svc = createModelPricingService(db);
+    for (const bad of [0, -1, 1.5, Number.NaN]) {
+      expect(() => svc.upsert({ pattern: 'haiku-5-5', effectiveFrom: '1970-01-01', longPromptAbove: bad })).toThrow(/longPromptAbove/);
+    }
+  });
+
   it('rejects a context window that is not a positive integer', () => {
     const svc = createModelPricingService(db);
     for (const bad of [0, -1, 1.5, Number.NaN]) {

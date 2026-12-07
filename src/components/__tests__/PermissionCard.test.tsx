@@ -113,6 +113,18 @@ describe("PermissionCard — Claude tool variant (regression)", () => {
     });
   });
 
+  it("says when auto mode did not check the call, and what a hook said", () => {
+    render(
+      <PermissionCard
+        request={makeClaudeRequest({ autoModeUnchecked: true, hookAskReason: "Shell commands need review" })}
+        onAllow={() => {}}
+        onDeny={() => {}}
+      />,
+    );
+    expect(screen.getByText(/safety check did not run/i)).toBeTruthy();
+    expect(screen.getByText(/Shell commands need review/)).toBeTruthy();
+  });
+
   it("fires onDeny when Deny is clicked", () => {
     const onDeny = vi.fn();
     render(

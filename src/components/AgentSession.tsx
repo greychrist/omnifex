@@ -150,6 +150,8 @@ interface PermissionRequestWire {
   directory_grant?: string[] | null;
   permission_suggestions?: PermissionSuggestion[];
   suppress_always_allow_rule?: unknown;
+  auto_mode_unchecked?: unknown;
+  hook_ask_reason?: unknown;
   agent?: PermissionRequestPayload['agent'];
   agent_id?: string;
   summary?: string;
@@ -1077,6 +1079,8 @@ export const AgentSession: React.FC<AgentSessionProps> = ({
           directoryGrant: Array.isArray(msg.directory_grant) ? msg.directory_grant : undefined,
           suggestions: msg.permission_suggestions ?? [],
           suppressAlwaysAllowRule: msg.suppress_always_allow_rule === true,
+          autoModeUnchecked: msg.auto_mode_unchecked === true,
+          hookAskReason: typeof msg.hook_ask_reason === 'string' ? msg.hook_ask_reason : undefined,
           agent: msg.agent,
           agentId: msg.agent_id,
           summary: msg.summary,

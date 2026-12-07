@@ -16,6 +16,7 @@ interface DraftRow {
   effectiveFrom: string;
   label: string;
   contextWindow: string;
+  longPromptAbove: string;
   rates: Partial<Record<RateField, string>>;
 }
 
@@ -24,6 +25,7 @@ const EMPTY_DRAFT: DraftRow = {
   effectiveFrom: '1970-01-01',
   label: '',
   contextWindow: '',
+  longPromptAbove: '',
   rates: {},
 };
 
@@ -82,6 +84,11 @@ export function ModelPricingEditor() {
       setError('Context window is not a number');
       return;
     }
+    const longPromptAbove = toNumber(draft.longPromptAbove);
+    if (longPromptAbove !== undefined && Number.isNaN(longPromptAbove)) {
+      setError('Long-prompt threshold is not a number');
+      return;
+    }
 
     const saved = await track(api.modelPricingUpsert({
       pattern: draft.pattern,
@@ -89,6 +96,7 @@ export function ModelPricingEditor() {
       ...rates,
       ...(draft.label.trim() ? { label: draft.label.trim() } : {}),
       ...(contextWindow !== undefined ? { contextWindow } : {}),
+      ...(longPromptAbove !== undefined ? { longPromptAbove } : {}),
     }));
     if (!saved) return;
     setDraft(EMPTY_DRAFT);
@@ -139,6 +147,7 @@ export function ModelPricingEditor() {
                     {PRICING_FIELDS.map(({ row: f, label }) => (
                       <th key={f} className="p-2 text-right font-medium">{label}</th>
                     ))}
+                    <th className="p-2 text-right font-medium">Long above</th>
                     <th className="p-2 text-right font-medium">Context</th>
                     <th className="p-2 text-left font-medium">Label</th>
                     <th className="p-2 text-left font-medium">Color</th>
@@ -153,6 +162,7 @@ export function ModelPricingEditor() {
                       {PRICING_FIELDS.map(({ row: f }) => (
                         <td key={f} className="p-2 text-right tabular-nums">{fmt(r[f])}</td>
                       ))}
+                      <td className="p-2 text-right tabular-nums">{fmtWindow(r.longPromptAbove)}</td>
                       <td className="p-2 text-right tabular-nums">{fmtWindow(r.contextWindow)}</td>
                       <td className="p-2">{r.label ?? '—'}</td>
                       <td className="p-2">
@@ -208,6 +218,13 @@ export function ModelPricingEditor() {
               ))}
               <Input
                 className="h-8 w-36 text-xs"
+                placeholder="Long above e.g. 100000"
+                aria-label="Long-prompt threshold"
+                value={draft.longPromptAbove}
+                onChange={(e) => setDraft((d) => ({ ...d, longPromptAbove: e.target.value }))}
+              />
+              <Input
+                className="h-8 w-36 text-xs"
                 placeholder="Chart label"
                 aria-label="Chart label"
                 value={draft.label}
@@ -254,6 +271,7 @@ export function ModelPricingEditor() {
                       {PRICING_FIELDS.map(({ row: f, label }) => (
                         <th key={f} className="p-2 text-right font-medium">{label}</th>
                       ))}
+                      <th className="p-2 text-right font-medium">Long above</th>
                       <th className="p-2 text-right font-medium">Context</th>
                       <th className="p-2 text-left font-medium">Label</th>
                     </tr>
@@ -266,6 +284,7 @@ export function ModelPricingEditor() {
                         {PRICING_FIELDS.map(({ row: f }) => (
                           <td key={f} className="p-2 text-right tabular-nums">{fmt(s[f])}</td>
                         ))}
+                        <td className="p-2 text-right tabular-nums">{fmtWindow(s.longPromptAbove)}</td>
                         <td className="p-2 text-right tabular-nums">{fmtWindow(s.contextWindow)}</td>
                         <td className="p-2">{s.label ?? '—'}</td>
                       </tr>

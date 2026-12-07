@@ -27,6 +27,8 @@ interface EscalationSignals {
   decision_reason_code?: string;
   // The auto-mode classifier raised this ask.
   auto_modes_check_raised?: boolean;
+  // Auto mode's safety check did not run for this call.
+  auto_mode_unchecked?: boolean;
 }
 
 function autoDecisionForMode(
@@ -59,7 +61,8 @@ function isEscalatedEdit(payload: EscalationSignals): boolean {
     !!payload.blocked_path ||
     payload.decision_reason_type === 'workingDir' ||
     isSafetyCheck(payload) ||
-    isClassifierRaised(payload)
+    isClassifierRaised(payload) ||
+    payload.auto_mode_unchecked === true
   );
 }
 
@@ -392,6 +395,9 @@ export function createPermissionRequestHandler(
       managed_rules_only?: boolean;
       requires_user_interaction?: boolean;
       agent_id?: string;
+      auto_mode_unchecked?: boolean;
+      hook_asked?: boolean;
+      hook_ask_reason?: string;
     };
     const toolName = rawPayload.tool_name ?? 'unknown';
     const toolInput = rawPayload.input ?? {};
@@ -440,7 +446,14 @@ export function createPermissionRequestHandler(
     // No CLI rule for Bash means none would allow it again: offer allow-once, never a bare `Bash` rule.
     const noBashRule =
       toolName === 'Bash' && !directoryGrant && !hasRuleSuggestion(suggestions);
-    const suppressAlwaysAllowRule = cliSuppressed || managedRulesOnly || noBashRule;
+    // The CLI drops permission updates sent with an unchecked allow: it covers this call only.
+    const autoModeUnchecked = rawPayload.auto_mode_unchecked === true;
+    const suppressAlwaysAllowRule = cliSuppressed || managedRulesOnly || noBashRule || autoModeUnchecked;
+    // Hook-authored words: shown like decision_reason, never read as a decision.
+    const hookAskReason =
+      rawPayload.hook_asked === true && typeof rawPayload.hook_ask_reason === 'string' && rawPayload.hook_ask_reason
+        ? rawPayload.hook_ask_reason
+        : undefined;
 
     const payload = {
       type: 'permission_request',
@@ -457,6 +470,8 @@ export function createPermissionRequestHandler(
       directory_grant: directoryGrant ?? undefined,
       // Omitted rather than `false` so the wire stays the CLI's shape.
       suppress_always_allow_rule: suppressAlwaysAllowRule || undefined,
+      ...(autoModeUnchecked && { auto_mode_unchecked: true }),
+      ...(hookAskReason && { hook_ask_reason: hookAskReason }),
       ...(typeof rawPayload.agent_id === 'string' && rawPayload.agent_id && { agent_id: rawPayload.agent_id }),
     };
 

@@ -12,7 +12,8 @@ export type ContextEntryKind =
   | 'deferred-tool'
   | 'project-doc'
   | 'plugin-note'
-  | 'auto-mode-rules';
+  | 'auto-mode-rules'
+  | 'web-fetch-scope';
 
 /** Open: the CLI adds scopes; unknown ones pass through. */
 export type ContextScope =
@@ -51,11 +52,18 @@ const IN_SCOPE = new Set([
   'project_doc_reads',
   'plugin_note',
   'auto_mode_rules',
+  'web_fetch_scope_notice',
 ]);
 
 // The CLI's own retraction text, sent as `content` when auto mode's rules stop applying.
 const AUTO_MODE_RULES_RETRACTED = 'The auto mode rules listed earlier are no longer current. Disregard that list.';
 const AUTO_MODE_RULES_LABEL = 'Auto mode rules';
+
+/** The CLI's `scope`: `refused` limits WebFetch to URLs the conversation showed; `may_open` (Auto mode) lifts that. */
+function webFetchScopeLabel(att: Record<string, unknown>): string | null {
+  if (strArray(att.lines).length === 0) return null;
+  return att.scope === 'may_open' ? 'WebFetch: any URL' : 'WebFetch: shown URLs only';
+}
 
 /** Null while held: content [] with only heldContent has not reached the model. */
 function pluginNoteText(att: Record<string, unknown>): string | null {
@@ -232,6 +240,14 @@ export function foldContextLedger(records: readonly JsonlNode[]): ContextLedger 
         if (content !== AUTO_MODE_RULES_RETRACTED) open('auto-mode-rules', AUTO_MODE_RULES_LABEL, at, { content, id });
         break;
       }
+
+      case 'web_fetch_scope_notice': {
+        const label = webFetchScopeLabel(att);
+        if (label === null) break;
+        retainOnly('web-fetch-scope', new Set(), at);
+        open('web-fetch-scope', label, at, { content: strArray(att.lines).join('\n') });
+        break;
+      }
     }
   }
 
@@ -297,6 +313,9 @@ export function summariseContextAttachment(
       if (!content) return null;
       return content === AUTO_MODE_RULES_RETRACTED ? 'Auto mode rules withdrawn' : AUTO_MODE_RULES_LABEL;
     }
+
+    case 'web_fetch_scope_notice':
+      return webFetchScopeLabel(attachment);
 
     default:
       return null;

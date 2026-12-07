@@ -214,6 +214,70 @@ describe('resolveRates — Haiku 5.5', () => {
   });
 });
 
+describe('computeMessageCost — Haiku 5.5 long prompts', () => {
+  // platform.claude.com pricing, "Long context pricing": a prompt over 100,000 tokens
+  // (input + cache reads + cache writes) bills every token of that request at
+  // $0.50/$2.50, cache reads $0.05, 5m writes $0.625, 1h writes $1.
+  const usage = (input: number, cacheRead: number, cacheWrite: number, output = 1_000) => ({
+    input_tokens: input,
+    output_tokens: output,
+    cache_read_input_tokens: cacheRead,
+    cache_creation_input_tokens: cacheWrite,
+    cache_creation: { ephemeral_5m_input_tokens: cacheWrite, ephemeral_1h_input_tokens: 0 },
+  });
+
+  it('prices a 150K-token prompt at the long-prompt rates, cache tokens included in the count', () => {
+    const cost = computeMessageCost('claude-haiku-5-5', usage(10_000, 130_000, 10_000), null, '2026-12-07');
+    expect(cost.inputUsd).toBeCloseTo(10_000 * 0.5 / MTOK, 12);
+    expect(cost.cacheReadUsd).toBeCloseTo(130_000 * 0.05 / MTOK, 12);
+    expect(cost.cacheWriteUsd).toBeCloseTo(10_000 * 0.625 / MTOK, 12);
+    expect(cost.outputUsd).toBeCloseTo(1_000 * 2.5 / MTOK, 12);
+  });
+
+  it('prices 1h cache writes at $1 over the threshold', () => {
+    const cost = computeMessageCost('claude-haiku-5-5', {
+      input_tokens: 1_000,
+      cache_read_input_tokens: 100_000,
+      cache_creation_input_tokens: 5_000,
+      cache_creation: { ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: 5_000 },
+    });
+    expect(cost.cacheWriteUsd).toBeCloseTo(5_000 * 1 / MTOK, 12);
+  });
+
+  it('prices a 50K-token prompt at the base rates', () => {
+    const cost = computeMessageCost('claude-haiku-5-5', usage(5_000, 40_000, 5_000));
+    expect(cost.inputUsd).toBeCloseTo(5_000 * 0.1 / MTOK, 12);
+    expect(cost.cacheReadUsd).toBeCloseTo(40_000 * 0.01 / MTOK, 12);
+    expect(cost.cacheWriteUsd).toBeCloseTo(5_000 * 0.125 / MTOK, 12);
+    expect(cost.outputUsd).toBeCloseTo(1_000 * 0.5 / MTOK, 12);
+  });
+
+  it('keeps a prompt of exactly 100,000 tokens on the base rates', () => {
+    const cost = computeMessageCost('claude-haiku-5-5', usage(0, 100_000, 0));
+    expect(cost.cacheReadUsd).toBeCloseTo(100_000 * 0.01 / MTOK, 12);
+  });
+
+  it('leaves models without a long-prompt tier alone', () => {
+    const cost = computeMessageCost('claude-sonnet-5', usage(10_000, 130_000, 10_000));
+    expect(cost.inputUsd).toBeCloseTo(10_000 * 2 / MTOK, 12);
+    expect(cost.outputUsd).toBeCloseTo(1_000 * 10 / MTOK, 12);
+    const haiku45 = computeMessageCost('claude-haiku-4-5', usage(10_000, 130_000, 10_000));
+    expect(haiku45.inputUsd).toBeCloseTo(10_000 * 1 / MTOK, 12);
+  });
+
+  it('prices token totals summed across requests at the base rates', () => {
+    const cost = computeMessageCost('claude-haiku-5-5', usage(10_000, 130_000, 10_000), null, undefined, { summed: true });
+    expect(cost.inputUsd).toBeCloseTo(10_000 * 0.1 / MTOK, 12);
+  });
+
+  it('lets a user row reprice the tier as one unit', () => {
+    const rows = [{ pattern: 'haiku-5-5', effectiveFrom: '1970-01-01', longPromptAbove: 50_000, longInputPerM: 0.3, longOutputPerM: 1.5 }];
+    const cost = computeMessageCost('claude-haiku-5-5', usage(5_000, 50_000, 0), rows);
+    expect(cost.inputUsd).toBeCloseTo(5_000 * 0.3 / MTOK, 12);
+    expect(cost.outputUsd).toBeCloseTo(1_000 * 1.5 / MTOK, 12);
+  });
+});
+
 describe('resolveRates — Sonnet 5.5 cache reads', () => {
   // CLI 2.1.296 moved Sonnet 5.5's cache reads to $0.10/MTok (0.05x input), from
   // 2026-10-09, not retroactively.

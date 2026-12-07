@@ -151,6 +151,11 @@ const MODEL_PRICING_DDL = `
     color_slot INTEGER,
     -- Native context window in tokens (v26). Display metadata, not a rate.
     context_window INTEGER,
+    -- Per-request prompt-length tier (v36): over long_prompt_above prompt
+    -- tokens, the whole request bills at the long_* rates.
+    long_prompt_above INTEGER,
+    long_input_per_m REAL,
+    long_output_per_m REAL,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE (pattern, effective_from)
   );
@@ -1061,6 +1066,26 @@ export const migrations: Migration[] = [
           signature TEXT NOT NULL
         );
       `);
+    },
+  },
+  {
+    version: 36,
+    description:
+      'Give model rows a per-request prompt-length tier. Haiku 5.5 bills a '
+      + 'request whose prompt (input + cache reads + cache writes) is over '
+      + '100K tokens at $0.50/$2.50 instead of $0.10/$0.50, and the table had '
+      + 'no way to say so, so those requests were under-counted 5x.',
+    up: (db) => {
+      const cols = (db.prepare('PRAGMA table_info(model_pricing)').all() as { name: string }[])
+        .map((c) => c.name);
+      if (cols.length === 0) return;
+      for (const [name, type] of [
+        ['long_prompt_above', 'INTEGER'],
+        ['long_input_per_m', 'REAL'],
+        ['long_output_per_m', 'REAL'],
+      ] as const) {
+        if (!cols.includes(name)) db.exec(`ALTER TABLE model_pricing ADD COLUMN ${name} ${type}`);
+      }
     },
   },
 ];

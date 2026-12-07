@@ -54,6 +54,20 @@ describe('ModelPricingEditor context window', () => {
     await waitFor(() => expect(apiMock.modelPricingUpsert).toHaveBeenCalled());
     expect(apiMock.modelPricingUpsert.mock.calls[0][0]).toMatchObject({ pattern: 'opus-9', contextWindow: 1_000_000 });
   });
+
+  it('saves a long-prompt tier typed into the draft row', async () => {
+    render(<ModelPricingEditor />);
+    await screen.findByText('opus-4-6');
+    fireEvent.change(screen.getByLabelText('Model pattern'), { target: { value: 'haiku-9' } });
+    fireEvent.change(screen.getByLabelText('Long-prompt threshold'), { target: { value: '100000' } });
+    fireEvent.change(screen.getByLabelText('Long in'), { target: { value: '0.5' } });
+    fireEvent.change(screen.getByLabelText('Long out'), { target: { value: '2.5' } });
+    fireEvent.click(screen.getByText('Save row'));
+    await waitFor(() => expect(apiMock.modelPricingUpsert).toHaveBeenCalled());
+    expect(apiMock.modelPricingUpsert.mock.calls[0][0]).toMatchObject({
+      pattern: 'haiku-9', longPromptAbove: 100_000, longInputPerM: 0.5, longOutputPerM: 2.5,
+    });
+  });
 });
 
 describe('ModelPricingEditor save feedback', () => {

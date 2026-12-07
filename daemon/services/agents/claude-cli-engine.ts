@@ -366,7 +366,8 @@ export function createClaudeCliEngine(
     });
 
     // Not awaited, so a CLI that refuses it never stalls a start. The summaries' spend is already priced from modelUsage.
-    void sendControlRequest('initialize', { agentProgressSummaries: true })
+    // askWhenAutoModeCannotCheck: declare only where a person answers every ask, as OmniFex's card does.
+    void sendControlRequest('initialize', { agentProgressSummaries: true, askWhenAutoModeCannotCheck: true })
       .catch(() => { /* an older CLI sends no summaries */ });
 
     // The default display streams only token counts. No max_thinking_tokens key, so the budget is untouched. Not awaited.

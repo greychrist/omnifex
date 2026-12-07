@@ -1,3 +1,4 @@
+import { PermissionAskNotes } from '@/components/PermissionAskNotes';
 import * as React from 'react';
 import { ShieldQuestion } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -33,7 +34,7 @@ export function ModernPermissionCard(props: Props) {
 
 function ClaudeToolConfirmation({ request, onAllow, onDeny }: Props) {
   const layout = useLayoutMode();
-  const { toolName, toolInput, title, displayName, description, decisionReason, suggestions, suppressAlwaysAllowRule } = request;
+  const { toolName, toolInput, title, displayName, description, decisionReason, suggestions, suppressAlwaysAllowRule, autoModeUnchecked, hookAskReason } = request;
   const initialRule = React.useMemo(
     () => getInitialRuleString(firstRuleSuggestion(suggestions), toolName),
     [suggestions, toolName],
@@ -61,6 +62,7 @@ function ClaudeToolConfirmation({ request, onAllow, onDeny }: Props) {
           <div className="text-sm font-medium">{title || `Allow ${displayName || toolName}?`}</div>
           {description && <p className="text-xs text-muted-foreground">{description}</p>}
           {decisionReason && <p className="text-xs text-muted-foreground">{decisionReason}</p>}
+          <PermissionAskNotes autoModeUnchecked={autoModeUnchecked} hookAskReason={hookAskReason} />
           <pre className="max-h-32 overflow-auto whitespace-pre-wrap break-all rounded-md bg-muted/60 px-2.5 py-1.5 font-mono text-xs">
             {preview.text}
           </pre>

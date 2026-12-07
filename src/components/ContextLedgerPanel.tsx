@@ -2,7 +2,7 @@ import * as React from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import {
-  FileText, FolderTree, Server, Bot, Sparkles, Wrench, BookOpen, StickyNote, ShieldCheck,
+  FileText, FolderTree, Server, Bot, Sparkles, Wrench, BookOpen, StickyNote, ShieldCheck, Globe,
 } from 'lucide-react';
 import { useTheme } from '@/hooks';
 import { getClaudeSyntaxTheme } from '@/lib/claudeSyntaxTheme';
@@ -29,6 +29,7 @@ const GROUPS: readonly GroupDef[] = [
   { kind: 'project-doc', label: 'Project docs', icon: BookOpen, openByDefault: true },
   { kind: 'plugin-note', label: 'Plugin notes', icon: StickyNote, openByDefault: true },
   { kind: 'auto-mode-rules', label: 'Auto mode rules', icon: ShieldCheck, openByDefault: true },
+  { kind: 'web-fetch-scope', label: 'WebFetch scope', icon: Globe, openByDefault: true },
 ];
 
 type View = 'rendered' | 'source';

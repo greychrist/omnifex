@@ -93,6 +93,18 @@ describe('ModernPermissionCard', () => {
     expect(suggestion.rules[0]).toMatchObject({ toolName: 'Bash', ruleContent: 'npm run package' });
   });
 
+  it('says when auto mode did not check the call, and what a hook said', () => {
+    render(
+      <ModernPermissionCard
+        request={{ ...bash, autoModeUnchecked: true, hookAskReason: 'Shell commands need review' }}
+        onAllow={() => {}}
+        onDeny={() => {}}
+      />,
+    );
+    expect(screen.getByText(/safety check did not run/i)).toBeInTheDocument();
+    expect(screen.getByText(/Shell commands need review/)).toBeInTheDocument();
+  });
+
   it('denies', () => {
     const onDeny = vi.fn();
     render(<ModernPermissionCard request={bash} onAllow={() => {}} onDeny={onDeny} />);

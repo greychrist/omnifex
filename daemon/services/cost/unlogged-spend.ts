@@ -108,7 +108,7 @@ export function computeUnloggedRows(args: ComputeUnloggedArgs): {
         cache_read_input_tokens: hidden.cacheRead,
         cache_creation_input_tokens: hidden.cacheWrite,
         cache_creation: { ephemeral_5m_input_tokens: hidden5m, ephemeral_1h_input_tokens: hidden1h },
-      }, args.overrides, date);
+      }, args.overrides, date, { summed: true });
 
       const key = `${date}|${model}`;
       let d = daily.get(key);

@@ -547,8 +547,11 @@ export function getHandlerMap(services: Services = {}): Record<string, HandlerFn
       cacheReadPerM: p?.cacheReadPerM ?? p?.cache_read_per_m,
       cacheWrite5mPerM: p?.cacheWrite5mPerM ?? p?.cache_write_5m_per_m,
       cacheWrite1hPerM: p?.cacheWrite1hPerM ?? p?.cache_write_1h_per_m,
+      longInputPerM: p?.longInputPerM ?? p?.long_input_per_m,
+      longOutputPerM: p?.longOutputPerM ?? p?.long_output_per_m,
       label: p?.label,
       contextWindow: p?.contextWindow ?? p?.context_window,
+      longPromptAbove: p?.longPromptAbove ?? p?.long_prompt_above,
     }) ?? null),
     model_pricing_delete: wrapWith((p: Record<string, unknown>) => {
       modelPricing?.remove(Number(p?.id));

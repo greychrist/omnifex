@@ -1,3 +1,4 @@
+import { PermissionAskNotes } from "@/components/PermissionAskNotes";
 import { useEffect, useMemo, useState } from "react";
 import { useLayoutMode } from '@/hooks/useLayoutMode';
 import * as SelectPrimitive from "@radix-ui/react-select";
@@ -98,6 +99,8 @@ function ClaudePermissionCard({ request, onAllow, onDeny }: PermissionCardProps)
     suggestions,
     suppressAlwaysAllowRule,
     directoryGrant,
+    autoModeUnchecked,
+    hookAskReason,
   } = request;
   // A symlink escape needs a folder grant: no Edit(...) rule stops the CLI re-asking.
   const grantsFolders = !suppressAlwaysAllowRule && !!directoryGrant && directoryGrant.length > 0;
@@ -162,6 +165,7 @@ function ClaudePermissionCard({ request, onAllow, onDeny }: PermissionCardProps)
             {decisionReason && (
               <p className="text-xs text-muted-foreground mt-1">{decisionReason}</p>
             )}
+            <PermissionAskNotes autoModeUnchecked={autoModeUnchecked} hookAskReason={hookAskReason} />
           </div>
         </div>
 

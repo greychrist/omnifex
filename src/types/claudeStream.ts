@@ -164,6 +164,8 @@ export interface PermissionRequestMessage extends OmnifexEnvelope {
   permission_suggestions?: PermissionSuggestion[];
   /** CLI-set: offer no "don't ask again" for this ask. */
   suppress_always_allow_rule?: boolean;
+  auto_mode_unchecked?: boolean;
+  hook_ask_reason?: string;
 }
 
 /** `body`, not `message`: `message` collides with the wrapped Anthropic message on assistant/user. */

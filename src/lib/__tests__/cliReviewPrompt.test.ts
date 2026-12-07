@@ -70,6 +70,12 @@ describe('CLI_REVIEW_PROMPT pointers', () => {
     expect(pkg.scripts['cli-review:diff']).toContain('scripts/cli-review-diff.ts');
   });
 
+  it('explains the compiled-binary mode, since 2.1.339 ships no JS to extract from', () => {
+    expect(CLI_REVIEW_PROMPT).toMatch(/compiled ahead of time/);
+    expect(CLI_REVIEW_PROMPT).toContain('claude-agent-sdk');
+    expect(CLI_REVIEW_PROMPT).toMatch(/Transcripts written by/);
+  });
+
   it('tells the reviewer to repair the prompt and script when they rot', () => {
     expect(CLI_REVIEW_PROMPT).toContain('src/lib/cliReviewPrompt.ts');
     expect(CLI_REVIEW_PROMPT).toMatch(/ANCHOR NOT FOUND/);
