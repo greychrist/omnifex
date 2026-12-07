@@ -5,6 +5,15 @@ All notable changes to OmniFex (formerly GreyChrist) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.73] — 2026-12-07
+
+### Added
+- A permission card names the subagent that asked, by the task it was given, and says how many more requests are waiting behind it.
+
+### Fixed
+- When several agents asked for permission at once, answering the first card made the next one fail with "no permission is pending" and disappear; every request behind it then waited with no card and no notification. Each card now answers its own request, and a card stays up if its answer fails to send.
+- The Save to menu on a permission card shows the full scope and its description instead of cutting the name off ("Me, He…").
+
 ## [0.5.72] — 2026-12-06
 
 ### Fixed
