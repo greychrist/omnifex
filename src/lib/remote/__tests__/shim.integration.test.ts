@@ -67,7 +67,7 @@ describe.skipIf(!URL)('electronAPI shim against a live daemon', () => {
     if (first.type === 'permission_request') {
       expect(first).toMatchObject({ tool_name: 'Write' });
       const result = waitFor<Record<string, unknown>>(onOutput, (m) => m.type === 'result', 150_000, 'the result');
-      await api.invoke('session_respond_permission', { tabId, behavior: 'allow' });
+      await api.invoke('session_respond_permission', { tabId, requestId: String(first.request_id), behavior: 'allow' });
       first = await result;
     }
     expect(first).toMatchObject({ type: 'result', is_error: false });

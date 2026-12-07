@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { api } from "@/lib/api";
-import type {
-  PermissionRequestPayload,
-  PermissionSuggestion,
+import {
+  withoutWithdrawnPermission,
+  type PermissionRequestPayload,
+  type PermissionSuggestion,
 } from "@/lib/types/permissionRequest";
 
 interface UsePermissionsReturn {
@@ -27,52 +28,34 @@ export function usePermissions(): UsePermissionsReturn {
   const [pendingPermission, setPendingPermission] =
     useState<PermissionRequestPayload | null>(null);
 
-  const handlePermissionAllow = (
+  // The daemon pushes the next queued card before it acknowledges this answer,
+  // so only the answered card may be cleared.
+  const answer = (
     tabId: string,
-    selectedSuggestions: PermissionSuggestion[],
+    behavior: "allow" | "deny",
+    updatedInput?: Record<string, unknown>,
+    updatedPermissions?: PermissionSuggestion[],
   ) => {
     if (!pendingPermission) return;
+    const { requestId } = pendingPermission;
+    const clear = () =>
+      setPendingPermission((current) => withoutWithdrawnPermission(current, requestId));
     api
-      .respondPermission(
-        tabId,
-        "allow",
-        undefined,
-        selectedSuggestions.length > 0 ? selectedSuggestions : undefined,
-      )
-      .catch(console.error);
-    setPendingPermission(null);
-  };
-
-  const handlePermissionDeny = (tabId: string) => {
-    if (!pendingPermission) return;
-    api
-      .respondPermission(tabId, "deny")
-      .catch(console.error);
-    setPendingPermission(null);
-  };
-
-  const handlePermissionAllowWithInput = (
-    tabId: string,
-    updatedInput: Record<string, unknown>,
-  ) => {
-    if (!pendingPermission) return;
-    api
-      .respondPermission(
-        tabId,
-        "allow",
-        updatedInput,
-        undefined,
-      )
-      .catch(console.error);
-    setPendingPermission(null);
+      .respondPermission(tabId, requestId, behavior, updatedInput, updatedPermissions)
+      .then(clear, (err: unknown) => {
+        console.error(err);
+        if ((err as { code?: unknown } | null)?.code === "PERMISSION_NOT_PENDING") clear();
+      });
   };
 
   return {
     pendingPermission,
     setPendingPermission,
     waitingForPermission: pendingPermission !== null,
-    handlePermissionAllow,
-    handlePermissionDeny,
-    handlePermissionAllowWithInput,
+    handlePermissionAllow: (tabId, selectedSuggestions) =>
+      answer(tabId, "allow", undefined, selectedSuggestions.length > 0 ? selectedSuggestions : undefined),
+    handlePermissionDeny: (tabId) => answer(tabId, "deny"),
+    handlePermissionAllowWithInput: (tabId, updatedInput) =>
+      answer(tabId, "allow", updatedInput),
   };
 }

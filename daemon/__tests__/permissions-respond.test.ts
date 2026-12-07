@@ -36,6 +36,7 @@ function setup(queue: Queued[], opts: { engine?: boolean } = {}) {
   const sent: { channel: string; args: unknown[] }[] = [];
   const notifications: unknown[] = [];
   const sendToRenderer: SendToRenderer = (channel, ...args) => {
+    if (channel.startsWith('permission-queue:')) return;
     sent.push({ channel, args });
     if (channel === 'claude-notification') notifications.push(args[0]);
   };

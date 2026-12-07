@@ -1370,9 +1370,8 @@ export const api = {
     return apiCall("session_send_structured_message", { tabId, content });
   },
 
-  // Resolved by a FIFO queue, not by request id, so no requestId is sent.
-  async respondPermission(tabId: string, behavior: string, updatedInput?: unknown, updatedPermissions?: unknown[]): Promise<void> {
-    return apiCall("session_respond_permission", { tabId, behavior, updatedInput, updatedPermissions });
+  async respondPermission(tabId: string, requestId: string, behavior: string, updatedInput?: unknown, updatedPermissions?: unknown[]): Promise<void> {
+    return apiCall("session_respond_permission", { tabId, requestId, behavior, updatedInput, updatedPermissions });
   },
 
   // Request-targeted: main drops an answer whose requestId is no longer at the queue head.

@@ -15,6 +15,8 @@ export interface PermissionRequestPayload {
   /** The CLI refuses a persistent rule for this ask: offer allow-once / deny only. */
   suppressAlwaysAllowRule?: boolean;
   agent?: 'claude' | 'codex';
+  /** Set only when a subagent asked. */
+  agentId?: string;
   summary?: string;
   /** Raw Codex approval params; shape varies by build, so probe defensively. */
   payload?: unknown;

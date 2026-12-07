@@ -146,9 +146,6 @@ export function runStreamEffect<Q extends QueuedPrompt = QueuedPrompt>(
       deps.setQueuedPrompts(next);
       return;
     }
-
-    case 'showPermissionPrompt':
-      return;
   }
 }
 

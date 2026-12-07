@@ -28,6 +28,12 @@ describe('api — channel + params mapping (table-driven)', () => {
     { label: 'listProjects', call: () => api.listProjects(), channel: 'list_projects', params: undefined },
     { label: 'createProject', call: () => api.createProject('/p'), channel: 'create_project', params: { path: '/p' } },
     {
+      label: 'respondPermission names the request it answers',
+      call: () => api.respondPermission('tab-A', 'req-2', 'deny'),
+      channel: 'session_respond_permission',
+      params: { tabId: 'tab-A', requestId: 'req-2', behavior: 'deny', updatedInput: undefined, updatedPermissions: undefined },
+    },
+    {
       label: 'getProjectSessions w/o projectPath',
       call: () => api.getProjectSessions('p1'),
       channel: 'get_project_sessions',

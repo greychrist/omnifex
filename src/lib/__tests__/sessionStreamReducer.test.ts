@@ -272,7 +272,6 @@ describe('reduceSessionStreamMessage', () => {
     );
     expect(r.append).toBe('append');
     expect(r.effects).toEqual([]);
-    expect(r.pendingPermission).toBeUndefined();
     expect(r.sessionIdUpdate).toBeUndefined();
   });
 

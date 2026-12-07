@@ -178,7 +178,7 @@ describe('electronAPI shim', () => {
       expect(complete).toHaveBeenCalledWith();
     });
 
-    it('renders a permission request as the legacy card payload and answers it by id', async () => {
+    it('renders a permission request as the legacy card payload and answers the id the card names', async () => {
       const api = await started();
       const out: unknown[] = [];
       api.onEvent('agent-output:tab-A', (p) => out.push(p));
@@ -186,15 +186,49 @@ describe('electronAPI shim', () => {
       f.push({ type: 'permission.request', sessionId: 'sid-1', seq: 3, permissionId: 'req-9', tool: 'Bash', input: { command: 'ls' }, payload: cardPayload });
       expect(out).toEqual([cardPayload]);
 
-      await api.invoke('session_respond_permission', { tabId: 'tab-A', behavior: 'allow', updatedInput: { command: 'ls -la' }, updatedPermissions: [{ type: 'addRules' }] });
+      await api.invoke('session_respond_permission', { tabId: 'tab-A', requestId: 'req-9', behavior: 'allow', updatedInput: { command: 'ls -la' }, updatedPermissions: [{ type: 'addRules' }] });
       expect(f.requests.at(-1)).toEqual({
         method: 'permission.respond',
         params: { sessionId: 'sid-1', permissionId: 'req-9', decision: 'allow', updatedInput: { command: 'ls -la' }, remember: [{ type: 'addRules' }] },
       });
-      await expect(api.invoke('session_respond_permission', { tabId: 'tab-A', behavior: 'deny' })).rejects.toThrow('[PERMISSION_NOT_PENDING]');
     });
 
-    it('drops a withdrawn permission: the card hears about it and it can no longer be answered', async () => {
+    it('refuses an answer that names no request', async () => {
+      const api = await started();
+      await expect(api.invoke('session_respond_permission', { tabId: 'tab-A', behavior: 'deny' })).rejects.toThrow('[PERMISSION_NOT_PENDING]');
+      expect(f.requests.some((r) => r.method === 'permission.respond')).toBe(false);
+    });
+
+    it('keeps the next queued request answerable when the daemon pushes it before replying', async () => {
+      const api = await started();
+      const card = (id: string) => ({ type: 'permission_request', request_id: id, tool_name: 'Bash', tool_input: {}, permission_suggestions: [] });
+      f.push({ type: 'permission.request', sessionId: 'sid-1', seq: 3, permissionId: 'req-1', tool: 'Bash', input: {}, payload: card('req-1') });
+      f.responders['permission.respond'] = (p: { permissionId: string }) => {
+        if (p.permissionId === 'req-1') {
+          f.push({ type: 'permission.request', sessionId: 'sid-1', seq: 4, permissionId: 'req-2', tool: 'Bash', input: {}, payload: card('req-2') });
+        }
+        return undefined;
+      };
+
+      await api.invoke('session_respond_permission', { tabId: 'tab-A', behavior: 'deny', requestId: 'req-1' });
+      await api.invoke('session_respond_permission', { tabId: 'tab-A', behavior: 'deny', requestId: 'req-2' });
+
+      expect(f.requests.filter((r) => r.method === 'permission.respond').map((r) => (r.params as { permissionId: string }).permissionId))
+        .toEqual(['req-1', 'req-2']);
+    });
+
+    it('answers the request the card names, not whichever the shim saw last', async () => {
+      const api = await started();
+      const card = (id: string) => ({ type: 'permission_request', request_id: id, tool_name: 'Bash', tool_input: {}, permission_suggestions: [] });
+      f.push({ type: 'permission.request', sessionId: 'sid-1', seq: 3, permissionId: 'req-1', tool: 'Bash', input: {}, payload: card('req-1') });
+      f.push({ type: 'permission.request', sessionId: 'sid-1', seq: 4, permissionId: 'req-2', tool: 'Bash', input: {}, payload: card('req-2') });
+
+      await api.invoke('session_respond_permission', { tabId: 'tab-A', behavior: 'allow', requestId: 'req-1' });
+
+      expect((f.requests.at(-1)?.params as { permissionId: string }).permissionId).toBe('req-1');
+    });
+
+    it('passes a withdrawal on to the card', async () => {
       const api = await started();
       const out: unknown[] = [];
       api.onEvent('agent-output:tab-A', (p) => out.push(p));
@@ -203,7 +237,6 @@ describe('electronAPI shim', () => {
       const withdrawal = { type: 'permission_withdrawn', request_id: 'req-9' };
       f.push({ type: 'event', sessionId: 'sid-1', seq: 4, kind: 'permission-withdrawn', channel: 'agent-output', payload: withdrawal });
       expect(out).toEqual([cardPayload, withdrawal]);
-      await expect(api.invoke('session_respond_permission', { tabId: 'tab-A', behavior: 'deny' })).rejects.toThrow('[PERMISSION_NOT_PENDING]');
     });
 
     it('routes a notification to the global channel with the renderer\'s tabId and raises a native notification', async () => {

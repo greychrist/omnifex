@@ -50,6 +50,9 @@ import { SessionContextPanel, SessionContextRefreshButton } from "./SessionConte
 import { TranscriptSkeleton } from "./claude/TranscriptSkeleton";
 import { ModernQuestionCard } from "./transcript-modern/ModernQuestion";
 import { ModernPermissionCard } from "./transcript-modern/ModernPermissionCard";
+import { PermissionAskerBanner } from "./PermissionAskerBanner";
+import { usePermissionQueueSize } from "@/hooks/usePermissionQueueSize";
+import { permissionAsker, waitingBehind } from "@/lib/permissionAsker";
 import { ElicitationDialog, type ElicitationRequest } from "./ElicitationDialog";
 import { SessionPermissionsEditor } from "./SessionPermissionsEditor";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -148,6 +151,7 @@ interface PermissionRequestWire {
   permission_suggestions?: PermissionSuggestion[];
   suppress_always_allow_rule?: unknown;
   agent?: PermissionRequestPayload['agent'];
+  agent_id?: string;
   summary?: string;
   codex_payload?: unknown;
 }
@@ -1074,6 +1078,7 @@ export const AgentSession: React.FC<AgentSessionProps> = ({
           suggestions: msg.permission_suggestions ?? [],
           suppressAlwaysAllowRule: msg.suppress_always_allow_rule === true,
           agent: msg.agent,
+          agentId: msg.agent_id,
           summary: msg.summary,
           payload: msg.codex_payload,
         });
@@ -1188,9 +1193,6 @@ export const AgentSession: React.FC<AgentSessionProps> = ({
         }
         if (reduced.extractedSessionInfo) {
           ctx.setExtractedSessionInfo(reduced.extractedSessionInfo);
-        }
-        if (reduced.pendingPermission) {
-          setPendingPermission(reduced.pendingPermission);
         }
         if (reduced.clearUserInterrupted) {
           userInterruptedRef.current = false;
@@ -1563,6 +1565,8 @@ export const AgentSession: React.FC<AgentSessionProps> = ({
         );
     }
   }, [isActive]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const permissionQueueSize = usePermissionQueueSize(tabIdRef.current);
 
   useEffect(() => {
     const unlisten = window.electronAPI.onEvent(
@@ -2442,6 +2446,12 @@ export const AgentSession: React.FC<AgentSessionProps> = ({
           />
 
           <div className="shrink-0 z-50">
+            {pendingPermission && (
+              <PermissionAskerBanner
+                asker={permissionAsker(pendingPermission.agentId, subagents)}
+                waiting={waitingBehind(permissionQueueSize)}
+              />
+            )}
             {pendingPermission && (
               pendingPermission.toolName === 'AskUserQuestion' ? (
                 <ModernQuestionCard

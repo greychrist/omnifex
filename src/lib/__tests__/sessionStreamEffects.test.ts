@@ -275,24 +275,6 @@ describe('runStreamEffect', () => {
     vi.useRealTimers();
   });
 
-  it('showPermissionPrompt is a noop (handled via reducer state patch)', () => {
-    const deps = makeDeps();
-    expect(() =>
-      { runStreamEffect(
-        {
-          kind: 'showPermissionPrompt',
-          payload: {
-            requestId: 'r1',
-            toolName: 'Bash',
-            toolInput: {},
-            suggestions: [],
-          },
-        },
-        deps,
-      ); },
-    ).not.toThrow();
-  });
-
   describe('queuePostCompactDirective', () => {
     it('queues the directive as a prompt at the current model', () => {
       const setQueuedPrompts = vi.fn();

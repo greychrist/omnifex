@@ -1,9 +1,6 @@
 import type { JsonlNode } from '@/types/jsonl';
-import type { PermissionRequestPayload } from './types/permissionRequest';
 import { phaseLabel } from './phaseLabel';
 import { computeMessageCost, type ModelPricingInput, type UsageTokens } from '@/lib/pricing';
-
-export type { PermissionRequestPayload };
 
 export interface StreamReducerContext {
   projectPath: string;
@@ -28,8 +25,7 @@ export type StreamReducerEffect =
       messageCount: number;
     }
   | { kind: 'processQueuedPrompt' }
-  | { kind: 'queuePostCompactDirective' }
-  | { kind: 'showPermissionPrompt'; payload: PermissionRequestPayload };
+  | { kind: 'queuePostCompactDirective' };
 
 export type ActivityUpdate =
   | { kind: 'literal'; label: string }
@@ -68,7 +64,6 @@ export interface StreamReducerResult {
   /** The CLI discarded the conversation; the daemon re-announces the new session id once the CLI names it. */
   conversationReset?: true;
   extractedSessionInfo?: { sessionId: string; projectId: string };
-  pendingPermission?: PermissionRequestPayload;
   clearUserInterrupted?: boolean;
   activityUpdate?: ActivityUpdate;
   metrics: MetricsDelta;

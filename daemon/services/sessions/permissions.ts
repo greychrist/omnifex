@@ -359,6 +359,7 @@ export function createPermissionRequestHandler(
       toolInput: {},
     };
     handle.permissionQueue.push(entry);
+    announcePermissionQueue(handle, tabId, sendToRenderer);
 
     if (handle.permissionQueue.length === 1) {
       sendToRenderer(`agent-output:${tabId}`, payload);
@@ -390,6 +391,7 @@ export function createPermissionRequestHandler(
       suppress_always_allow_rule?: boolean;
       managed_rules_only?: boolean;
       requires_user_interaction?: boolean;
+      agent_id?: string;
     };
     const toolName = rawPayload.tool_name ?? 'unknown';
     const toolInput = rawPayload.input ?? {};
@@ -455,6 +457,7 @@ export function createPermissionRequestHandler(
       directory_grant: directoryGrant ?? undefined,
       // Omitted rather than `false` so the wire stays the CLI's shape.
       suppress_always_allow_rule: suppressAlwaysAllowRule || undefined,
+      ...(typeof rawPayload.agent_id === 'string' && rawPayload.agent_id && { agent_id: rawPayload.agent_id }),
     };
 
     logEntry({
@@ -482,6 +485,7 @@ export function createPermissionRequestHandler(
       toolInput,
     };
     handle.permissionQueue.push(entry);
+    announcePermissionQueue(handle, tabId, sendToRenderer);
 
     if (handle.permissionQueue.length === 1) {
       sendToRenderer(`agent-output:${tabId}`, payload);
@@ -589,6 +593,7 @@ export function respondPermission(
     : updatedPermissions;
 
   const current = handle.permissionQueue.splice(index, 1)[0] as QueuedPermission;
+  announcePermissionQueue(handle, tabId, sendToRenderer);
 
   // No body for Codex: a Claude-shaped body would spread into its JSON-RPC result.
   const isCodexApproval =
@@ -654,6 +659,14 @@ export function respondPermission(
   return true;
 }
 
+function announcePermissionQueue(
+  handle: SessionHandle,
+  tabId: string,
+  sendToRenderer: SendToRenderer,
+): void {
+  sendToRenderer(`permission-queue:${tabId}`, { waiting: handle.permissionQueue.length });
+}
+
 function showNextPermission(
   handle: SessionHandle,
   tabId: string,
@@ -693,6 +706,7 @@ export function createPermissionCancelHandler(
     const index = handle.permissionQueue.findIndex((p) => p.requestId === requestId);
     if (index < 0) return;
     handle.permissionQueue.splice(index, 1);
+    announcePermissionQueue(handle, tabId, sendToRenderer);
     if (index !== 0) return;
     if (handle.permissionQueue.length > 0) {
       showNextPermission(handle, tabId, sendToRenderer);

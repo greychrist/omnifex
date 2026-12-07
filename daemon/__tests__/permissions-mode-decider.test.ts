@@ -32,7 +32,9 @@ function handlerFor(mode: string) {
   const fn = createPermissionRequestHandler(
     handle,
     'tab-1',
-    sendToRenderer as never,
+    ((channel: string, ...args: unknown[]) => {
+      if (!channel.startsWith('permission-queue:')) sendToRenderer(channel, ...args);
+    }),
     null,
   );
   return { fn, handle, respondPermission, sendToRenderer };

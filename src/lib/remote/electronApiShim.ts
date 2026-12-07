@@ -90,7 +90,6 @@ export function createElectronApiShim(opts: ShimOptions): ShimHandle {
   const sessionToTabs = new Map<string, Set<string>>();
   const lastSeq = new Map<string, number>();
   let bootId: string | undefined = client.welcome?.bootId;
-  const pendingPermission = new Map<string, string>();
   const lastState = new Map<string, { sessionStatus?: string; turn?: { status: string; since: string | null } }>();
   /** Delivery is per session, not per socket: the daemon fans a session out only to clients that subscribed. */
   const subscribed = new Set<string>();
@@ -136,7 +135,6 @@ export function createElectronApiShim(opts: ShimOptions): ShimHandle {
     if (tabs?.size === 0) {
       sessionToTabs.delete(sid);
       lastSeq.delete(sid);
-      pendingPermission.delete(sid);
       lastState.delete(sid);
       subscribed.delete(sid);
     }
@@ -201,10 +199,6 @@ export function createElectronApiShim(opts: ShimOptions): ShimHandle {
           emitForSession(m.sessionId, prefix, raw);
         } else if (m.kind === 'complete') {
           emitForSession(m.sessionId, prefix);
-        } else if (m.kind === 'permission-withdrawn') {
-          const id = (m.payload as { request_id?: unknown } | null)?.request_id;
-          if (pendingPermission.get(m.sessionId) === id) pendingPermission.delete(m.sessionId);
-          emitForSession(m.sessionId, prefix, m.payload);
         } else if (m.kind === 'notification' && prefix === 'claude-notification') {
           const tabs = sessionToTabs.get(m.sessionId);
           const p = (m.payload ?? {}) as NotificationPayload;
@@ -230,7 +224,6 @@ export function createElectronApiShim(opts: ShimOptions): ShimHandle {
       }
       case 'permission.request': {
         lastSeq.set(m.sessionId, m.seq);
-        pendingPermission.set(m.sessionId, m.permissionId);
         emitForSession(m.sessionId, 'agent-output', m.payload ?? {
           type: 'permission_request',
           request_id: m.permissionId,
@@ -413,7 +406,7 @@ export function createElectronApiShim(opts: ShimOptions): ShimHandle {
         return null;
       case 'session_respond_permission': {
         const sessionId = requireSession(p.tabId);
-        const permissionId = pendingPermission.get(sessionId);
+        const permissionId = typeof p.requestId === 'string' ? p.requestId : '';
         if (!permissionId) {
           throw Object.assign(new Error('no permission is pending'), { code: 'PERMISSION_NOT_PENDING' });
         }
@@ -424,7 +417,6 @@ export function createElectronApiShim(opts: ShimOptions): ShimHandle {
           ...(p.updatedInput !== undefined && { updatedInput: p.updatedInput as Record<string, unknown> }),
           ...(p.updatedPermissions !== undefined && { remember: p.updatedPermissions as Record<string, unknown>[] }),
         });
-        pendingPermission.delete(sessionId);
         return null;
       }
       case 'session_stop': {
