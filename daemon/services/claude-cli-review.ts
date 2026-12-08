@@ -66,6 +66,93 @@ import { probeBinaryVersion } from './util/exec-text';
  *    and no `Artifact` is working, not broken. Neither present = re-read
  *    the gate.
  *
+ * Last review: 2.1.339 -> 2.1.340 on 2026-12-08. Findings: none broken,
+ * no code changes. Clean pass.
+ *
+ *  - Pool presence: every 2.1.339 set still present (script lists no
+ *    removals). /usage anchors unchanged (Current session 1, Current
+ *    week 2, What's contributing to your usage 1, Estimated cost: 1).
+ *  - SDK typings 0.3.339 -> 0.3.340: +2 lines, both `lockedEffortLevel?:
+ *    'low'|'medium'|'high'|'xhigh'` (managed setting). Requests 60, no
+ *    change; HOOK_EVENTS no change.
+ *  - lockedEffortLevel (latent gap, same shape as maxEffortLevel, see
+ *    the 2.1.267 block): "applies instead of /effort, --effort,
+ *    CLAUDE_CODE_EFFORT_LEVEL, effortLevel, and the effort of skills and
+ *    agents". When set, OmniFex's effort picker would show a level the
+ *    CLI is not running; apply_flag_settings replies a bare ok. Unset in
+ *    every settings file on this machine (both accounts, repo .claude/;
+ *    no /Library/Application Support/ClaudeCode). The Work org pushes
+ *    remote settings (`<configDir>/remote-settings.json`, the CLI's
+ *    cached copy): `attribution` only. TAKEN 2026-12-08 anyway:
+ *    effort-policy.ts reads lockedEffortLevel (managed file + remote
+ *    settings) and the lowest top-level maxEffortLevel (those + user
+ *    settings); the picker shows the level that runs and disables what
+ *    the CLI would override. Not read: modelSettings.<model>.
+ *    maxEffortLevel, project settings, --settings.
+ *  - Transcripts by 2.1.340 (1 file: this session): nothing draws
+ *    Unrecognized; no new top-level key or attachment type. Coverage
+ *    half: HOOK_EVENTS, control subtypes we send, flags we pass,
+ *    catalog, baselines all present.
+ *
+ *  Changelog coverage: 2.1.340 (~75 entries, ~20 [VSCode]/web/RC/Tag).
+ *  - Changelog, checked:
+ *    - accept edits now asks before every `mv`: OmniFex's acceptEdits
+ *      auto-allows only FILE_EDIT_TOOLS (permissions.ts,
+ *      autoDecisionForMode), so the mv ask reaches the card with the
+ *      usual Bash rule suggestion. Handled (a).
+ *    - Team/Enterprise login expiry now usually stops the session
+ *      instead of falling back to a Console sign-in: touches the
+ *      session-auth-expiry detection (transcript-driven). Open: check
+ *      the first real stop on the Work account.
+ *    - `claude -p` warns when it cannot save its transcript: our
+ *      scratch runs price the transcript (internal-spend.ts); a run
+ *      that fails to save was unpriced before too. Inert.
+ *    - Plugins turned off by an update (2.1.339 regression) fixed;
+ *      messages to a running subagent refused under the
+ *      security-guidance plugin fixed (Work account runs it); auto mode
+ *      refusing hook-modified actions fixed; resumed conversation
+ *      missing messages after a kill mid-response fixed; git hangs
+ *      fixed. All in our favor.
+ *  - Changelog, inert: Vertex Google sign-in, plugin-install warnings,
+ *    Gateway (all), x64 Linux containers, paste, Remote Control (all),
+ *    computer use (TUI-only; background on macOS 15+), Code Mode,
+ *    long-wait after API error, MCP slow-reply/image fixes, HTTP hooks
+ *    at localhost, artifacts after /clear/rewind/fork, pkill/kill,
+ *    desktop side chats, /goal clear, killed grep/diff wording, Esc in
+ *    cloud, respawn --all, Ctrl+C/D, managed-settings typo warnings,
+ *    /logout on 3P, invalid ~/.claude.json, NODE_OPTIONS --inspect,
+ *    workflows EBADF, narrow-window freeze, Hindi/Thai, Windows (all),
+ *    diff speed, auto mode blocking flagged MCP browser actions, plugin
+ *    marketplace listing / insteadOf, 64 KB frontmatter cap, Esc
+ *    cancels resumed workflow, "You should know" plugin, self-hosted
+ *    runner, all [VSCode] / [web] / [Remote Control] / [Claude Tag].
+ *
+ *  Script + prompt: no change needed; compiled-binary mode read clean.
+ *
+ *  OPEN ITEMS (carry forward; re-check each review):
+ *   - Compiled binaries: stdout-only frames still uncovered; a scratch
+ *     stream-json probe is the remaining check.
+ *   - lockedEffortLevel / maxEffortLevel: shown in the picker since
+ *     2026-12-08; per-model caps and project settings not read.
+ *   - Team/Enterprise login-expiry stop (2.1.340): first real occurrence.
+ *   - auto_mode_unchecked card (taken 2026-12-07, built blind): first
+ *     real one.
+ *   - Cross-account resume dialog in stream-json: first real occurrence.
+ *   - auto_mode_rules, web_fetch_scope_notice in the ledger: built
+ *     blind; no real record yet.
+ *   - hook_asked / hook_ask_reason: built blind; first real one.
+ *   - toolSearch in get_context_usage (c): not taken.
+ *   - Idle compaction (also on resume), summary_ends_in_waiting_note,
+ *     conversation_reset / auto-window card, update_queued_message /
+ *     peer_message_hold, Task ticker reload, fullscreen /usage order,
+ *     plugin_note, agent_note, ui_notify, `supersedes`, keychain expiry
+ *     stop: waiting on a first real occurrence.
+ *   - waiting_on_agents / empty named mod rows: fixed blind.
+ *   - easel: never offered to OmniFex sessions.
+ *   - Auto-mode classifier fallback removal: still open.
+ *   - Skill-tool `model:` ignored (2.1.326, upstream): no 2.1.340 fix entry.
+ *   - Haiku 5.5 long_prompt tier: unlogged-spend.ts still base rates.
+ *
  * Last review: 2.1.337 -> 2.1.339 on 2026-12-07. Findings: none broken
  * by 2.1.339; one bug carried in from 2.1.337, fixed. No 2.1.338 (no
  * changelog entry, never installed).
@@ -6855,7 +6942,7 @@ import { probeBinaryVersion } from './util/exec-text';
  * `~/.claude.json` fix (we read-modify-write that file, never replace it), and
  * the VSCode screen-reader work.
  */
-export const REVIEWED_CLI_VERSION = '2.1.339';
+export const REVIEWED_CLI_VERSION = '2.1.340';
 
 // Mirrored in src/lib/api.ts; the renderer can't import from daemon/.
 export const CLI_REVIEW_REPO_DIR_SETTING_KEY = 'cli_review_repo_dir';
