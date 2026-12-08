@@ -5,6 +5,15 @@ All notable changes to OmniFex (formerly GreyChrist) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.76] — 2026-12-08
+
+### Added
+- The effort picker shows when your organization locks effort (`lockedEffortLevel`) or settings cap it (`maxEffortLevel`): the readout names the level that actually runs, and levels the CLI would override are disabled with a note saying why.
+- Git diff can compare branches from a clean tree, and opens on branch-vs-base when nothing is uncommitted.
+
+### Changed
+- Reviewed Claude Code 2.1.340 against OmniFex; no breaking changes found.
+
 ## [0.5.75] — 2026-12-08
 
 ### Fixed
