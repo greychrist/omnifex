@@ -188,14 +188,14 @@ export const GitBranchBadge: React.FC<GitBranchBadgeProps> = ({
                 })}
               </div>
             )}
-            {onViewChanges && dirty && (
+            {onViewChanges && (
               <button
                 type="button"
                 onClick={() => { setOpen(false); onViewChanges(); }}
                 className="mt-2 flex w-full items-center justify-center gap-1.5 rounded border px-2 py-1 text-[11px] text-foreground/90 hover:bg-accent"
               >
                 <GitCompare className="w-3 h-3" />
-                View changes
+                {dirty ? 'View changes' : 'Compare branches'}
               </button>
             )}
           </div>

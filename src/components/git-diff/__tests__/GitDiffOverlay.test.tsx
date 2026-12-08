@@ -205,6 +205,7 @@ describe('GitDiffOverlay', () => {
     it('starts on uncommitted changes and offers the default base first', async () => {
       getGitDefaultBase.mockResolvedValue('main');
       listGitBranches.mockResolvedValue(['feat', 'main', 'release']);
+      listGitChangedFiles.mockResolvedValue([f('src/a.ts')]);
       renderOverlay();
       await screen.findByRole('option', { name: 'Branch vs release' });
       expect(compareSelect().value).toBe('');
@@ -257,6 +258,26 @@ describe('GitDiffOverlay', () => {
       await waitFor(() => {
         expect(getGitFileDiff).toHaveBeenCalledWith('/p', 'src/b.ts', 3, { origPath: 'src/a.ts' });
       });
+    });
+
+    it('opens on the branch comparison when nothing is uncommitted', async () => {
+      getGitDefaultBase.mockResolvedValue('main');
+      listGitBranches.mockResolvedValue(['main']);
+      renderOverlay();
+      await waitFor(() => { expect(listGitChangedFiles).toHaveBeenCalledWith('/p', 'main'); });
+      expect(compareSelect().value).toBe('main');
+    });
+
+    it('stays on Uncommitted once chosen, even when it is empty', async () => {
+      getGitDefaultBase.mockResolvedValue('main');
+      listGitBranches.mockResolvedValue(['main']);
+      renderOverlay();
+      await waitFor(() => { expect(compareSelect().value).toBe('main'); });
+
+      fireEvent.change(compareSelect(), { target: { value: '' } });
+      await waitFor(() => { expect(listGitChangedFiles).toHaveBeenLastCalledWith('/p'); });
+      await new Promise((r) => setTimeout(r, 20));
+      expect(compareSelect().value).toBe('');
     });
 
     it('still offers the default base when the branch list fails', async () => {

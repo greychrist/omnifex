@@ -42,10 +42,13 @@ describe('GitBranchBadge — view changes', () => {
     expect(screen.queryByRole('button', { name: /view changes/i })).toBeNull();
   });
 
-  it('offers nothing when the working tree is clean', () => {
-    render(<GitBranchBadge {...base} counts={clean} onViewChanges={vi.fn()} />);
+  it('offers a branch comparison when the working tree is clean', () => {
+    const onViewChanges = vi.fn();
+    render(<GitBranchBadge {...base} counts={clean} onViewChanges={onViewChanges} />);
     openPopover();
     expect(screen.queryByRole('button', { name: /view changes/i })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /compare branches/i }));
+    expect(onViewChanges).toHaveBeenCalled();
   });
 });
 

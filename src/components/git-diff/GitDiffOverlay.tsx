@@ -49,6 +49,8 @@ export const GitDiffOverlay: React.FC<GitDiffOverlayProps> = ({
   const [branches, setBranches] = useState<string[]>([]);
   const [base, setBase] = useState<string | null>(null);
 
+  const baseSettled = useRef(false);
+
   const bodyRef = useRef<HTMLDivElement>(null);
   const treeSplit = useSplitWidth({
     storageKey: "omnifex.gitDiff.treeWidth",
@@ -68,6 +70,7 @@ export const GitDiffOverlay: React.FC<GitDiffOverlayProps> = ({
 
   useEffect(() => {
     let cancelled = false;
+    baseSettled.current = false;
     setBase(null);
     setDefaultBase(null);
     setBranches([]);
@@ -100,6 +103,14 @@ export const GitDiffOverlay: React.FC<GitDiffOverlayProps> = ({
       });
     return () => { cancelled = true; };
   }, [projectPath, base, refreshToken]);
+
+  useEffect(() => {
+    if (baseSettled.current || base !== null || files.state !== "ready") return;
+    if (files.value.length > 0) { baseSettled.current = true; return; }
+    if (defaultBase === null) return;
+    baseSettled.current = true;
+    setBase(defaultBase);
+  }, [files, defaultBase, base]);
 
   const selectedOrigPath = useMemo(
     () => listed.find((f) => f.path === selectedPath)?.origPath,
@@ -174,7 +185,10 @@ export const GitDiffOverlay: React.FC<GitDiffOverlayProps> = ({
           <select
             aria-label="Compare against"
             value={base ?? ""}
-            onChange={(e) => { setBase(e.target.value === "" ? null : e.target.value); }}
+            onChange={(e) => {
+              baseSettled.current = true;
+              setBase(e.target.value === "" ? null : e.target.value);
+            }}
             className="h-6 rounded border border-border bg-background px-1.5 text-[11px]"
           >
             <option value="">Uncommitted</option>
