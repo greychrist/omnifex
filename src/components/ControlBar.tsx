@@ -123,16 +123,20 @@ interface EffortPickerProps {
   levels?: EffortLevel[];
 }
 
-export function EffortPickerDropdown({ effort, onSelect, levels, bare = false }: { effort: EffortLevel; onSelect: (level: EffortLevel) => void; levels?: EffortLevel[]; bare?: boolean }) {
+export function EffortPickerDropdown({ effort, onSelect, levels, bare = false, isAllowed, note }: { effort: EffortLevel; onSelect: (level: EffortLevel) => void; levels?: EffortLevel[]; bare?: boolean; isAllowed?: (level: EffortLevel) => boolean; note?: string | null }) {
   const visible = visibleEffortLevels(levels);
   return (
     <div className={cn("flex flex-col gap-0.5", !bare && "w-72")}>
       {!bare && <div className={cn(POPOVER_SECTION, "mb-1")}>Effort</div>}
-      {visible.map((level) => (
+      {note && <div className={cn(POPOVER_OPTION_DETAIL, "px-2 pb-1")}>{note}</div>}
+      {visible.map((level) => {
+        const allowed = isAllowed ? isAllowed(level.id) : true;
+        return (
         <button
           key={level.id}
+          disabled={!allowed}
           onClick={() => { onSelect(level.id); }}
-          className={popoverOption(effort === level.id)}
+          className={cn(popoverOption(effort === level.id), !allowed && "opacity-40 cursor-not-allowed")}
         >
           <span className={cn("w-9 shrink-0 font-bold", level.color)}>
             {level.shortName}
@@ -142,7 +146,8 @@ export function EffortPickerDropdown({ effort, onSelect, levels, bare = false }:
             <div className={POPOVER_OPTION_DETAIL}>{level.description}</div>
           </div>
         </button>
-      ))}
+        );
+      })}
     </div>
   );
 }

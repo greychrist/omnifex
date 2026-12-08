@@ -5,7 +5,9 @@ import { Button } from "@/components/ui/button";
 import { Popover, FIELD_TRIGGER } from "@/components/ui/popover";
 import { ACCOUNT_DEFAULT_MARK, splitLatestModels } from "@/lib/modelCatalog";
 import { modelOwnColor, screenChartMode } from "@/lib/costChartPalette";
-import { EFFORT_LEVELS, EffortPickerDropdown, type EffortLevel } from "@/components/ControlBar";
+import { EffortPickerDropdown, type EffortLevel } from "@/components/ControlBar";
+import { NO_EFFORT_POLICY, effectiveEffort, effortAllowed, effortNameOf, effortPolicyNote } from "@/lib/effortPolicy";
+import type { EffortPolicy } from "@/lib/api";
 import { POPOVER_SECTION, POPOVER_OPTION_DETAIL, POPOVER_RULE, popoverOption } from "@/components/ui/popover-list";
 
 export interface Model {
@@ -39,6 +41,7 @@ interface ModelPickerDropdownProps {
   effort?: string;
   onEffortSelect?: (level: EffortLevel) => void;
   effortLevels?: EffortLevel[];
+  effortPolicy?: EffortPolicy;
   extras?: Model[];
   onRefresh?: () => void;
   refreshing?: boolean;
@@ -54,6 +57,7 @@ export function ModelPickerDropdown({
   effort,
   onEffortSelect,
   effortLevels,
+  effortPolicy = NO_EFFORT_POLICY,
   extras,
   onRefresh,
   refreshing,
@@ -72,6 +76,8 @@ export function ModelPickerDropdown({
           effort={effort as EffortLevel}
           levels={effortLevels}
           onSelect={(level) => { onEffortSelect(level); setPanel('models'); }}
+          isAllowed={(level) => effortAllowed(level, effortPolicy)}
+          note={effortPolicyNote(effortPolicy)}
           bare
         />
       </div>
@@ -100,7 +106,7 @@ export function ModelPickerDropdown({
       models={latest}
       selectedModel={selectedModel}
       onSelect={onSelect}
-      effortName={showEffort ? (EFFORT_LEVELS.find((l) => l.id === effort)?.name ?? effort) : null}
+      effortName={showEffort ? effortNameOf(effectiveEffort(effort as EffortLevel, effortPolicy).level) : null}
       onOpenEffort={showEffort ? () => { setPanel('effort'); } : null}
       onOpenMore={showMore ? () => { setPanel('more'); } : null}
       onRefresh={onRefresh ?? null}

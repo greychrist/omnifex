@@ -40,6 +40,7 @@ export interface Services {
     getHomeDirectory(): unknown;
     getSettings(opts?: unknown): unknown;
     getDefaultModel(opts?: unknown): unknown;
+    getEffortPolicy(configDir: string): unknown;
     saveSettings(settings: unknown, opts?: unknown): unknown;
     getSystemPrompt(opts?: unknown): unknown;
     saveSystemPrompt(prompt: unknown, opts?: unknown): unknown;
@@ -418,6 +419,11 @@ export function getHandlerMap(services: Services = {}): Record<string, HandlerFn
     get_claude_settings: wrapWith((p: Record<string, unknown>) => {
       const configDir = (p?.configDir ?? p?.config_dir) as string | undefined;
       return claude?.getSettings(configDir ? { configDir } : undefined) ?? null;
+    }),
+    get_effort_policy: wrapWith((p: Record<string, unknown>) => {
+      const configDir = (p?.configDir ?? p?.config_dir) as string | undefined;
+      if (!configDir) throw new Error('configDir is required');
+      return claude?.getEffortPolicy(configDir) ?? null;
     }),
     get_claude_default_model: wrapWith((p: Record<string, unknown>) => {
       const configDir = (p?.configDir ?? p?.config_dir) as string | undefined;

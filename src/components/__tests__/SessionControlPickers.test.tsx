@@ -6,7 +6,7 @@ import { ACCOUNT_DEFAULT_MARK } from '@/lib/modelCatalog';
 
 vi.mock('@/lib/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/api')>();
-  return { ...actual, api: { ...actual.api, listSupportedModels: vi.fn(async () => []), getClaudeSettings: vi.fn(async () => ({})) } };
+  return { ...actual, api: { ...actual.api, listSupportedModels: vi.fn(async () => []), getClaudeSettings: vi.fn(async () => ({})), getEffortPolicy: vi.fn(async () => ({ locked: null, max: null })) } };
 });
 
 afterEach(() => { cleanup(); });
@@ -96,6 +96,34 @@ describe('SessionControlPickers — status-bar readouts that open pickers', () =
     const { setEffort } = setup();
     fireEvent.click(within(item('model')).getByRole('button'));
     fireEvent.click(screen.getByRole('button', { name: /effort/i }));
+    fireEvent.click(screen.getByText('Low'));
+    expect(setEffort).toHaveBeenCalledWith('low');
+  });
+
+  it('shows the level an organization lock runs, and disables every pick', async () => {
+    const { api } = await import('@/lib/api');
+    vi.mocked(api.getEffortPolicy).mockResolvedValueOnce({ locked: 'medium', max: null });
+    const { setEffort } = setup({ configDir: '/cfg' });
+    await waitFor(() => { expect(within(item('model')).getByText('Medium')).toBeTruthy(); });
+    expect(within(item('model')).getByRole('button').getAttribute('title')).toContain('locked by your organization');
+    fireEvent.click(within(item('model')).getByRole('button'));
+    fireEvent.click(screen.getByRole('button', { name: /effort/i }));
+    expect(screen.getByText('Your organization locked effort at Medium.')).toBeTruthy();
+    fireEvent.click(screen.getByText('Low'));
+    expect(setEffort).not.toHaveBeenCalled();
+  });
+
+  it('shows a capped pick at the cap, and disables only the levels above it', async () => {
+    const { api } = await import('@/lib/api');
+    vi.mocked(api.getEffortPolicy).mockResolvedValueOnce({ locked: null, max: 'medium' });
+    const { setEffort } = setup({ configDir: '/cfg' });
+    await waitFor(() => { expect(within(item('model')).getByText('Medium')).toBeTruthy(); });
+    expect(within(item('model')).getByRole('button').getAttribute('title')).toContain('capped by settings');
+    fireEvent.click(within(item('model')).getByRole('button'));
+    fireEvent.click(screen.getByRole('button', { name: /effort/i }));
+    expect(screen.getByText('Settings cap effort at Medium.')).toBeTruthy();
+    fireEvent.click(screen.getByText('Extra High'));
+    expect(setEffort).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText('Low'));
     expect(setEffort).toHaveBeenCalledWith('low');
   });

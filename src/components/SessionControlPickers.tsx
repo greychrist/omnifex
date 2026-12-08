@@ -9,6 +9,7 @@ import { InlineDivider } from '@/components/ui/inline-divider';
 import { POPOVER_SECTION, popoverOption } from '@/components/ui/popover-list';
 import {
   EFFORT_LEVELS,
+  type EffortLevel,
   catalogEffortLevels,
   PERMISSION_MODES,
   PermissionPickerDropdown,
@@ -17,6 +18,7 @@ import {
 import { ModelPickerDropdown } from '@/components/ModelPicker';
 import { modelOwnColor, screenChartMode } from '@/lib/costChartPalette';
 import { useModelCatalog, pickModelOption, reconcileLiveModelName, extraModelOptions } from '@/lib/modelCatalog';
+import { effectiveEffort, useEffortPolicy } from '@/lib/effortPolicy';
 import { MODEL_OPTIONS, EFFORT_OPTIONS, PERMISSION_OPTIONS, type DropdownOption } from '@/lib/sessionDefaultOptions';
 
 function StatusBarPicker({
@@ -137,6 +139,7 @@ export function SessionControlPickers({
   checkingPermissions = 0,
 }: SessionControlPickersProps): React.JSX.Element {
   const { models, raw, refresh, refreshing } = useModelCatalog(engine === 'claude' ? configDir : undefined, activeDefaultModel, catalogRefreshKey);
+  const effortPolicy = useEffortPolicy(engine === 'claude' ? configDir : undefined);
 
   if (engine !== 'claude') {
     const labelOf = (opts: DropdownOption[], id: string) => opts.find((o) => o.id === id)?.label ?? id;
@@ -160,8 +163,10 @@ export function SessionControlPickers({
   const modelColorId = model === 'default' ? (activeDefaultModel ?? modelData.resolvedId ?? model) : model;
   const modelNameColor = modelOwnColor(modelColorId, screenChartMode()) ?? modelOwnColor(modelData.resolvedId ?? modelData.id, screenChartMode());
   const rawModel = raw.find((m) => m.value === model);
-  const effortData = EFFORT_LEVELS.find((l) => l.id === effort);
-  const effortName = effortData?.name ?? effort;
+  const runEffort = effectiveEffort(effort as EffortLevel, effortPolicy);
+  const effortData = EFFORT_LEVELS.find((l) => l.id === runEffort.level);
+  const effortName = effortData?.name ?? runEffort.level;
+  const effortWhy = runEffort.reason === 'locked' ? ' (locked by your organization)' : runEffort.reason === 'capped' ? ' (capped by settings)' : '';
   const normalizedMode = normalizePermissionMode(permissionMode);
   const modeData = PERMISSION_MODES.find((m) => m.id === normalizedMode) ?? PERMISSION_MODES[0];
   const checking = checkingPermissions > 0;
@@ -178,7 +183,7 @@ export function SessionControlPickers({
         value={modelName}
         valueStyle={modelNameColor ? { color: modelNameColor } : undefined}
         trailing={<span className={cn('opacity-80', effortData?.color)}>{effortName}</span>}
-        title={`Model: ${modelName} · Effort: ${effortName}`}
+        title={`Model: ${modelName} · Effort: ${effortName}${effortWhy}`}
         content={(close) => (
           <ModelPickerDropdown
             models={models}
@@ -186,6 +191,7 @@ export function SessionControlPickers({
             onSelect={(id) => { setModel(id); close(); }}
             effort={effort}
             effortLevels={catalogEffortLevels(rawModel)}
+            effortPolicy={effortPolicy}
             onEffortSelect={(level) => { setEffort(level); }}
             extras={extraModelOptions(models)}
             onRefresh={refresh}

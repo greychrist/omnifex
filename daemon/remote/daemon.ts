@@ -30,6 +30,7 @@ import { createClaudeCliEngine } from '../services/agents/claude-cli-engine';
 import { createCodexAuthService } from '../services/auth/codex-auth';
 import { createSessionsService } from '../services/sessions';
 import { createClaudeService } from '../services/claude';
+import { readEffortPolicy } from '../services/effort-policy';
 import { createUsageService } from '../services/usage';
 import { createRateLimitsService } from '../services/rate-limits';
 import { createUsageRunnerService } from '../services/usage-runner';
@@ -732,6 +733,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
       getHomeDirectory: () => claudeService.getHomeDirectory(),
       getSettings: (o?: ClaudeArg<'getClaudeSettings'>) => claudeService.getClaudeSettings(o),
       getDefaultModel: (o?: ClaudeArg<'getDefaultModel'>) => claudeService.getDefaultModel(o),
+      getEffortPolicy: (configDir: string) => readEffortPolicy(configDir),
       saveSettings: (settings: ClaudeArg<'saveClaudeSettings'>, o?: ClaudeArg<'saveClaudeSettings', 1>) => claudeService.saveClaudeSettings(settings, o),
       getSystemPrompt: (o?: ClaudeArg<'getSystemPrompt'>) => claudeService.getSystemPrompt(o),
       saveSystemPrompt: (prompt: string | null | undefined, o?: ClaudeArg<'saveSystemPrompt', 1>) => claudeService.saveSystemPrompt(typeof prompt === 'string' ? prompt : String(prompt ?? ''), o),

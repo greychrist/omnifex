@@ -967,6 +967,12 @@ export interface SessionModelInfo {
   supportedEffortLevels?: ('low' | 'medium' | 'high' | 'xhigh' | 'max')[];
 }
 
+/** Mirrors `EffortPolicy` in daemon/services/effort-policy.ts. */
+export interface EffortPolicy {
+  locked: 'low' | 'medium' | 'high' | 'xhigh' | 'max' | null;
+  max: 'low' | 'medium' | 'high' | 'xhigh' | 'max' | null;
+}
+
 /** Mirrors the backend `SearchHit` in daemon/services/brain/search.ts. */
 export interface BrainSearchHit {
   notePath: string;
@@ -1260,6 +1266,10 @@ export const api = {
       source: 'ANTHROPIC_MODEL' | 'ANTHROPIC_DEFAULT_MODEL' | 'settings' | 'none';
     }>("get_claude_default_model", params);
     return result ?? { model: null, source: 'none' };
+  },
+
+  async getEffortPolicy(configDir: string): Promise<EffortPolicy> {
+    return (await apiCall<EffortPolicy | null>("get_effort_policy", { configDir })) ?? { locked: null, max: null };
   },
 
   async getClaudeSettings(opts?: { projectPath?: string; configDir?: string }): Promise<ClaudeSettings> {
