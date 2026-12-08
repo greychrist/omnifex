@@ -126,8 +126,25 @@ describe('notarizeDmg', () => {
 describe('notarizeApp', () => {
   function deps() {
     const run = vi.fn((_cmd: string, _args: string[]) => '');
-    return { run, log: vi.fn() };
+    return { run, log: vi.fn(), remove: vi.fn((_path: string) => {}) };
   }
+
+  // One ~54 MB archive per release piled up in $TMPDIR before this.
+  it('removes the archive it submitted once the verdict is in', async () => {
+    const d = deps();
+    await notarizeApp('/out/OmniFex.app', '/tmp/notarize.zip', { keychainProfile: 'omnifex-notary' }, d);
+    expect(d.remove).toHaveBeenCalledWith('/tmp/notarize.zip');
+  });
+
+  it('removes the archive after a rejection too', async () => {
+    const d = deps();
+    d.run.mockImplementation((cmd: string, args: string[]) => {
+      if (cmd === 'xcrun' && args[0] === 'notarytool') throw new Error('Invalid');
+      return '';
+    });
+    await expect(notarizeApp('/out/OmniFex.app', '/tmp/n.zip', { keychainProfile: 'p' }, d)).rejects.toThrow('Invalid');
+    expect(d.remove).toHaveBeenCalledWith('/tmp/n.zip');
+  });
 
   // notarytool takes an archive, not a bundle; the ticket is stapled to the
   // bundle before the updater zip is made.

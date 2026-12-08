@@ -40,3 +40,8 @@ export function assertSameNodeAbi(buildNode: string, bundled: string = BUNDLED_N
     );
   }
 }
+
+/** Cached runtime folders a build no longer uses, so a version bump does not leave the old one behind. */
+export function staleNodeCaches(cached: readonly string[], bundled: string = BUNDLED_NODE_VERSION): string[] {
+  return cached.filter((v) => v !== bundled);
+}

@@ -412,6 +412,15 @@ export function loadSdk(cliVersion: string, sdkDir: string, fetch: boolean): Sdk
   return sdk.claudeCodeVersion === cliVersion ? sdk : `SDK at ${root} is for ${sdk.claudeCodeVersion}, not ${cliVersion}`;
 }
 
+/** Each review fetches ~6 MB of SDK per version; only the two it compares are worth keeping. */
+function pruneSdkCache(sdkDir: string, keep: string[]): void {
+  let names: string[];
+  try { names = fs.readdirSync(sdkDir); } catch { return; }
+  for (const name of names) {
+    if (/^\d+\.\d+\.\d+$/.test(name) && !keep.includes(name)) fs.rmSync(path.join(sdkDir, name), { recursive: true, force: true });
+  }
+}
+
 /** Changed lines of two typings files, doc comments included: where host obligations are written down. */
 export function typingsDiff(from: string, to: string): { added: string[]; removed: string[] } {
   const norm = (t: string) => t.split('\n')
@@ -633,6 +642,7 @@ export async function runReview({
     out.push('', `## Agent SDK typings ${from} -> ${to} (the stream-json contract and its doc comments)`);
     const fromSdk = loadSdk(from, sdkDir, fetchSdk);
     const sdk = loadSdk(to, sdkDir, fetchSdk);
+    pruneSdkCache(sdkDir, [from, to]);
     if (typeof sdk === 'string') {
       anchorsMissing.add('SDK typings');
       out.push(`- ${sdk}`);

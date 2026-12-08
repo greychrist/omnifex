@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { BUNDLED_NODE_VERSION, assertSameNodeAbi, expectedSha256, nodeDist } from '../../packaging/node-runtime';
+import { BUNDLED_NODE_VERSION, assertSameNodeAbi, expectedSha256, nodeDist, staleNodeCaches } from '../../packaging/node-runtime';
 
 describe('bundled node runtime', () => {
   it('is a patched 26.x', () => {
@@ -32,5 +32,16 @@ describe('bundled node runtime', () => {
   it('refuses to package when the build node and the bundled node differ in major', () => {
     expect(() => assertSameNodeAbi('v26.3.0', '26.12.1')).not.toThrow();
     expect(() => assertSameNodeAbi('v22.22.3', '26.12.1')).toThrow(/Node 26/);
+  });
+});
+
+describe('staleNodeCaches', () => {
+  // Each bump left the old ~141 MB runtime in .cache/node for good.
+  it('names every cached version except the bundled one', () => {
+    expect(staleNodeCaches(['26.12.1', '26.13.1', '25.0.0'], '26.13.1')).toEqual(['26.12.1', '25.0.0']);
+  });
+
+  it('names nothing when only the bundled version is cached', () => {
+    expect(staleNodeCaches(['26.13.1'], '26.13.1')).toEqual([]);
   });
 });

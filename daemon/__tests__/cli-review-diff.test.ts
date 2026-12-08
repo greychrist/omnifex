@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterAll } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -22,6 +22,14 @@ import {
 } from '../../scripts/cli-review-diff';
 
 const REPO = path.resolve(__dirname, '../..');
+
+const made: string[] = [];
+function mkTmp(): string {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cli-review-diff-'));
+  made.push(dir);
+  return dir;
+}
+afterAll(() => { for (const d of made) fs.rmSync(d, { recursive: true, force: true }); });
 
 function extractor(name: string) {
   const e = EXTRACTORS.find((x) => x.name === name);
@@ -244,7 +252,7 @@ describe('coverage', () => {
 
 describe('runReview', () => {
   function tmpVersions(files: Record<string, string>): string {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cli-review-diff-'));
+    const dir = mkTmp();
     for (const [name, body] of Object.entries(files)) fs.writeFileSync(path.join(dir, name), body);
     return dir;
   }
@@ -310,7 +318,7 @@ function compiledBundle(extra = ''): string {
 }
 
 function tmpDir(files: Record<string, string>): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cli-review-diff-'));
+  const dir = mkTmp();
   for (const [name, body] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
     fs.writeFileSync(path.join(dir, name), body);
@@ -395,6 +403,18 @@ describe('runReview on a compiled binary', () => {
     expect(cov).toMatch(/control subtypes we send that the binary lacks: \d+/);
     expect(cov).not.toMatch(/\* side_question/);
     expect(cov).not.toMatch(/\* rename_session/);
+  });
+
+  it('keeps only the two SDK packages a review reads', async () => {
+    const versions = tmpDir({ '1.0.0': fakeBundle(), '1.0.1': compiledBundle() });
+    const sdk = tmpDir({
+      ...sdkPackage('0.9.0', "export declare const HOOK_EVENTS: readonly [];\n", ''),
+      ...sdkPackage('1.0.0', "export declare const HOOK_EVENTS: readonly ['PreToolUse'];\n", ''),
+      ...sdkPackage('1.0.1', "export declare const HOOK_EVENTS: readonly ['PreToolUse'];\n", ''),
+      'notes.txt': 'not a version',
+    });
+    await runReview({ from: '1.0.0', to: '1.0.1', versionsDir: versions, repoRoot: REPO, sdkDir: sdk, configDirs: [], fetchSdk: false });
+    expect(fs.readdirSync(sdk).sort()).toEqual(['1.0.0', '1.0.1', 'notes.txt']);
   });
 
   it('fails loudly when the SDK typings for a compiled binary cannot be had', async () => {

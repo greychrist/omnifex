@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, afterAll } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -153,8 +153,11 @@ describe('createModInspector', () => {
 });
 
 describe('createValidateRunner', () => {
+  const made: string[] = [];
+  afterAll(() => { for (const d of made) fs.rmSync(d, { recursive: true, force: true }); });
   const stub = (body: string): string => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'omnifex-validate-'));
+    made.push(dir);
     const bin = path.join(dir, 'claude');
     fs.writeFileSync(bin, `#!/bin/sh\n${body}\n`, { mode: 0o755 });
     return bin;

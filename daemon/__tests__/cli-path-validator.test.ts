@@ -1,8 +1,16 @@
-import { describe, it, expect } from 'vitest';
-import { mkdtempSync, writeFileSync, chmodSync } from 'node:fs';
+import { describe, it, expect, afterAll } from 'vitest';
+import { mkdtempSync, writeFileSync, chmodSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { validateCliPath } from '../services/cli-path-validator';
+
+const made: string[] = [];
+function tmp(): string {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'cli-validate-'));
+  made.push(dir);
+  return dir;
+}
+afterAll(() => { for (const d of made) rmSync(d, { recursive: true, force: true }); });
 
 describe('validateCliPath', () => {
   it('returns ok for null/empty input', () => {
@@ -17,13 +25,13 @@ describe('validateCliPath', () => {
   });
 
   it('rejects a directory', () => {
-    const dir = mkdtempSync(path.join(os.tmpdir(), 'cli-validate-'));
+    const dir = tmp();
     const r = validateCliPath(dir);
     expect(r.ok).toBe(false);
   });
 
   it('rejects a non-executable regular file', () => {
-    const dir = mkdtempSync(path.join(os.tmpdir(), 'cli-validate-'));
+    const dir = tmp();
     const p = path.join(dir, 'notexec');
     writeFileSync(p, '#!/bin/sh\necho hi\n');
     chmodSync(p, 0o644);
@@ -32,7 +40,7 @@ describe('validateCliPath', () => {
   });
 
   it('accepts an executable file', () => {
-    const dir = mkdtempSync(path.join(os.tmpdir(), 'cli-validate-'));
+    const dir = tmp();
     const p = path.join(dir, 'iscool');
     writeFileSync(p, '#!/bin/sh\necho hi\n');
     chmodSync(p, 0o755);

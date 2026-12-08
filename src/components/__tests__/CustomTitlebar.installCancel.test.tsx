@@ -128,3 +128,58 @@ describe('CustomTitlebar — install wait cancelled', () => {
     expect(installUpdate.mock.calls[1][0]).toBe(ZIP);
   });
 });
+
+describe('CustomTitlebar — a newer release while one is downloaded', () => {
+  const ZIP_231 = '/tmp/omnifex-update/OmniFex-darwin-arm64-0.4.231.zip';
+  const release231 = {
+    available: true,
+    version: '0.4.231',
+    downloadUrl: 'https://github.com/greychrist/omnifex/releases/download/v0.4.231/x.zip',
+    assetName: 'OmniFex-darwin-arm64-0.4.231.zip',
+    releaseUrl: 'https://github.com/greychrist/omnifex/releases/tag/v0.4.231',
+  };
+
+  async function recheck() {
+    const trigger = () => document.querySelector<HTMLButtonElement>('[data-updates-trigger]')!;
+    fireEvent.click(trigger());
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    fireEvent.click(trigger());
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+  }
+
+  it('downloads the newest release in place of the one it holds, and installs that', async () => {
+    await toReady();
+    checkForUpdate.mockResolvedValue(release231);
+    downloadUpdate.mockResolvedValue(ZIP_231);
+    installUpdate.mockResolvedValue({ success: true });
+
+    await recheck();
+    await waitFor(() => { expect(downloadUpdate).toHaveBeenCalledTimes(2); });
+    expect(downloadUpdate.mock.calls[1][1]).toBe('OmniFex-darwin-arm64-0.4.231.zip');
+
+    await waitFor(() => { expect(installButton()).not.toBeNull(); });
+    fireEvent.click(installButton()!);
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    expect(installUpdate).toHaveBeenCalledWith(ZIP_231, '0.4.231', undefined);
+  });
+
+  it('keeps the download it holds when the check finds the same release', async () => {
+    await toReady();
+    await recheck();
+    await waitFor(() => { expect(installButton()).not.toBeNull(); });
+    expect(checkForUpdate.mock.calls.length).toBeGreaterThan(1);
+    expect(downloadUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  it('replaces a download whose install failed when a newer release appears', async () => {
+    await toReady();
+    installUpdate.mockRejectedValueOnce(new Error('NotWritable: cannot write /Applications'));
+    fireEvent.click(installButton()!);
+    await screen.findByText(/install failed/);
+
+    checkForUpdate.mockResolvedValue(release231);
+    downloadUpdate.mockResolvedValue(ZIP_231);
+    await recheck();
+    await waitFor(() => { expect(downloadUpdate).toHaveBeenCalledTimes(2); });
+  });
+});

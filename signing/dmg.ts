@@ -1,3 +1,5 @@
+import * as fs from 'node:fs';
+
 /**
  * A DMG is a fresh container with no signature of its own: it is signed, notarized and stapled
  * separately, or Gatekeeper rejects the thing a user double-clicks.
@@ -7,6 +9,8 @@ export interface NotarizeDmgDeps {
   /** Run a command to completion; return stdout, throw on non-zero exit. */
   run: (cmd: string, args: string[]) => string;
   log?: (message: string) => void;
+  /** Delete a file; defaults to fs.rmSync. */
+  remove?: (path: string) => void;
 }
 
 export interface NotarizeDmgOptions {
@@ -84,10 +88,14 @@ export async function notarizeApp(
   options: Pick<NotarizeDmgOptions, 'keychainProfile'>,
   deps: NotarizeDmgDeps,
 ): Promise<void> {
-  const { run, log } = deps;
+  const { run, log, remove = (p: string) => fs.rmSync(p, { force: true }) } = deps;
   run('ditto', ['-c', '-k', '--sequesterRsrc', '--keepParent', appPath, zipPath]);
   log?.('[signing] submitting the app to the notary service (this can take a while)');
-  run('xcrun', ['notarytool', 'submit', zipPath, '--keychain-profile', options.keychainProfile, '--wait']);
+  try {
+    run('xcrun', ['notarytool', 'submit', zipPath, '--keychain-profile', options.keychainProfile, '--wait']);
+  } finally {
+    remove(zipPath);
+  }
   log?.('[signing] stapling the notary ticket to the app');
   run('xcrun', ['stapler', 'staple', appPath]);
 }

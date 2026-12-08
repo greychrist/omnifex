@@ -16,7 +16,7 @@ import {
   signingOrder,
 } from '../packaging/app-bundle';
 import { collectModuleTree } from '../packaging/module-tree';
-import { BUNDLED_NODE_VERSION, assertSameNodeAbi, expectedSha256, nodeDist } from '../packaging/node-runtime';
+import { BUNDLED_NODE_VERSION, assertSameNodeAbi, expectedSha256, nodeDist, staleNodeCaches } from '../packaging/node-runtime';
 import { entitlementsFor, osxNotarizeConfig } from '../signing';
 import { developerIdIdentities, notarizeApp, notarizeDmg, pickSigningIdentity } from '../signing/dmg';
 
@@ -48,7 +48,11 @@ const swiftBin = path.join(run('swift', ['build', '-c', 'release', '--arch', 'ar
 
 async function bundledNode(): Promise<string> {
   const dist = nodeDist();
-  const cache = path.join(root, '.cache', 'node', BUNDLED_NODE_VERSION);
+  const cacheRoot = path.join(root, '.cache', 'node');
+  if (fs.existsSync(cacheRoot)) {
+    for (const v of staleNodeCaches(fs.readdirSync(cacheRoot))) fs.rmSync(path.join(cacheRoot, v), { recursive: true, force: true });
+  }
+  const cache = path.join(cacheRoot, BUNDLED_NODE_VERSION);
   const binary = path.join(cache, dist.binaryInTarball);
   if (fs.existsSync(binary)) return binary;
   fs.mkdirSync(cache, { recursive: true });

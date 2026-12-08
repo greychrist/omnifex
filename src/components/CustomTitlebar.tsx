@@ -18,6 +18,16 @@ const MIN_CHECK_SPIN_MS = 700;
 export const BACKGROUND_CHECK_MS = 60 * 60 * 1000;
 
 // Dev never downloads releases: every `npm start` window would offer to install one over itself.
+function isNewerVersion(a: string, b: string): boolean {
+  const pa = a.split('.').map(Number);
+  const pb = b.split('.').map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (d !== 0) return d > 0;
+  }
+  return false;
+}
+
 function autoDownloadEnabled(): boolean {
   return !import.meta.env.DEV;
 }
@@ -137,17 +147,20 @@ export const CustomTitlebar: React.FC<CustomTitlebarProps> = ({
     }
   }, []);
 
-  // Only from a state with nothing on disk to lose, or the hourly check drops every pending download.
+  // A download on disk is replaced only by a newer release, so two releases in a row install once, not twice.
   const checkForUpdate = useCallback(async () => {
     const before = updateStateRef.current;
     const replaceable = before.status === 'idle' || before.status === 'available'
       || (before.status === 'error' && before.failed === 'download');
-    if (!replaceable) return;
+    const held = before.status === 'ready' || (before.status === 'error' && before.failed === 'install');
+    if (!replaceable && !held) return;
     try {
       const info = await api.checkForUpdate();
       console.log(`[updater] checkForUpdate() result available=${String(!!info?.available)}`);
       if (updateStateRef.current !== before) return;
-      if (!info?.available) {
+      if (held) {
+        if (!info?.available || !isNewerVersion(info.version, before.version)) return;
+      } else if (!info?.available) {
         setUpdateState({ status: 'idle' });
         return;
       }
