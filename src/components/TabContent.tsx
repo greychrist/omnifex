@@ -24,6 +24,7 @@ import { promptForNewProjectFolder } from "@/lib/newProject";
 import { platform } from "@/lib/platform";
 import { getCachedProjects, setCachedProjects } from "@/lib/projectsCache";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Toast, ToastContainer } from "@/components/ui/toast";
 
 const AgentSession = lazy(() => import('@/components/AgentSession').then(m => ({ default: m.AgentSession })));
 const MCPManager = lazy(() => import('@/components/MCPManager').then(m => ({ default: m.MCPManager })));
@@ -38,10 +39,42 @@ interface TabPanelProps {
   isActive: boolean;
 }
 
+function projectNameOf(projectPath: string): string {
+  return projectPath.split('/').filter(Boolean).pop() ?? projectPath;
+}
+
+function describeDeleteResult(projectPath: string, result: { trashed: boolean; purgedAccounts: string[] }): string {
+  const name = projectNameOf(projectPath);
+  const accounts = result.purgedAccounts.join(', ');
+  const purged = result.purgedAccounts.length > 0;
+  if (result.trashed && purged) return `Deleted ${name}. The folder is in the Trash and its Claude Code history is gone (${accounts}).`;
+  if (result.trashed) return `Deleted ${name}. The folder is in the Trash; there was no Claude Code history left to delete.`;
+  if (purged) return `Deleted ${name}. Its folder was already gone; its Claude Code history is gone (${accounts}).`;
+  return `Deleted ${name}. Its folder was already gone, and there was no Claude Code history left to delete.`;
+}
+
+function isInsideOrSame(child: string, parent: string): boolean {
+  const root = parent.replace(/\/+$/, '');
+  return child === root || child.startsWith(`${root}/`);
+}
+
 const TabPanelImpl: React.FC<TabPanelProps> = ({ tab, isActive }) => {
   useRenderProfile('TabPanel');
-  const { updateTab } = useTabState();
+  const { tabs, updateTab } = useTabState();
+  const [notice, setNotice] = React.useState<string | null>(null);
+  const openChatPaths = React.useMemo(
+    () => tabs.flatMap((t) => {
+      const p = t.type === 'chat' ? (t.projectPath ?? t.initialProjectPath) : undefined;
+      return p ? [p] : [];
+    }),
+    [tabs],
+  );
+  const isProjectOpen = React.useCallback(
+    (project: Project) => openChatPaths.some((p) => isInsideOrSame(p, project.path)),
+    [openChatPaths],
+  );
   const [projects, setProjects] = React.useState<Project[]>(() => getCachedProjects() ?? []);
+  const [hiddenProjects, setHiddenProjects] = React.useState<Project[]>([]);
   // Until the first listProjects answers, an empty list means "unknown", not "none".
   const [projectsLoaded, setProjectsLoaded] = React.useState(false);
   const [selectedProject, setSelectedProject] = React.useState<Project | null>(null);
@@ -84,6 +117,11 @@ const TabPanelImpl: React.FC<TabPanelProps> = ({ tab, isActive }) => {
     } finally {
       setProjectsLoaded(true);
     }
+    try {
+      setHiddenProjects(await api.listHiddenProjects());
+    } catch (err) {
+      console.error('Failed to load hidden projects:', err);
+    }
   };
   
   const handleTogglePin = async (project: Project, pinned: boolean) => {
@@ -102,19 +140,47 @@ const TabPanelImpl: React.FC<TabPanelProps> = ({ tab, isActive }) => {
     }
   };
 
-  const handleRemoveProject = async (project: Project) => {
+  const handleHideProject = async (project: Project) => {
     const previous = projects;
     const remaining = projects.filter((p) => p.path !== project.path);
     setProjects(remaining);
     setCachedProjects(remaining);
     try {
       await api.setProjectHidden(project.path, true);
+      setHiddenProjects((prev) => [...prev.filter((p) => p.path !== project.path), { ...project, pinned: false }]);
     } catch (err) {
-      console.error('Failed to remove project:', err);
+      console.error('Failed to hide project:', err);
       setProjects(previous);
       setCachedProjects(previous);
       const msg = err instanceof Error ? err.message : String(err);
-      setError(`Failed to remove project: ${msg}`);
+      setError(`Failed to hide project: ${msg}`);
+    }
+  };
+
+  const handleUnhideProject = async (project: Project) => {
+    try {
+      await api.setProjectHidden(project.path, false);
+      await loadProjects();
+    } catch (err) {
+      console.error('Failed to unhide project:', err);
+      const msg = err instanceof Error ? err.message : String(err);
+      setError(`Failed to unhide project: ${msg}`);
+    }
+  };
+
+  const handleDeleteProject = async (project: Project) => {
+    try {
+      const result = await api.deleteProject(project.path);
+      setNotice(describeDeleteResult(project.path, result));
+      setProjects((prev) => {
+        const remaining = prev.filter((p) => p.path !== project.path);
+        setCachedProjects(remaining);
+        return remaining;
+      });
+    } catch (err) {
+      console.error('Failed to delete project:', err);
+      const msg = err instanceof Error ? err.message : String(err);
+      setError(`Failed to delete project: ${msg}`);
     }
   };
 
@@ -488,11 +554,25 @@ const TabPanelImpl: React.FC<TabPanelProps> = ({ tab, isActive }) => {
                       onNewProject={platform.isDesktop ? handleNewProject : undefined}
                       onQuickLaunch={fireAndLog('tab-content:project-quick-launch', handleQuickLaunch)}
                       onTogglePin={handleTogglePin}
-                      onRemove={handleRemoveProject}
+                      onHide={handleHideProject}
+                      onDelete={handleDeleteProject}
+                      hiddenProjects={hiddenProjects}
+                      onUnhide={handleUnhideProject}
+                      isProjectOpen={isProjectOpen}
                       onOpenSettings={fireAndLog('tab-content:project-settings', setSettingsProject)}
                       loading={!projectsLoaded}
                     />
                   </div>
+                  <ToastContainer>
+                    {notice && (
+                      <Toast
+                        message={notice}
+                        type="success"
+                        duration={8000}
+                        onDismiss={() => { setNotice(null); }}
+                      />
+                    )}
+                  </ToastContainer>
                 </div>
               )}
               {selectedProject && (

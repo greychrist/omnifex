@@ -35,7 +35,8 @@ export interface Services {
     getProjectSessions(projectId: string, projectPath?: string): unknown;
     loadSessionHistory(sessionId: string, projectId: string, projectPath?: string): unknown;
     deleteSession(sessionId: string, projectId: string, projectPath?: string): unknown;
-    deleteProject(args: { accountId: number; projectId: string }): unknown;
+    deleteProject(args: { projectPath: string }): unknown;
+    listHiddenProjects(): unknown;
     setProjectPinned(args: { projectPath: string; pinned: boolean }): unknown;
     setProjectHidden(args: { projectPath: string; hidden: boolean }): unknown;
     getHomeDirectory(): unknown;
@@ -402,13 +403,13 @@ export function getHandlerMap(services: Services = {}): Record<string, HandlerFn
     load_session_history: wrapWith((p: Record<string, unknown>) => claude?.loadSessionHistory((p?.sessionId ?? p?.session_id) as string, (p?.projectId ?? p?.project_id) as string, (p?.projectPath ?? p?.project_path) as string | undefined) ?? null),
     delete_session: wrapWith((p: Record<string, unknown>) => claude?.deleteSession((p?.sessionId ?? p?.session_id) as string, (p?.projectId ?? p?.project_id) as string, (p?.projectPath ?? p?.project_path) as string | undefined) ?? null),
     delete_project: wrapWith((p: Record<string, unknown>) => {
-      const accountId = Number(p?.accountId ?? p?.account_id);
-      const projectId = (p?.projectId ?? p?.project_id) as string;
-      if (!Number.isFinite(accountId)) {
-        throw new Error('delete_project: accountId is required');
+      const projectPath = (p?.projectPath ?? p?.project_path) as string;
+      if (!projectPath) {
+        throw new Error('delete_project: projectPath is required');
       }
-      return claude?.deleteProject({ accountId, projectId }) ?? null;
+      return claude?.deleteProject({ projectPath }) ?? null;
     }),
+    list_hidden_projects: wrap(() => claude?.listHiddenProjects() ?? null),
     set_project_pinned: wrapWith((p: Record<string, unknown>) => {
       const projectPath = (p?.projectPath ?? p?.project_path) as string;
       if (!projectPath) {

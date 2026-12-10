@@ -53,11 +53,12 @@ describe('api — channel + params mapping (table-driven)', () => {
       params: { sessionId: 's1', projectId: 'p1' },
     },
     {
-      label: 'deleteClaudeProject',
-      call: () => api.deleteClaudeProject({ accountId: 5, projectId: 'p1' }),
+      label: 'deleteProject',
+      call: () => api.deleteProject('/p'),
       channel: 'delete_project',
-      params: { accountId: 5, projectId: 'p1' },
+      params: { projectPath: '/p' },
     },
+    { label: 'listHiddenProjects', call: () => api.listHiddenProjects(), channel: 'list_hidden_projects', params: undefined },
     {
       label: 'getSystemPrompt',
       call: () => api.getSystemPrompt(),

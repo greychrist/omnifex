@@ -112,6 +112,7 @@ import { detectTailscaleIp, extraListenHosts, type ServerConfig } from './config
 import { createTailnetWatch } from './tailnet-watch';
 import { createAccountWatchers } from './account-watchers';
 import { createSessionLog } from './session-log';
+import { hasActiveSessionIn } from './open-sessions';
 import { createSessionBridge } from './bridge';
 import { createProjectRegistry } from './projects';
 import { buildRpcAllowlist } from './rpc-allowlist';
@@ -505,7 +506,11 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
   );
   sessionsRef = sessionsService;
 
-  const claudeService = createClaudeService(db, accountsService);
+  const claudeService = createClaudeService(db, accountsService, {
+    claudeBinary: () => claudeBinaryService.findBestBinary(),
+    hasOpenSession: (projectPath) =>
+      hasActiveSessionIn(sessionLog.list(), (id) => sessionsService.isActive(id), projectPath),
+  });
   const usageService = createUsageService(accountsService, loggingService);
   const modelPricingService = createModelPricingService(db);
   const sessionCostService = createSessionCostService({
@@ -731,6 +736,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
       deleteProject: (args) => claudeService.deleteProject(args),
       setProjectPinned: (args) => claudeService.setProjectPinned(args),
       setProjectHidden: (args) => claudeService.setProjectHidden(args),
+      listHiddenProjects: () => claudeService.listHiddenProjects(),
       getHomeDirectory: () => claudeService.getHomeDirectory(),
       getSettings: (o?: ClaudeArg<'getClaudeSettings'>) => claudeService.getClaudeSettings(o),
       getDefaultModel: (o?: ClaudeArg<'getDefaultModel'>) => claudeService.getDefaultModel(o),

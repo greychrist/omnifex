@@ -1,8 +1,9 @@
 import React, { useMemo, useState } from "react";
 import { motion } from "framer-motion";
-import { FolderOpen, Plus, ArrowUp, ArrowDown, ArrowUpDown, Zap, List, Pin, Settings, X } from "lucide-react";
+import { FolderOpen, Plus, ArrowUp, ArrowDown, ArrowUpDown, Zap, List, Pin, Settings, EyeOff, Eye, Trash2, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import {
   Dialog,
   DialogContent,
@@ -43,7 +44,11 @@ interface ProjectListProps {
   onQuickLaunch?: (project: Project) => void | Promise<void>;
   onTogglePin?: (project: Project, pinned: boolean) => void | Promise<void>;
   onOpenSettings?: (project: Project) => void | Promise<void>;
-  onRemove?: (project: Project) => void | Promise<void>;
+  onHide?: (project: Project) => void | Promise<void>;
+  onDelete?: (project: Project) => void | Promise<void>;
+  hiddenProjects?: Project[];
+  onUnhide?: (project: Project) => void | Promise<void>;
+  isProjectOpen?: (project: Project) => boolean;
   loading?: boolean;
   className?: string;
 }
@@ -77,11 +82,24 @@ export const ProjectList: React.FC<ProjectListProps> = ({
   onQuickLaunch,
   onTogglePin,
   onOpenSettings,
-  onRemove,
+  onHide,
+  onDelete,
+  hiddenProjects = [],
+  onUnhide,
+  isProjectOpen,
   loading = false,
   className,
 }) => {
-  const [pendingRemove, setPendingRemove] = useState<Project | null>(null);
+  const [pendingHide, setPendingHide] = useState<Project | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<Project | null>(null);
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [showHidden, setShowHidden] = useState(false);
+  const pendingDeleteName = pendingDelete ? getProjectName(pendingDelete.path) : '';
+  const pendingDeleteOpen = pendingDelete !== null && (isProjectOpen?.(pendingDelete) ?? false);
+  const closeDelete = () => {
+    setPendingDelete(null);
+    setDeleteConfirmText('');
+  };
   const [sortKey, setSortKey] = useState<SortKey>('lastActivity');
   const [sortDir, setSortDir] = useState<SortDir>('desc');
   const [accountFilter, setAccountFilter] = useState<string>('all');
@@ -154,6 +172,18 @@ export const ProjectList: React.FC<ProjectListProps> = ({
               </p>
             </div>
             <div className="flex items-center gap-2">
+              {onUnhide && hiddenProjects.length > 0 && (
+                <Button
+                  onClick={() => { setShowHidden(true); }}
+                  variant="ghost"
+                  size="default"
+                  className="flex items-center gap-2 text-muted-foreground"
+                  aria-label={`Hidden projects (${hiddenProjects.length})`}
+                >
+                  <EyeOff className="h-4 w-4" />
+                  Hidden projects ({hiddenProjects.length})
+                </Button>
+              )}
               {onNewProject && (
                 <motion.div
                   whileTap={{ scale: 0.97 }}
@@ -232,7 +262,7 @@ export const ProjectList: React.FC<ProjectListProps> = ({
               <thead className="sticky top-0 bg-card z-10">
                 <tr className="text-left text-[10px] uppercase tracking-wider text-muted-foreground border-b border-border/50">
                   <th className="w-12 px-2 py-2 font-medium">Pin</th>
-                  <th className="w-[152px] px-3 py-2 font-medium">Actions</th>
+                  <th className="w-[152px] px-3 py-2 font-medium">Open</th>
                   <th
                     className="w-full px-3 py-2 font-medium cursor-pointer hover:text-foreground select-none"
                     onClick={() => { toggleSort('name'); }}
@@ -252,7 +282,7 @@ export const ProjectList: React.FC<ProjectListProps> = ({
                   >
                     Last activity<SortIcon k="lastActivity" />
                   </th>
-                  <th className="w-20 px-3 py-2 font-medium">Settings</th>
+                  <th className="w-[132px] px-3 py-2 font-medium">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -332,22 +362,6 @@ export const ProjectList: React.FC<ProjectListProps> = ({
                               </Button>
                             </TooltipSimple>
                           )}
-                          {onRemove && (
-                            <TooltipSimple content="Remove from OmniFex — files stay on disk">
-                              <Button
-                                variant="outline"
-                                size="icon"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setPendingRemove(project);
-                                }}
-                                className="h-8 w-8 text-muted-foreground"
-                                aria-label="Remove from OmniFex"
-                              >
-                                <X className="h-3.5 w-3.5" />
-                              </Button>
-                            </TooltipSimple>
-                          )}
                         </div>
                       </td>
                       <td className="px-3 py-2 font-medium">
@@ -370,6 +384,17 @@ export const ProjectList: React.FC<ProjectListProps> = ({
                             >
                               {getDisplayPath(project.path)}
                             </div>
+                            {!project.path_exists && (
+                              <TooltipSimple content="This folder no longer exists on disk. Its Claude history is still here.">
+                                <span
+                                  data-folder-missing
+                                  className="mt-1 inline-flex items-center gap-1 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-600 dark:text-amber-400"
+                                >
+                                  <AlertTriangle className="h-3 w-3" />
+                                  Folder missing
+                                </span>
+                              </TooltipSimple>
+                            )}
                           </div>
                         </div>
                       </td>
@@ -389,22 +414,56 @@ export const ProjectList: React.FC<ProjectListProps> = ({
                         {lastActivity ? formatRelativeTime(lastActivity) : '—'}
                       </td>
                       <td className="px-3 py-2 align-top">
-                        {onOpenSettings && (
-                          <TooltipSimple content="Project settings — CLAUDE.md and hooks">
-                            <Button
-                              variant="outline"
-                              size="icon"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                void onOpenSettings(project);
-                              }}
-                              className="h-8 w-8 text-muted-foreground"
-                              aria-label="Project settings"
-                            >
-                              <Settings className="h-3.5 w-3.5" />
-                            </Button>
-                          </TooltipSimple>
-                        )}
+                        <div className="flex items-center gap-1.5">
+                          {onOpenSettings && (
+                            <TooltipSimple content="Project settings — CLAUDE.md and hooks">
+                              <Button
+                                variant="outline"
+                                size="icon"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  void onOpenSettings(project);
+                                }}
+                                className="h-8 w-8 text-muted-foreground"
+                                aria-label="Project settings"
+                              >
+                                <Settings className="h-3.5 w-3.5" />
+                              </Button>
+                            </TooltipSimple>
+                          )}
+                          {onHide && (
+                            <TooltipSimple content="Hide from this list — nothing is deleted">
+                              <Button
+                                variant="outline"
+                                size="icon"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setPendingHide(project);
+                                }}
+                                className="h-8 w-8 text-muted-foreground"
+                                aria-label="Hide project"
+                              >
+                                <EyeOff className="h-3.5 w-3.5" />
+                              </Button>
+                            </TooltipSimple>
+                          )}
+                          {onDelete && (
+                            <TooltipSimple content="Delete the folder and its Claude history">
+                              <Button
+                                variant="outline"
+                                size="icon"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setPendingDelete(project);
+                                }}
+                                className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                                aria-label="Delete project"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            </TooltipSimple>
+                          )}
+                        </div>
                       </td>
                     </motion.tr>
                   );
@@ -443,35 +502,159 @@ export const ProjectList: React.FC<ProjectListProps> = ({
       </div>
     </div>
     <Dialog
-      open={pendingRemove !== null}
-      onOpenChange={(open) => { if (!open) setPendingRemove(null); }}
+      open={pendingHide !== null}
+      onOpenChange={(open) => { if (!open) setPendingHide(null); }}
     >
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>
-            Remove {pendingRemove ? getProjectName(pendingRemove.path) : 'project'} from OmniFex?
+          <DialogTitle className="flex items-center gap-2">
+            <EyeOff className="h-4 w-4 text-muted-foreground" />
+            Hide {pendingHide ? getProjectName(pendingHide.path) : 'project'}?
           </DialogTitle>
           <DialogDescription>
-            It leaves the Projects list only. The folder and its session
-            history files stay on disk. Use Open Project on the folder to
-            bring it back.
+            This is non-destructive. The project leaves this list, and
+            nothing is deleted: the folder and its Claude Code history stay
+            exactly as they are. A pinned project is unpinned.
           </DialogDescription>
         </DialogHeader>
+        <p className="text-sm text-muted-foreground">
+          To bring it back, use <span className="font-medium text-foreground">Hidden projects</span> at
+          the top of the Projects page, or open or add the folder again.
+        </p>
         <DialogFooter>
-          <Button variant="outline" onClick={() => { setPendingRemove(null); }}>
+          <Button variant="outline" onClick={() => { setPendingHide(null); }}>
+            Cancel
+          </Button>
+          <Button
+            onClick={() => {
+              const project = pendingHide;
+              setPendingHide(null);
+              if (project && onHide) void onHide(project);
+            }}
+          >
+            Hide project
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+    <Dialog
+      open={pendingDelete !== null}
+      onOpenChange={(open) => { if (!open) closeDelete(); }}
+    >
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 text-destructive">
+            <AlertTriangle className="h-5 w-5" />
+            Delete {pendingDeleteName || 'project'}?
+          </DialogTitle>
+          <DialogDescription className="font-medium text-destructive">
+            This is destructive and cannot be undone.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3 text-sm">
+          <ul className="list-disc space-y-2 pl-5">
+            <li>
+              {pendingDelete?.path_exists === false ? (
+                <>The project folder is already gone from disk, so there is nothing to move.</>
+              ) : (
+                <>
+                  The project folder{' '}
+                  <span className="break-all font-mono text-xs">{pendingDelete?.path}</span>{' '}
+                  and everything in it moves to the macOS Trash. Once the Trash is
+                  emptied, it is gone.
+                </>
+              )}
+            </li>
+            <li>
+              All Claude Code history for this project is <span className="font-semibold">permanently deleted</span>,
+              on every account: sessions and transcripts, file edit history, tasks,
+              project memory, its saved settings and trust, and the prompts typed
+              there. The Trash does not keep any of it.
+            </li>
+            <li>It leaves the Projects list.</li>
+          </ul>
+          <p className="text-muted-foreground">
+            Only want it off the list? Cancel and use Hide instead — that deletes nothing.
+          </p>
+          {pendingDeleteOpen ? (
+            <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-amber-700 dark:text-amber-300">
+              {pendingDeleteName} has an open session. Close its session tabs first, then delete it.
+            </p>
+          ) : (
+            <div className="space-y-1.5">
+              <label htmlFor="delete-project-confirm" className="text-xs font-medium">
+                Type {pendingDeleteName} to confirm
+              </label>
+              <Input
+                id="delete-project-confirm"
+                value={deleteConfirmText}
+                onChange={(e) => { setDeleteConfirmText(e.target.value); }}
+                autoComplete="off"
+                spellCheck={false}
+              />
+            </div>
+          )}
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={closeDelete}>
             Cancel
           </Button>
           <Button
             variant="destructive"
+            disabled={pendingDeleteOpen || deleteConfirmText !== pendingDeleteName}
             onClick={() => {
-              const project = pendingRemove;
-              setPendingRemove(null);
-              if (project && onRemove) void onRemove(project);
+              const project = pendingDelete;
+              closeDelete();
+              if (project && onDelete) void onDelete(project);
             }}
           >
-            Remove
+            <Trash2 className="h-4 w-4" />
+            Delete forever
           </Button>
         </DialogFooter>
+      </DialogContent>
+    </Dialog>
+    <Dialog open={showHidden} onOpenChange={setShowHidden}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Hidden projects</DialogTitle>
+          <DialogDescription>
+            Hidden projects keep their folders and Claude Code history. Unhide one
+            to put it back on the Projects list.
+          </DialogDescription>
+        </DialogHeader>
+        {hiddenProjects.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Nothing is hidden.</p>
+        ) : (
+          <ul className="max-h-[50vh] divide-y divide-border/40 overflow-y-auto">
+            {hiddenProjects.map((project) => (
+              <li key={project.path} className="flex items-center gap-3 py-2">
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm font-medium">{getProjectName(project.path)}</div>
+                  <div className="break-all font-mono text-[11px] text-muted-foreground/70">
+                    {getDisplayPath(project.path)}
+                  </div>
+                  {!project.path_exists && (
+                    <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-medium text-amber-600 dark:text-amber-400">
+                      <AlertTriangle className="h-3 w-3" />
+                      Folder missing
+                    </span>
+                  )}
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="shrink-0 gap-1.5"
+                  aria-label={`Unhide ${getProjectName(project.path)}`}
+                  onClick={() => { if (onUnhide) void onUnhide(project); }}
+                >
+                  <Eye className="h-3.5 w-3.5" />
+                  Unhide
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
       </DialogContent>
     </Dialog>
     </TooltipProvider>
