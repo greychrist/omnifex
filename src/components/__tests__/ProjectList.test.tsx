@@ -569,3 +569,44 @@ describe('ProjectList — first load', () => {
     expect(screen.queryByTestId('project-list-skeleton')).toBeNull();
   });
 });
+
+describe('ProjectList — remove from OmniFex', () => {
+  const bravo = makeProject({ id: 'b', path: '/repos/bravo' });
+
+  it('hides the remove action when no onRemove is given', () => {
+    render(<ProjectList projects={[bravo]} onProjectClick={() => {}} />);
+    expect(screen.queryByLabelText('Remove from OmniFex')).toBeNull();
+  });
+
+  it('asks first, says the files stay, and removes only on confirm', () => {
+    const onRemove = vi.fn();
+    render(<ProjectList projects={[bravo]} onProjectClick={() => {}} onRemove={onRemove} />);
+
+    fireEvent.click(screen.getByLabelText('Remove from OmniFex'));
+    expect(onRemove).not.toHaveBeenCalled();
+    expect(screen.getByText(/files stay on disk/i)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    expect(onRemove).toHaveBeenCalledTimes(1);
+    expect(onRemove.mock.calls[0][0].path).toBe('/repos/bravo');
+  });
+
+  it('does nothing when the confirmation is cancelled', () => {
+    const onRemove = vi.fn();
+    render(<ProjectList projects={[bravo]} onProjectClick={() => {}} onRemove={onRemove} />);
+
+    fireEvent.click(screen.getByLabelText('Remove from OmniFex'));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onRemove).not.toHaveBeenCalled();
+  });
+
+  it('closes on Escape without removing', () => {
+    const onRemove = vi.fn();
+    render(<ProjectList projects={[bravo]} onProjectClick={() => {}} onRemove={onRemove} />);
+
+    fireEvent.click(screen.getByLabelText('Remove from OmniFex'));
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(onRemove).not.toHaveBeenCalled();
+  });
+});

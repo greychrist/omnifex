@@ -730,6 +730,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
       deleteSession: (sessionId, projectId, projectPath) => claudeService.deleteSession(sessionId, projectId, projectPath),
       deleteProject: (args) => claudeService.deleteProject(args),
       setProjectPinned: (args) => claudeService.setProjectPinned(args),
+      setProjectHidden: (args) => claudeService.setProjectHidden(args),
       getHomeDirectory: () => claudeService.getHomeDirectory(),
       getSettings: (o?: ClaudeArg<'getClaudeSettings'>) => claudeService.getClaudeSettings(o),
       getDefaultModel: (o?: ClaudeArg<'getDefaultModel'>) => claudeService.getDefaultModel(o),

@@ -26,13 +26,19 @@ vi.mock('@/lib/api', () => ({
     getProjectSessions: vi.fn(() => new Promise((r) => { resolveSessions = r; })),
     resolveAccountForProject: vi.fn(async () => ({ claude: null, codex: null })),
     stopSession: vi.fn(async () => {}),
+    setProjectHidden: vi.fn(async () => {}),
   },
 }));
 
 vi.mock('@/components/ProjectList', () => ({
-  ProjectList: ({ projects, onProjectClick }: { projects: typeof project[]; onProjectClick: (p: typeof project) => void }) => (
+  ProjectList: ({ projects, onProjectClick, onRemove }: { projects: typeof project[]; onProjectClick: (p: typeof project) => void; onRemove?: (p: typeof project) => void }) => (
     <div data-testid="project-list">
-      {projects.map((p) => <button key={p.id} onClick={() => { onProjectClick(p); }}>{p.path}</button>)}
+      {projects.map((p) => (
+        <div key={p.id}>
+          <button onClick={() => { onProjectClick(p); }}>{p.path}</button>
+          <button onClick={() => { onRemove?.(p); }}>remove {p.path}</button>
+        </div>
+      ))}
     </div>
   ),
 }));
@@ -48,7 +54,7 @@ vi.mock('@/hooks/useCodexAuthStatus', () => ({ useCodexAuthStatus: () => null })
 
 import { TabContent } from '../TabContent';
 import { api } from '@/lib/api';
-import { __resetProjectsCacheForTests } from '@/lib/projectsCache';
+import { __resetProjectsCacheForTests, getCachedProjects } from '@/lib/projectsCache';
 
 function mount() {
   // No TooltipProvider: the app mounts none above TabContent either.
@@ -95,5 +101,25 @@ describe('TabContent — projects tab', () => {
     mount();
     expect(screen.getByText('/repo/alpha')).toBeTruthy();
     activeTabId = 't1';
+  });
+
+  it('removing a project hides it from the list and the cache, and asks the daemon to hide it', async () => {
+    tabs = [projectsTab()];
+    mount();
+    fireEvent.click(await screen.findByText('remove /repo/alpha'));
+    expect(api.setProjectHidden).toHaveBeenCalledWith('/repo/alpha', true);
+    expect(screen.queryByText('/repo/alpha')).toBeNull();
+    expect(getCachedProjects()?.some((p) => p.path === '/repo/alpha')).toBe(false);
+  });
+
+  it('puts the project back and says so when removing it fails', async () => {
+    tabs = [projectsTab()];
+    vi.mocked(api.setProjectHidden).mockRejectedValueOnce(new Error('db locked'));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    mount();
+    const remove = await screen.findByText('remove /repo/alpha');
+    await act(async () => { fireEvent.click(remove); });
+    expect(await screen.findByText('/repo/alpha')).toBeTruthy();
+    expect(screen.getByText(/Failed to remove project: db locked/)).toBeTruthy();
   });
 });

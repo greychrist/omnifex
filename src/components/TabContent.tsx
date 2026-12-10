@@ -102,6 +102,22 @@ const TabPanelImpl: React.FC<TabPanelProps> = ({ tab, isActive }) => {
     }
   };
 
+  const handleRemoveProject = async (project: Project) => {
+    const previous = projects;
+    const remaining = projects.filter((p) => p.path !== project.path);
+    setProjects(remaining);
+    setCachedProjects(remaining);
+    try {
+      await api.setProjectHidden(project.path, true);
+    } catch (err) {
+      console.error('Failed to remove project:', err);
+      setProjects(previous);
+      setCachedProjects(previous);
+      const msg = err instanceof Error ? err.message : String(err);
+      setError(`Failed to remove project: ${msg}`);
+    }
+  };
+
   const handleProjectClick = async (project: Project) => {
     sessionsRequestRef.current = project.id;
     setError(null);
@@ -472,6 +488,7 @@ const TabPanelImpl: React.FC<TabPanelProps> = ({ tab, isActive }) => {
                       onNewProject={platform.isDesktop ? handleNewProject : undefined}
                       onQuickLaunch={fireAndLog('tab-content:project-quick-launch', handleQuickLaunch)}
                       onTogglePin={handleTogglePin}
+                      onRemove={handleRemoveProject}
                       onOpenSettings={fireAndLog('tab-content:project-settings', setSettingsProject)}
                       loading={!projectsLoaded}
                     />

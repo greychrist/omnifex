@@ -1213,6 +1213,10 @@ export const api = {
     }
   },
 
+  async setProjectHidden(projectPath: string, hidden: boolean): Promise<void> {
+    await apiCall<null>('set_project_hidden', { projectPath, hidden });
+  },
+
   async createProject(path: string): Promise<Project> {
     try {
       return await apiCall<Project>('create_project', { path });

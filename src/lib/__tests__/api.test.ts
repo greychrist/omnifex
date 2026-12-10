@@ -27,6 +27,7 @@ describe('api — channel + params mapping (table-driven)', () => {
   }[] = [
     { label: 'listProjects', call: () => api.listProjects(), channel: 'list_projects', params: undefined },
     { label: 'createProject', call: () => api.createProject('/p'), channel: 'create_project', params: { path: '/p' } },
+    { label: 'setProjectHidden', call: () => api.setProjectHidden('/p', true), channel: 'set_project_hidden', params: { projectPath: '/p', hidden: true } },
     {
       label: 'respondPermission names the request it answers',
       call: () => api.respondPermission('tab-A', 'req-2', 'deny'),

@@ -1,8 +1,16 @@
 import React, { useMemo, useState } from "react";
 import { motion } from "framer-motion";
-import { FolderOpen, Plus, ArrowUp, ArrowDown, ArrowUpDown, Zap, List, Pin, Settings } from "lucide-react";
+import { FolderOpen, Plus, ArrowUp, ArrowDown, ArrowUpDown, Zap, List, Pin, Settings, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { TooltipProvider, TooltipSimple } from "@/components/ui/tooltip-modern";
 import type { Project } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -35,6 +43,7 @@ interface ProjectListProps {
   onQuickLaunch?: (project: Project) => void | Promise<void>;
   onTogglePin?: (project: Project, pinned: boolean) => void | Promise<void>;
   onOpenSettings?: (project: Project) => void | Promise<void>;
+  onRemove?: (project: Project) => void | Promise<void>;
   loading?: boolean;
   className?: string;
 }
@@ -68,9 +77,11 @@ export const ProjectList: React.FC<ProjectListProps> = ({
   onQuickLaunch,
   onTogglePin,
   onOpenSettings,
+  onRemove,
   loading = false,
   className,
 }) => {
+  const [pendingRemove, setPendingRemove] = useState<Project | null>(null);
   const [sortKey, setSortKey] = useState<SortKey>('lastActivity');
   const [sortDir, setSortDir] = useState<SortDir>('desc');
   const [accountFilter, setAccountFilter] = useState<string>('all');
@@ -362,6 +373,7 @@ export const ProjectList: React.FC<ProjectListProps> = ({
                         {lastActivity ? formatRelativeTime(lastActivity) : '—'}
                       </td>
                       <td className="px-3 py-2 align-top">
+                        <div className="flex items-center gap-1">
                         {onOpenSettings && (
                           <TooltipSimple content="Project settings — CLAUDE.md and hooks">
                             <Button
@@ -378,6 +390,23 @@ export const ProjectList: React.FC<ProjectListProps> = ({
                             </Button>
                           </TooltipSimple>
                         )}
+                        {onRemove && (
+                          <TooltipSimple content="Remove from OmniFex — files stay on disk">
+                            <Button
+                              variant="outline"
+                              size="icon"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setPendingRemove(project);
+                              }}
+                              className="h-8 w-8 text-muted-foreground"
+                              aria-label="Remove from OmniFex"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </Button>
+                          </TooltipSimple>
+                        )}
+                        </div>
                       </td>
                     </motion.tr>
                   );
@@ -415,6 +444,38 @@ export const ProjectList: React.FC<ProjectListProps> = ({
         </div>
       </div>
     </div>
+    <Dialog
+      open={pendingRemove !== null}
+      onOpenChange={(open) => { if (!open) setPendingRemove(null); }}
+    >
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>
+            Remove {pendingRemove ? getProjectName(pendingRemove.path) : 'project'} from OmniFex?
+          </DialogTitle>
+          <DialogDescription>
+            It leaves the Projects list only. The folder and its session
+            history files stay on disk. Use Open Project on the folder to
+            bring it back.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => { setPendingRemove(null); }}>
+            Cancel
+          </Button>
+          <Button
+            variant="destructive"
+            onClick={() => {
+              const project = pendingRemove;
+              setPendingRemove(null);
+              if (project && onRemove) void onRemove(project);
+            }}
+          >
+            Remove
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
     </TooltipProvider>
   );
 };

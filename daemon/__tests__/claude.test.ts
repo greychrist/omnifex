@@ -160,6 +160,22 @@ describe('claude service', () => {
       expect((await service.listProjects()).find((p) => p.id === projectId)?.pinned).toBe(false);
     });
 
+    it('setProjectHidden removes the project from listProjects without touching its files', async () => {
+      const configDir = path.join(tmpDir, '.claude-hide');
+      const projectDir = path.join(configDir, 'projects', '-home-user-hide');
+      fs.mkdirSync(projectDir, { recursive: true });
+      const sessionFile = path.join(projectDir, 'sess.jsonl');
+      fs.writeFileSync(sessionFile, JSON.stringify({ type: 'user', cwd: '/home/user/hide' }) + '\n');
+      accounts.createAccount({ name: 'Test', configDir });
+
+      service.setProjectHidden({ projectPath: '/home/user/hide', hidden: true });
+      expect((await service.listProjects()).some((p) => p.path === '/home/user/hide')).toBe(false);
+      expect(fs.existsSync(sessionFile)).toBe(true);
+
+      service.setProjectHidden({ projectPath: '/home/user/hide', hidden: false });
+      expect((await service.listProjects()).some((p) => p.path === '/home/user/hide')).toBe(true);
+    });
+
     it('deleting a project drops its pin, so a same-path project is not born pinned', async () => {
       const configDir = path.join(tmpDir, '.claude-delpin');
       const projectId = '-home-user-delpin';
@@ -709,6 +725,23 @@ describe('claude service', () => {
       // underscore, so the two forms differ here.
       expect(project.id).toBe(projectPath.replace(/[^a-zA-Z0-9]/g, '-'));
       expect(fs.existsSync(path.join(configDir, 'projects', project.id))).toBe(true);
+    });
+
+    it('brings a removed project back when its folder is opened again', async () => {
+      const configDir = path.join(tmpDir, '.claude-readd');
+      fs.mkdirSync(configDir, { recursive: true });
+      const account = accounts.createAccount({ name: 'Test', configDir });
+      accounts.addPathRule(account.id, tmpDir);
+      const projectPath = path.join(tmpDir, 'readd');
+      const projectDir = path.join(configDir, 'projects', projectPath.replace(/[^a-zA-Z0-9]/g, '-'));
+      fs.mkdirSync(projectDir, { recursive: true });
+      fs.writeFileSync(path.join(projectDir, 'sess.jsonl'), JSON.stringify({ type: 'user', cwd: projectPath }) + '\n');
+
+      service.setProjectHidden({ projectPath, hidden: true });
+      expect((await service.listProjects()).some((p) => p.path === projectPath)).toBe(false);
+
+      service.createProject(projectPath);
+      expect((await service.listProjects()).some((p) => p.path === projectPath)).toBe(true);
     });
 
     it('throws when no account resolves for the project', () => {

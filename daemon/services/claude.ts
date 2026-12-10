@@ -4,6 +4,7 @@ import path from 'node:path';
 import type { Database } from './database';
 import type { AccountsService } from './accounts';
 import { createProjectPinsService } from './project-pins';
+import { createHiddenProjectsService } from './hidden-projects';
 import { encodeProjectId, recoverProjectPath, recoverProjectPathAsync } from './project-paths';
 import { buildClaudeEnv } from './util/claude-env';
 import { isRequestReplayLine } from './util/request-replay';
@@ -87,6 +88,7 @@ export interface ClaudeService {
 
   listProjects(): Promise<Project[]>;
   setProjectPinned(args: { projectPath: string; pinned: boolean }): void;
+  setProjectHidden(args: { projectPath: string; hidden: boolean }): void;
   createProject(projectPath: string): Project;
   getProjectSessions(projectId: string, projectPath?: string): Promise<Session[]>;
   warmSessionMetadata(): Promise<{ files: number }>;
@@ -242,6 +244,7 @@ function claudeOnPath(): string | null {
 
 export function createClaudeService(db: Database, accounts: AccountsService): ClaudeService {
   const pins = createProjectPinsService(db);
+  const hidden = createHiddenProjectsService(db);
   const sessionMetadata = createSessionMetadataCache(createSqliteSessionMetadataStore(db));
 
   /** Must mirror the CLI's precedence: ANTHROPIC_MODEL > ANTHROPIC_DEFAULT_MODEL > settings.json `model` (every spawn inherits process.env). */
@@ -284,6 +287,8 @@ export function createClaudeService(db: Database, accounts: AccountsService): Cl
     }
     const configDir = account.config_dir;
 
+    hidden.setHidden(projectPath, false);
+
     const projectDir = path.join(configDir, 'projects', projectId);
     fs.mkdirSync(projectDir, { recursive: true });
 
@@ -304,6 +309,7 @@ export function createClaudeService(db: Database, accounts: AccountsService): Cl
     const seenIds = new Set<string>();
 
     const pinnedPaths = new Set(pins.list());
+    const hiddenPaths = new Set(hidden.list());
 
     const accountList = accounts.listAccounts();
 
@@ -387,7 +393,8 @@ export function createClaudeService(db: Database, accounts: AccountsService): Cl
       }
     }
 
-    const projects = [...byPath.values()];
+    // After the merge: a folder's path is final only once all its encoded dirs are folded in.
+    const projects = [...byPath.values()].filter((p) => !hiddenPaths.has(p.path));
 
     projects.sort((a, b) => {
       const aTime = a.most_recent_session ?? 0;
@@ -400,6 +407,10 @@ export function createClaudeService(db: Database, accounts: AccountsService): Cl
 
   function setProjectPinned(args: { projectPath: string; pinned: boolean }): void {
     pins.setPinned(args.projectPath, args.pinned);
+  }
+
+  function setProjectHidden(args: { projectPath: string; hidden: boolean }): void {
+    hidden.setHidden(args.projectPath, args.hidden);
   }
 
   async function warmSessionMetadata(): Promise<{ files: number }> {
@@ -887,6 +898,7 @@ export function createClaudeService(db: Database, accounts: AccountsService): Cl
     getDefaultModel,
     listProjects,
     setProjectPinned,
+    setProjectHidden,
     createProject,
     getProjectSessions,
     warmSessionMetadata,
