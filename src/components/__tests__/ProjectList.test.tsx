@@ -578,6 +578,13 @@ describe('ProjectList — remove from OmniFex', () => {
     expect(screen.queryByLabelText('Remove from OmniFex')).toBeNull();
   });
 
+  it('sits in the Actions column, after Launch', () => {
+    render(<ProjectList projects={[bravo]} onProjectClick={() => {}} onQuickLaunch={() => {}} onRemove={() => {}} />);
+    const cell = screen.getByLabelText('Remove from OmniFex').closest('td');
+    const buttons = Array.from(cell?.querySelectorAll('button') ?? []).map((b) => b.getAttribute('aria-label'));
+    expect(buttons).toEqual(['Sessions (0)', 'Launch', 'Remove from OmniFex']);
+  });
+
   it('asks first, says the files stay, and removes only on confirm', () => {
     const onRemove = vi.fn();
     render(<ProjectList projects={[bravo]} onProjectClick={() => {}} onRemove={onRemove} />);

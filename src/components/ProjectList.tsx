@@ -232,7 +232,7 @@ export const ProjectList: React.FC<ProjectListProps> = ({
               <thead className="sticky top-0 bg-card z-10">
                 <tr className="text-left text-[10px] uppercase tracking-wider text-muted-foreground border-b border-border/50">
                   <th className="w-12 px-2 py-2 font-medium">Pin</th>
-                  <th className="w-[104px] px-3 py-2 font-medium">Actions</th>
+                  <th className="w-[152px] px-3 py-2 font-medium">Actions</th>
                   <th
                     className="w-full px-3 py-2 font-medium cursor-pointer hover:text-foreground select-none"
                     onClick={() => { toggleSort('name'); }}
@@ -332,6 +332,22 @@ export const ProjectList: React.FC<ProjectListProps> = ({
                               </Button>
                             </TooltipSimple>
                           )}
+                          {onRemove && (
+                            <TooltipSimple content="Remove from OmniFex — files stay on disk">
+                              <Button
+                                variant="outline"
+                                size="icon"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setPendingRemove(project);
+                                }}
+                                className="h-8 w-8 text-muted-foreground"
+                                aria-label="Remove from OmniFex"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </Button>
+                            </TooltipSimple>
+                          )}
                         </div>
                       </td>
                       <td className="px-3 py-2 font-medium">
@@ -373,7 +389,6 @@ export const ProjectList: React.FC<ProjectListProps> = ({
                         {lastActivity ? formatRelativeTime(lastActivity) : '—'}
                       </td>
                       <td className="px-3 py-2 align-top">
-                        <div className="flex items-center gap-1">
                         {onOpenSettings && (
                           <TooltipSimple content="Project settings — CLAUDE.md and hooks">
                             <Button
@@ -390,23 +405,6 @@ export const ProjectList: React.FC<ProjectListProps> = ({
                             </Button>
                           </TooltipSimple>
                         )}
-                        {onRemove && (
-                          <TooltipSimple content="Remove from OmniFex — files stay on disk">
-                            <Button
-                              variant="outline"
-                              size="icon"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setPendingRemove(project);
-                              }}
-                              className="h-8 w-8 text-muted-foreground"
-                              aria-label="Remove from OmniFex"
-                            >
-                              <X className="h-3.5 w-3.5" />
-                            </Button>
-                          </TooltipSimple>
-                        )}
-                        </div>
                       </td>
                     </motion.tr>
                   );
