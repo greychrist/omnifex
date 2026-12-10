@@ -112,6 +112,8 @@ export const CLI_CONTROL_REQUESTS: Readonly<Record<string, CliControlEntry>> = {
   submit_feedback: { status: 'declined', params: '{description, …}', note: 'Product feedback to Anthropic; not OmniFex\'s to send.' },
   submit_survey_feedback: { status: 'declined', params: '{…}', note: 'Survey events; the host must not send them without logs_followup.' },
   message_rated: { status: 'declined', params: '{messageUuid, sentiment, surface, cleared?}', note: 'Thumbs ratings to Anthropic.' },
+  get_spend_tags: { status: 'declined', params: '{search?, keys?}', note: 'Spend-attribution tags; untyped in sdk.d.ts, OmniFex sets none.' },
+  set_spend_tags: { status: 'declined', params: '{spend_tags}', note: 'Spend-attribution tags; untyped in sdk.d.ts, OmniFex sets none.' },
   get_chrome_browsers: { status: 'declined', note: 'Claude in Chrome pairing.' },
   get_chrome_dialog: { status: 'declined', note: 'Claude in Chrome pairing.' },
   select_chrome_browser: { status: 'declined', params: '{device_id}', note: 'Claude in Chrome pairing.' },

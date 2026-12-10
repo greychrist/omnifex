@@ -66,6 +66,88 @@ import { probeBinaryVersion } from './util/exec-text';
  *    and no `Artifact` is working, not broken. Neither present = re-read
  *    the gate.
  *
+ * Last review: 2.1.340 -> 2.1.341 on 2026-12-09. Findings: none broken;
+ * catalog gained get_spend_tags / set_spend_tags (declined).
+ *
+ *  - Pool presence: no 2.1.340 set missing. /usage anchors unchanged
+ *    (Current session 1, Current week 2, What's contributing to your
+ *    usage 1, Estimated cost: 1). usage-runner READY/TRUST/Esc markers
+ *    are lowercase already; "Chrome extension detected", "fullscreen
+ *    renderer", "? for shortcuts" counts identical to 2.1.339/340, so
+ *    the lower-cased key hints don't touch the scraper.
+ *  - SDK typings 0.3.340 -> 0.3.341: requests 60 -> 62, +get_spend_tags
+ *    {search?, keys?} / set_spend_tags {spend_tags} (sdk.mjs only, no
+ *    types; 11 hits in the pool). Declined in cli-control-catalog.ts.
+ *    HOOK_EVENTS no change. Doc lines: PermissionResult.updatedInput now
+ *    documented ("leave it out to run the input as sent; an empty object
+ *    doesn't remove the arguments"): permissions.ts sends the original
+ *    toolInput, or `?? {}`, both harmless. Handled (a). Rest noise:
+ *    customHeadersHelper, sandbox.credentials.preset, marketplace
+ *    path-matching, cancel_async_message drops a retried scheduled run's
+ *    notification, interrupt describe, mcp not-for-model (count_tokens
+ *    dropped), dialog timeout wording, precompact default false on
+ *    Enterprise.
+ *  - Transcripts by 2.1.341 (1 file: this session): nothing draws
+ *    Unrecognized; no new top-level key or attachment type. Coverage:
+ *    HOOK_EVENTS, control subtypes we send, flags we pass, baselines all
+ *    present.
+ *
+ *  Changelog coverage: 2.1.341 (~85 entries, ~25 [VSCode]/web/RC/runner).
+ *  - Changelog, checked:
+ *    - `claude -p` stops before continuing another account's or API
+ *      key's session (rolling out); `--allow-account-switch` (new flag,
+ *      1 hit in the pool) or CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG=1.
+ *      Pool text: "Nothing was sent: this session can't continue on
+ *      your current sign-in ... To continue on the current sign-in, add
+ *      --allow-account-switch (same session)". OmniFex sessions are
+ *      sdk-cli print mode and `--resume` (claude-cli-engine.ts
+ *      buildArgs) under the owning config dir, so only a config dir
+ *      whose sign-in changed (other org/identity) or a re-routed project
+ *      hits it. Then the tab sends nothing and shows only that text.
+ *      (c) not taken: detect the text and offer "Continue on this
+ *      sign-in" = restart with --allow-account-switch. Escalates the
+ *      2.1.339 open item.
+ *    - defaultMode:"default" no longer starts sessions in auto: we pass
+ *      --permission-mode explicitly. Inert.
+ *    - auto mode's billed-safety-check notice now waits for an answer:
+ *      TUI notice; our auto_mode_unchecked card is on the permission
+ *      path. Watch the first real one (open item).
+ *    - Resumed `claude -p` missing earlier messages, refusing edits to
+ *      unchanged files; -p /compact failure printed a blank line (now
+ *      the error); /model + /fast misreporting fast mode; images
+ *      dropped; compaction with many images; memory growth editing
+ *      large files: all fixed upstream, in our favor.
+ *    - Compaction writes the summary directly, no draft: compact
+ *      records unchanged in this session's transcript; uuid dedupe
+ *      (post-compact duplicate block) unaffected.
+ *    - CLI undoing another program's settings.json edit / deleting
+ *      mistyped rules before warning: in favor of OmniFex's rule writes.
+ *  - Changelog, inert: customHeadersHelper, telemetry-off plugin sync,
+ *    remote MCP re-sign-in, scheduled/background sessions, claude agents,
+ *    "Always allow" after plan accept in desktop/IDE, worktree after
+ *    rewind (desktop), pkill in desktop, doctor/update hangs, freezes,
+ *    Xcode/Gradle piped failures, MDM/managed prefs, Vertex/Bedrock,
+ *    teleport, /code-review REVIEW.md, cloud sessions, Chrome, attach,
+ *    dictation keys, fullscreen, long lists/Hindi, plugin load speed,
+ *    agents view, plan-approval typing, sandbox credentials (all),
+ *    IS_DEMO trust, untrusted submodule worktrees, auto-mode "stop only
+ *    programs it started", org-limited connectors ask, MCP
+ *    --callback-port, "You should know", lower-case key hints (see pool
+ *    note), Gateway, Windows (all), self-hosted runner (all), all
+ *    [VSCode] / [web] / [Remote Control] / [Claude Tag] / [Code Review].
+ *
+ *  Script + prompt: no change needed; compiled-binary mode read clean.
+ *
+ *  OPEN ITEMS (carry forward; re-check each review):
+ *   - Cross-account stop in -p (2.1.341, rolling out): no detection or
+ *     --allow-account-switch offer yet; first real occurrence.
+ *   - Compiled binaries: stdout-only frames still uncovered; a scratch
+ *     stream-json probe is the remaining check.
+ *   - lockedEffortLevel / maxEffortLevel: per-model caps and project
+ *     settings not read.
+ *   - Team/Enterprise login-expiry stop (2.1.340): first real occurrence.
+ *   - auto_mode_unchecked card (built blind): first real one.
+ *
  * Last review: 2.1.339 -> 2.1.340 on 2026-12-08. Findings: none broken,
  * no code changes. Clean pass.
  *
@@ -6942,7 +7024,7 @@ import { probeBinaryVersion } from './util/exec-text';
  * `~/.claude.json` fix (we read-modify-write that file, never replace it), and
  * the VSCode screen-reader work.
  */
-export const REVIEWED_CLI_VERSION = '2.1.340';
+export const REVIEWED_CLI_VERSION = '2.1.341';
 
 // Mirrored in src/lib/api.ts; the renderer can't import from daemon/.
 export const CLI_REVIEW_REPO_DIR_SETTING_KEY = 'cli_review_repo_dir';
