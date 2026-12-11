@@ -35,6 +35,9 @@ function buildMockServices() {
     claude: mockService([
       'listProjects',
       'createProject',
+      'setProjectHidden',
+      'listHiddenProjects',
+      'deleteProject',
       'getProjectSessions',
       'loadSessionHistory',
       'getHomeDirectory',
@@ -568,6 +571,27 @@ describe('ipc handlers — dispatch to services', () => {
     expect(services.claude.updateHooksConfig).toHaveBeenCalled();
     expect(services.claude.getMergedHooksConfig).toHaveBeenCalledTimes(1);
     expect(services.claude.createProject).toHaveBeenCalled();
+  });
+
+  it('set_project_hidden forwards path + state and accepts snake_case', async () => {
+    await invoke(handlers, 'set_project_hidden', { projectPath: '/p', hidden: true });
+    await invoke(handlers, 'set_project_hidden', { project_path: '/q', hidden: false });
+    expect(services.claude.setProjectHidden).toHaveBeenNthCalledWith(1, { projectPath: '/p', hidden: true });
+    expect(services.claude.setProjectHidden).toHaveBeenNthCalledWith(2, { projectPath: '/q', hidden: false });
+    await expect(invoke(handlers, 'set_project_hidden', { hidden: true })).rejects.toThrow(/projectPath is required/);
+  });
+
+  it('list_hidden_projects forwards to the claude service', async () => {
+    await invoke(handlers, 'list_hidden_projects');
+    expect(services.claude.listHiddenProjects).toHaveBeenCalledTimes(1);
+  });
+
+  it('delete_project takes a project path, camelCase or snake_case', async () => {
+    await invoke(handlers, 'delete_project', { projectPath: '/p' });
+    await invoke(handlers, 'delete_project', { project_path: '/q' });
+    expect(services.claude.deleteProject).toHaveBeenNthCalledWith(1, { projectPath: '/p' });
+    expect(services.claude.deleteProject).toHaveBeenNthCalledWith(2, { projectPath: '/q' });
+    await expect(invoke(handlers, 'delete_project', {})).rejects.toThrow(/projectPath is required/);
   });
 
   it('usage channels forward the param object', async () => {

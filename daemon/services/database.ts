@@ -1088,6 +1088,16 @@ export const migrations: Migration[] = [
       }
     },
   },
+  {
+    version: 37,
+    description:
+      'hidden_projects: paths the user removed from the Projects list. '
+      + 'Removal is list-only; the folder and its transcripts stay on disk, '
+      + 'and opening the folder again (createProject) deletes the row.',
+    up: (db) => {
+      db.exec('CREATE TABLE IF NOT EXISTS hidden_projects (project_path TEXT PRIMARY KEY)');
+    },
+  },
 ];
 
 export function runMigrations(

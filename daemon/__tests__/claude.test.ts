@@ -160,21 +160,66 @@ describe('claude service', () => {
       expect((await service.listProjects()).find((p) => p.id === projectId)?.pinned).toBe(false);
     });
 
-    it('deleting a project drops its pin, so a same-path project is not born pinned', async () => {
-      const configDir = path.join(tmpDir, '.claude-delpin');
-      const projectId = '-home-user-delpin';
-      const projectDir = path.join(configDir, 'projects', projectId);
+    it('setProjectHidden removes the project from listProjects without touching its files', async () => {
+      const configDir = path.join(tmpDir, '.claude-hide');
+      const projectDir = path.join(configDir, 'projects', '-home-user-hide');
       fs.mkdirSync(projectDir, { recursive: true });
-      fs.writeFileSync(
-        path.join(projectDir, 'sess.jsonl'),
-        JSON.stringify({ type: 'user', cwd: '/home/user/delpin' }) + '\n',
-      );
-      const account = accounts.createAccount({ name: 'Test', configDir });
+      const sessionFile = path.join(projectDir, 'sess.jsonl');
+      fs.writeFileSync(sessionFile, JSON.stringify({ type: 'user', cwd: '/home/user/hide' }) + '\n');
+      accounts.createAccount({ name: 'Test', configDir });
 
-      service.setProjectPinned({ projectPath: '/home/user/delpin', pinned: true });
-      await service.deleteProject({ accountId: account.id, projectId });
+      service.setProjectHidden({ projectPath: '/home/user/hide', hidden: true });
+      expect((await service.listProjects()).some((p) => p.path === '/home/user/hide')).toBe(false);
+      expect(fs.existsSync(sessionFile)).toBe(true);
 
-      expect(createProjectPinsService(db).isPinned('/home/user/delpin')).toBe(false);
+      service.setProjectHidden({ projectPath: '/home/user/hide', hidden: false });
+      expect((await service.listProjects()).some((p) => p.path === '/home/user/hide')).toBe(true);
+    });
+
+    it('hiding a project unpins it', async () => {
+      service.setProjectPinned({ projectPath: '/home/user/hidepin', pinned: true });
+      service.setProjectHidden({ projectPath: '/home/user/hidepin', hidden: true });
+      expect(createProjectPinsService(db).isPinned('/home/user/hidepin')).toBe(false);
+    });
+
+    it('listHiddenProjects returns exactly the hidden projects', async () => {
+      const configDir = path.join(tmpDir, '.claude-hidden-list');
+      for (const name of ['shown', 'gone']) {
+        const dir = path.join(configDir, 'projects', `-home-user-${name}`);
+        fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(path.join(dir, 's.jsonl'), JSON.stringify({ type: 'user', cwd: `/home/user/${name}` }) + '\n');
+      }
+      accounts.createAccount({ name: 'Test', configDir });
+
+      service.setProjectHidden({ projectPath: '/home/user/gone', hidden: true });
+
+      const hiddenList = await service.listHiddenProjects();
+      expect(hiddenList.map((p) => p.path)).toEqual(['/home/user/gone']);
+      expect(hiddenList[0].sessions).toEqual(['s']);
+    });
+
+    it('listHiddenProjects keeps a hidden path that has no transcripts yet', async () => {
+      service.setProjectHidden({ projectPath: '/home/user/empty', hidden: true });
+      const hiddenList = await service.listHiddenProjects();
+      expect(hiddenList.map((p) => p.path)).toEqual(['/home/user/empty']);
+      expect(hiddenList[0].sessions).toEqual([]);
+    });
+
+    it('reports whether each project folder still exists', async () => {
+      const configDir = path.join(tmpDir, '.claude-exists');
+      const present = path.join(tmpDir, 'present');
+      fs.mkdirSync(present);
+      const missing = path.join(tmpDir, 'missing');
+      for (const p of [present, missing]) {
+        const dir = path.join(configDir, 'projects', p.replace(/[^a-zA-Z0-9]/g, '-'));
+        fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(path.join(dir, 's.jsonl'), JSON.stringify({ type: 'user', cwd: p }) + '\n');
+      }
+      accounts.createAccount({ name: 'Test', configDir });
+
+      const projects = await service.listProjects();
+      expect(projects.find((p) => p.path === present)?.path_exists).toBe(true);
+      expect(projects.find((p) => p.path === missing)?.path_exists).toBe(false);
     });
 
     describe('directories that resolve to the same path', () => {
@@ -276,19 +321,6 @@ describe('claude service', () => {
         const dups = sessions.filter((s) => s.id === 'dup-session');
         expect(dups).toHaveLength(1);
         expect(dups[0].last_timestamp).toBe('2026-07-14T00:00:00.000Z');
-      });
-
-      it('deleteProject removes every dir that resolves to the path', async () => {
-        const configDir = path.join(tmpDir, '.claude-merge4');
-        makeTwoDirs(configDir);
-        const account = accounts.createAccount({ name: 'Work', configDir });
-
-        await service.deleteProject({
-          accountId: account.id,
-          projectId: '-Users-greg-Repos-work-pi-tuitive',
-        });
-        expect(fs.existsSync(path.join(configDir, 'projects', '-Users-greg-Repos-work-pi-tuitive'))).toBe(false);
-        expect(fs.existsSync(path.join(configDir, 'projects', '-Users-greg-Repos-work-pi-tuitive-fe'))).toBe(false);
       });
 
       it('opens a session that lives in a secondary dir', async () => {
@@ -709,6 +741,23 @@ describe('claude service', () => {
       // underscore, so the two forms differ here.
       expect(project.id).toBe(projectPath.replace(/[^a-zA-Z0-9]/g, '-'));
       expect(fs.existsSync(path.join(configDir, 'projects', project.id))).toBe(true);
+    });
+
+    it('brings a removed project back when its folder is opened again', async () => {
+      const configDir = path.join(tmpDir, '.claude-readd');
+      fs.mkdirSync(configDir, { recursive: true });
+      const account = accounts.createAccount({ name: 'Test', configDir });
+      accounts.addPathRule(account.id, tmpDir);
+      const projectPath = path.join(tmpDir, 'readd');
+      const projectDir = path.join(configDir, 'projects', projectPath.replace(/[^a-zA-Z0-9]/g, '-'));
+      fs.mkdirSync(projectDir, { recursive: true });
+      fs.writeFileSync(path.join(projectDir, 'sess.jsonl'), JSON.stringify({ type: 'user', cwd: projectPath }) + '\n');
+
+      service.setProjectHidden({ projectPath, hidden: true });
+      expect((await service.listProjects()).some((p) => p.path === projectPath)).toBe(false);
+
+      service.createProject(projectPath);
+      expect((await service.listProjects()).some((p) => p.path === projectPath)).toBe(true);
     });
 
     it('throws when no account resolves for the project', () => {
@@ -1160,70 +1209,193 @@ describe('claude service', () => {
   });
 
   describe('deleteProject', () => {
-    it('removes the entire <configDir>/projects/<projectId> directory', async () => {
-      const configDir = path.join(tmpDir, '.claude-delete-project');
-      const projectPath = path.join(tmpDir, 'proj-to-go');
-      const projectId = projectPath.replace(/\//g, '-');
-      const projectDir = path.join(configDir, 'projects', projectId);
-      fs.mkdirSync(projectDir, { recursive: true });
-      fs.writeFileSync(path.join(projectDir, 'a.jsonl'), '{}\n');
-      fs.writeFileSync(path.join(projectDir, 'b.jsonl'), '{}\n');
-      fs.writeFileSync(path.join(projectDir, 'a.summary.json'), '{}');
+    interface Call { bin: string; args: readonly string[]; configDir?: string }
 
-      const account = accounts.createAccount({ name: 'DelTest', configDir });
+    function setup(opts: { purgeFails?: string; trashFails?: boolean; noBinary?: boolean; openSessionIn?: string } = {}) {
+      const calls: Call[] = [];
+      const run = vi.fn(async (bin: string, args: readonly string[], runOpts: { env?: NodeJS.ProcessEnv }) => {
+        const configDir = runOpts.env?.CLAUDE_CONFIG_DIR;
+        calls.push({ bin, args, configDir });
+        if (bin === '/usr/bin/trash') {
+          if (opts.trashFails) return { code: 1, stdout: '', stderr: 'trash: permission denied' };
+          fs.rmSync(args[0], { recursive: true, force: true });
+          return { code: 0, stdout: '', stderr: '' };
+        }
+        if (configDir && configDir === opts.purgeFails) return { code: 2, stdout: '', stderr: 'boom' };
+        const target = args[args.length - 1];
+        const dir = path.join(configDir!, 'projects', target.replace(/[^a-zA-Z0-9]/g, '-'));
+        if (!fs.existsSync(dir)) {
+          return { code: 1, stdout: 'reworded: nothing here', stderr: '' };
+        }
+        fs.rmSync(dir, { recursive: true, force: true });
+        return { code: 0, stdout: 'Purged 1 items', stderr: '' };
+      });
+      const svc = createClaudeService(db, accounts, {
+        claudeBinary: () => (opts.noBinary ? null : '/opt/claude'),
+        run,
+        hasOpenSession: (p) => p === opts.openSessionIn,
+      });
+      return { svc, calls, run };
+    }
 
-      await service.deleteProject({ accountId: account.id, projectId });
+    function seedProject(configDir: string, projectPath: string, dirName = projectPath.replace(/[^a-zA-Z0-9]/g, '-')): string {
+      const dir = path.join(configDir, 'projects', dirName);
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, 's.jsonl'), JSON.stringify({ type: 'user', cwd: projectPath }) + '\n');
+      return dir;
+    }
 
-      expect(fs.existsSync(projectDir)).toBe(false);
-      expect(fs.existsSync(path.join(configDir, 'projects'))).toBe(true);
+    it('moves the folder to the Trash, purges Claude data, and drops it from every list', async () => {
+      const configDir = path.join(tmpDir, '.claude-del');
+      const projectPath = path.join(tmpDir, 'doomed');
+      fs.mkdirSync(projectPath);
+      const transcripts = seedProject(configDir, projectPath);
+      accounts.createAccount({ name: 'Personal', configDir });
+      service.setProjectPinned({ projectPath, pinned: true });
+      const { svc, calls } = setup();
+
+      const result = await svc.deleteProject({ projectPath });
+
+      expect(calls[0]).toEqual({ bin: '/usr/bin/trash', args: [projectPath], configDir: undefined });
+      expect(calls[1]).toMatchObject({ bin: '/opt/claude', args: ['purge', '-y', projectPath], configDir });
+      expect(fs.existsSync(projectPath)).toBe(false);
+      expect(fs.existsSync(transcripts)).toBe(false);
+      expect(createProjectPinsService(db).isPinned(projectPath)).toBe(false);
+      expect((await svc.listProjects()).some((p) => p.path === projectPath)).toBe(false);
+      expect(result).toEqual({ trashed: true, purgedAccounts: ['Personal'] });
     });
 
-    it('is idempotent when the project directory is already gone', async () => {
-      const configDir = path.join(tmpDir, '.claude-delete-missing-proj');
-      fs.mkdirSync(path.join(configDir, 'projects'), { recursive: true });
-      const account = accounts.createAccount({ name: 'DelTest', configDir });
+    it('purges every Claude account and skips Codex accounts', async () => {
+      const projectPath = path.join(tmpDir, 'shared');
+      const work = path.join(tmpDir, '.claude-work');
+      const personal = path.join(tmpDir, '.claude-personal');
+      seedProject(work, projectPath);
+      seedProject(personal, projectPath);
+      accounts.createAccount({ name: 'Work', configDir: work });
+      accounts.createAccount({ name: 'Personal', configDir: personal });
+      accounts.createAccount({ name: 'Codex', configDir: path.join(tmpDir, '.codex'), engine: 'codex' });
+      const { svc, calls } = setup();
 
-      await expect(
-        service.deleteProject({ accountId: account.id, projectId: '-already-gone' }),
-      ).resolves.not.toThrow();
+      const result = await svc.deleteProject({ projectPath });
+
+      expect(calls.filter((c) => c.bin === '/opt/claude').map((c) => c.configDir).sort()).toEqual([personal, work].sort());
+      expect(result.purgedAccounts.sort()).toEqual(['Personal', 'Work']);
+      expect(result.trashed).toBe(false);
     });
 
-    it('rejects projectIds containing path separators or traversal', async () => {
-      const configDir = path.join(tmpDir, '.claude-delete-traversal');
+    it('treats a failed purge that leaves no history behind as done, whatever the CLI said', async () => {
+      const configDir = path.join(tmpDir, '.claude-empty');
       fs.mkdirSync(configDir, { recursive: true });
-      const account = accounts.createAccount({ name: 'DelTest', configDir });
+      accounts.createAccount({ name: 'Empty', configDir });
+      const { svc } = setup();
 
-      const bad = ['', '..', '../escape', 'has/slash', '.', '   '];
-      for (const projectId of bad) {
-        await expect(
-          service.deleteProject({ accountId: account.id, projectId }),
-        ).rejects.toThrow();
+      await expect(svc.deleteProject({ projectPath: path.join(tmpDir, 'never-used') }))
+        .resolves.toEqual({ trashed: false, purgedAccounts: [] });
+    });
+
+    it('fails a purge that exits non-zero and leaves the .claude.json entry behind', async () => {
+      const configDir = path.join(tmpDir, '.claude-leftover');
+      fs.mkdirSync(configDir, { recursive: true });
+      const projectPath = path.join(tmpDir, 'leftover');
+      fs.writeFileSync(path.join(configDir, '.claude.json'), JSON.stringify({ projects: { [projectPath]: {} } }));
+      accounts.createAccount({ name: 'Personal', configDir });
+      const { svc } = setup();
+
+      await expect(svc.deleteProject({ projectPath })).rejects.toThrow(/Personal/);
+    });
+
+    it('refuses while a session is open in the project, before touching anything', async () => {
+      const configDir = path.join(tmpDir, '.claude-open');
+      const projectPath = path.join(tmpDir, 'busy');
+      fs.mkdirSync(projectPath);
+      const transcripts = seedProject(configDir, projectPath);
+      accounts.createAccount({ name: 'Personal', configDir });
+      const { svc, run } = setup({ openSessionIn: projectPath });
+
+      await expect(svc.deleteProject({ projectPath })).rejects.toThrow(/open session/i);
+      expect(run).not.toHaveBeenCalled();
+      expect(fs.existsSync(projectPath)).toBe(true);
+      expect(fs.existsSync(transcripts)).toBe(true);
+    });
+
+    it('stops before purging anything when the Trash move fails', async () => {
+      const configDir = path.join(tmpDir, '.claude-trashfail');
+      const projectPath = path.join(tmpDir, 'stuck');
+      fs.mkdirSync(projectPath);
+      const transcripts = seedProject(configDir, projectPath);
+      accounts.createAccount({ name: 'Personal', configDir });
+      const { svc, calls } = setup({ trashFails: true });
+
+      await expect(svc.deleteProject({ projectPath })).rejects.toThrow(/Trash.*permission denied/);
+      expect(calls.some((c) => c.bin === '/opt/claude')).toBe(false);
+      expect(fs.existsSync(transcripts)).toBe(true);
+    });
+
+    it('purges the other accounts and names the one that failed', async () => {
+      const projectPath = path.join(tmpDir, 'half');
+      const bad = path.join(tmpDir, '.claude-bad');
+      const good = path.join(tmpDir, '.claude-good');
+      seedProject(bad, projectPath);
+      const goodDir = seedProject(good, projectPath);
+      accounts.createAccount({ name: 'Bad', configDir: bad });
+      accounts.createAccount({ name: 'Good', configDir: good });
+      const { svc } = setup({ purgeFails: bad });
+
+      await expect(svc.deleteProject({ projectPath })).rejects.toThrow(/Bad.*boom/);
+      expect(fs.existsSync(goodDir)).toBe(false);
+    });
+
+    it('also removes encoded dirs the CLI does not know resolve to the same folder', async () => {
+      const configDir = path.join(tmpDir, '.claude-siblings');
+      const projectPath = path.join(tmpDir, 'merged');
+      seedProject(configDir, projectPath);
+      const sibling = seedProject(configDir, projectPath, '-renamed-dir');
+      const keep = seedProject(configDir, path.join(tmpDir, 'keep'));
+      accounts.createAccount({ name: 'Personal', configDir });
+      const { svc } = setup();
+
+      await svc.deleteProject({ projectPath });
+
+      expect(fs.existsSync(sibling)).toBe(false);
+      expect(fs.existsSync(keep)).toBe(true);
+    });
+
+    it('refuses without a Claude CLI, before touching anything', async () => {
+      const projectPath = path.join(tmpDir, 'nocli');
+      fs.mkdirSync(projectPath);
+      accounts.createAccount({ name: 'Personal', configDir: path.join(tmpDir, '.claude-nocli') });
+      const { svc, run } = setup({ noBinary: true });
+
+      await expect(svc.deleteProject({ projectPath })).rejects.toThrow(/Claude CLI/);
+      expect(run).not.toHaveBeenCalled();
+      expect(fs.existsSync(projectPath)).toBe(true);
+    });
+
+    it('refuses paths that are not a single project folder', async () => {
+      const configDir = path.join(tmpDir, '.claude-guard');
+      fs.mkdirSync(configDir, { recursive: true });
+      accounts.createAccount({ name: 'Personal', configDir });
+      const { svc, run } = setup();
+
+      for (const projectPath of ['', 'relative/dir', '/', os.homedir(), path.dirname(os.homedir()), configDir, path.join(configDir, 'projects')]) {
+        await expect(svc.deleteProject({ projectPath }), projectPath).rejects.toThrow(/deleteProject/);
       }
+      expect(run).not.toHaveBeenCalled();
     });
 
-    it('throws when the account id does not exist', async () => {
-      await expect(
-        service.deleteProject({ accountId: 999_999, projectId: '-foo' }),
-      ).rejects.toThrow(/account/i);
-    });
+    it('un-hides the path, so a later project there is not born hidden', async () => {
+      const configDir = path.join(tmpDir, '.claude-delhidden');
+      fs.mkdirSync(configDir, { recursive: true });
+      accounts.createAccount({ name: 'Personal', configDir });
+      const projectPath = path.join(tmpDir, 'was-hidden');
+      service.setProjectHidden({ projectPath, hidden: true });
+      const { svc } = setup();
 
-    it('does not touch sibling project directories under the same account', async () => {
-      const configDir = path.join(tmpDir, '.claude-delete-siblings');
-      const projectsDir = path.join(configDir, 'projects');
-      fs.mkdirSync(path.join(projectsDir, '-keep'), { recursive: true });
-      fs.mkdirSync(path.join(projectsDir, '-go'), { recursive: true });
-      fs.writeFileSync(path.join(projectsDir, '-keep', 's.jsonl'), '{}\n');
-      fs.writeFileSync(path.join(projectsDir, '-go', 's.jsonl'), '{}\n');
+      await svc.deleteProject({ projectPath });
 
-      const account = accounts.createAccount({ name: 'DelTest', configDir });
-
-      await service.deleteProject({ accountId: account.id, projectId: '-go' });
-
-      expect(fs.existsSync(path.join(projectsDir, '-go'))).toBe(false);
-      expect(fs.existsSync(path.join(projectsDir, '-keep', 's.jsonl'))).toBe(true);
+      expect(await svc.listHiddenProjects()).toEqual([]);
     });
   });
-
   describe('loadAgentSessionHistory', () => {
     it('returns empty array when no config dir holds the session file', async () => {
       const result = await service.loadAgentSessionHistory('ghost-session');

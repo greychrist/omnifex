@@ -66,6 +66,97 @@ import { probeBinaryVersion } from './util/exec-text';
  *    and no `Artifact` is working, not broken. Neither present = re-read
  *    the gate.
  *
+ * Last review: 2.1.341 -> 2.1.345 on 2026-12-10. Findings: none broken;
+ * nothing taken. 2.1.342-2.1.344 have no changelog entry (unreleased or
+ * folded into 2.1.345); only 2.1.341 and 2.1.345 are installed.
+ *
+ *  - Pool presence: no 2.1.341 set missing. /usage anchors unchanged
+ *    (Current session 1, Current week 2, What's contributing to your
+ *    usage 1, Estimated cost: 1).
+ *  - SDK typings 0.3.341 -> 0.3.345: requests 62, no change; HOOK_EVENTS
+ *    no change. Real lines:
+ *    - can_use_tool `non_blocking?: true` ("Claude doesn't wait for the
+ *      answer, as for a call that auto mode blocked in a turn that has
+ *      ended. A host can leave its message box in place"). We declare
+ *      askWhenAutoModeCannotCheck, so it can reach us. Composer already
+ *      stays beside the card (AgentSession.tsx); the field is not read.
+ *      Side effect: such a card counts as in-flight (SessionSummary,
+ *      updater gate) until answered. (a) mostly; watch first real one.
+ *    - SDKPermissionDenial.auto_mode_unchecked gains 'nobody_to_ask'.
+ *      We never read permission_denials' values (types only). Inert.
+ *      can_use_tool's own `auto_mode_unchecked?: true` unchanged;
+ *      permissions.ts `=== true` check still right.
+ *    - TerminalReason + 'five_hour_line_reached': terminal_reason not
+ *      read. Inert.
+ *    - settingsDelivery 'argv' | 'initialize' (+ initialize `settings`,
+ *      reply `settings_applied`, --initialize-fields=settings): SDK-side
+ *      option; we pass no --settings. Inert.
+ *    - write-settings `source` + 'projectConfig': we don't send it. Inert.
+ *    - Hook input `model` / `context_window.context_window_size`: hooks
+ *      are user scripts; HooksEditor unaffected. Inert.
+ *    - Noise: sandbox docs (allowManagedExcludedCommandsOnly, credentials,
+ *      denyRead wildcards, autoAllowBashIfSandboxed "approves nothing in
+ *      auto mode"), webFetchAllowRulesSkipAsk, readRegistryPolicy, shell
+ *      wording, plan-mode workflow wording, task-output tail, header
+ *      helper, setPermissionMode()/applyFlagSettings() SDK wait wording.
+ *  - Transcripts by 2.1.345 (1 file, this session): nothing draws
+ *    Unrecognized; no new top-level key or attachment type. Coverage:
+ *    HOOK_EVENTS, control subtypes, flags, baselines all present.
+ *
+ *  Changelog coverage: 2.1.345 (~105 entries, ~40 [VSCode]/web/RC/runner).
+ *  - Changelog, checked:
+ *    - Cryptanalysis auto-switch Fable 5.2 -> 5.1, Opus 5.5 -> Opus 5:
+ *      SHIPPED_PRICING has fable-5-1 and opus-5 rows (pricing.ts). (a)
+ *    - After an AskUserQuestion answer, sibling actions planned in that
+ *      reply no longer run: a queued sibling ask would be cancelled
+ *      (control_cancel_request handled, claude-cli-engine.ts) or never
+ *      sent. Sibling tool_results' wording unseen; watch.
+ *    - /release-notes -> /changelog: nothing hardcoded; the menu comes
+ *      from init. Inert.
+ *    - `claude login`/`logout` redirect: we sign in via control request
+ *      (auth/claude-auth.ts), not the command. Inert.
+ *    - Fast-mode credits notice at startup / in /fast: TUI; no new
+ *      record in transcript. Inert.
+ *    - async hook exit 2 message to Claude, background hook failures
+ *      shown: no new record type seen; watch for an attachment.
+ *    - Unrelated program ended when stopping a local MCP server: fix in
+ *      our favor (brain MCP). Session titles name the goal: ai-title
+ *      unchanged shape. Images removed without notice, stuck "Prompt is
+ *      too long", MCP retry/sleep: upstream fixes, in our favor.
+ *    - Auto mode ignores approvals from skill/command/agent hooks;
+ *      sandboxed Bash no longer auto-approved in auto mode: CLI-side;
+ *      may raise more asks to our decider. No change.
+ *  - Changelog, inert: workflows resume, Shift-click, Workforce Identity /
+ *    Entra sign-in, webFetchAllowRulesSkipAsk, managed sandbox settings,
+ *    OTel, Bedrock/Vertex/Foundry /model, npm on Node 18/20, plugin
+ *    marketplace fixes, Bitbucket, gateway model IDs, rewind, $CLAUDE_
+ *    PROJECT_DIR after /cd, rules symlink, worktree Bash, parallel git
+ *    status, scheduled-task subagents, worktree locks, background agents
+ *    after rewind, Send now, /stop in agents, long background stalls,
+ *    /code-review, "Unknown skill", PowerShell auto mode, auto-memory off,
+ *    claude purge, memory on large edits, narrow windows, fullscreen
+ *    copy, macOS home-folder prompt, Linux sandbox/env scrub, /voice,
+ *    opusplan picker, OTel sleep, cloud/RC fixes, startup speed, screen
+ *    reader, subagent status lines via proxy, plan-mode agent choice,
+ *    auto-memory go-ahead, /model older versions, MDM cleanupPeriodDays,
+ *    computer use 24h apps, sandbox-runtime on PATH, breaking managed
+ *    sandbox, Desktop admin, Windows (all), self-hosted runner (all),
+ *    all [VSCode] / [web] / [Remote Control] / [Claude Tag].
+ *
+ *  Script + prompt: no change needed; compiled-binary mode read clean.
+ *
+ *  OPEN ITEMS (carry forward; re-check each review):
+ *   - non_blocking can_use_tool (2.1.345): unread; card holds in-flight
+ *     until answered. Check the first real one.
+ *   - Cross-account stop in -p (2.1.341, rolling out): no detection or
+ *     --allow-account-switch offer yet; first real occurrence.
+ *   - Compiled binaries: stdout-only frames still uncovered; a scratch
+ *     stream-json probe is the remaining check.
+ *   - lockedEffortLevel / maxEffortLevel: per-model caps and project
+ *     settings not read.
+ *   - Team/Enterprise login-expiry stop (2.1.340): first real occurrence.
+ *   - auto_mode_unchecked card (built blind): first real one.
+ *
  * Last review: 2.1.340 -> 2.1.341 on 2026-12-09. Findings: none broken;
  * catalog gained get_spend_tags / set_spend_tags (declined).
  *
@@ -7024,7 +7115,7 @@ import { probeBinaryVersion } from './util/exec-text';
  * `~/.claude.json` fix (we read-modify-write that file, never replace it), and
  * the VSCode screen-reader work.
  */
-export const REVIEWED_CLI_VERSION = '2.1.341';
+export const REVIEWED_CLI_VERSION = '2.1.345';
 
 // Mirrored in src/lib/api.ts; the renderer can't import from daemon/.
 export const CLI_REVIEW_REPO_DIR_SETTING_KEY = 'cli_review_repo_dir';

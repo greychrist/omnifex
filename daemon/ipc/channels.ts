@@ -55,6 +55,8 @@ export const INVOKE_CHANNELS: readonly string[] = [
   'delete_session',
   'delete_project',
   'set_project_pinned',
+  'set_project_hidden',
+  'list_hidden_projects',
   'get_home_directory',
   'get_claude_settings',
   'get_effort_policy',

@@ -27,6 +27,7 @@ describe('api — channel + params mapping (table-driven)', () => {
   }[] = [
     { label: 'listProjects', call: () => api.listProjects(), channel: 'list_projects', params: undefined },
     { label: 'createProject', call: () => api.createProject('/p'), channel: 'create_project', params: { path: '/p' } },
+    { label: 'setProjectHidden', call: () => api.setProjectHidden('/p', true), channel: 'set_project_hidden', params: { projectPath: '/p', hidden: true } },
     {
       label: 'respondPermission names the request it answers',
       call: () => api.respondPermission('tab-A', 'req-2', 'deny'),
@@ -52,11 +53,12 @@ describe('api — channel + params mapping (table-driven)', () => {
       params: { sessionId: 's1', projectId: 'p1' },
     },
     {
-      label: 'deleteClaudeProject',
-      call: () => api.deleteClaudeProject({ accountId: 5, projectId: 'p1' }),
+      label: 'deleteProject',
+      call: () => api.deleteProject('/p'),
       channel: 'delete_project',
-      params: { accountId: 5, projectId: 'p1' },
+      params: { projectPath: '/p' },
     },
+    { label: 'listHiddenProjects', call: () => api.listHiddenProjects(), channel: 'list_hidden_projects', params: undefined },
     {
       label: 'getSystemPrompt',
       call: () => api.getSystemPrompt(),

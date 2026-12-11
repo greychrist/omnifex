@@ -39,6 +39,7 @@ export interface Project {
   account_id?: number;
   account_name?: string;
   pinned: boolean;
+  path_exists: boolean;
 }
 
 export interface SessionDefaults {
@@ -1213,6 +1214,14 @@ export const api = {
     }
   },
 
+  async setProjectHidden(projectPath: string, hidden: boolean): Promise<void> {
+    await apiCall<null>('set_project_hidden', { projectPath, hidden });
+  },
+
+  async listHiddenProjects(): Promise<Project[]> {
+    return apiCall<Project[]>('list_hidden_projects');
+  },
+
   async createProject(path: string): Promise<Project> {
     try {
       return await apiCall<Project>('create_project', { path });
@@ -1243,15 +1252,8 @@ export const api = {
     await apiCall<unknown>('delete_session', params);
   },
 
-  /** Bound to `accountId`, not path resolution, so it cannot cascade to a sibling account. */
-  async deleteClaudeProject(args: {
-    accountId: number;
-    projectId: string;
-  }): Promise<{ deletedPath: string }> {
-    return apiCall<{ deletedPath: string }>('delete_project', {
-      accountId: args.accountId,
-      projectId: args.projectId,
-    });
+  async deleteProject(projectPath: string): Promise<{ trashed: boolean; purgedAccounts: string[] }> {
+    return apiCall<{ trashed: boolean; purgedAccounts: string[] }>('delete_project', { projectPath });
   },
 
   /** Not `getClaudeSettings().model`: an exported `ANTHROPIC_DEFAULT_MODEL` outranks the settings.json pin. */

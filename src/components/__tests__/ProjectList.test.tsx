@@ -44,6 +44,7 @@ function makeProject(partial: Partial<Project> & Pick<Project, 'id' | 'path'>): 
     sessions: [],
     created_at: 0,
     pinned: false,
+    path_exists: true,
     ...partial,
   };
 }
@@ -179,6 +180,7 @@ describe('ProjectList — click semantics', () => {
         account_id: 7,
         account_name: 'Personal',
         pinned: false,
+        path_exists: true,
       },
     ];
     return render(
@@ -207,7 +209,7 @@ describe('ProjectList — click semantics', () => {
     expect(onProjectClick).not.toHaveBeenCalled();
   });
 
-  it('orders the row: pin, actions, name, then the settings gear last', () => {
+  it('orders the row: pin, open, name, then the actions last', () => {
     const { container } = renderWithOne({
       onQuickLaunch: vi.fn(),
       onTogglePin: vi.fn(),
@@ -221,6 +223,21 @@ describe('ProjectList — click semantics', () => {
     expect(cells[1].querySelector('[aria-label="Sessions (3)"]')).not.toBeNull();
     expect(cells[2].querySelector('[data-project-name]')?.textContent).toBe('alpha');
     expect(cells[5].querySelector('[aria-label="Project settings"]')).not.toBeNull();
+  });
+
+  it('puts settings, hide, then delete in the Actions column', () => {
+    const { container } = render(
+      <ProjectList
+        projects={[makeProject({ id: 'a', path: '/repos/alpha' })]}
+        onProjectClick={() => {}}
+        onOpenSettings={() => {}}
+        onHide={() => {}}
+        onDelete={() => {}}
+      />,
+    );
+    const cells = Array.from(container.querySelectorAll('tbody tr td'));
+    const labels = Array.from(cells[5].querySelectorAll('button')).map((b) => b.getAttribute('aria-label'));
+    expect(labels).toEqual(['Project settings', 'Hide project', 'Delete project']);
   });
 
   it('gives every row control the same outline button chrome', () => {
@@ -268,19 +285,19 @@ describe('ProjectList — click semantics', () => {
     const headers = Array.from(container.querySelectorAll('thead th'));
     expect(headers.map((h) => h.textContent?.trim())).toEqual([
       'Pin',
-      'Actions',
+      'Open',
       'Name',
       'Account',
       'Last activity',
-      'Settings',
+      'Actions',
     ]);
   });
 
-  it('left-justifies the Actions header', () => {
+  it('left-justifies the Open header', () => {
     const { container } = renderWithOne({});
 
     const actionsHeader = Array.from(container.querySelectorAll('thead th')).find(
-      (th) => th.textContent?.trim() === 'Actions',
+      (th) => th.textContent?.trim() === 'Open',
     )!;
     expect(actionsHeader.className).not.toContain('text-right');
   });
@@ -370,13 +387,6 @@ describe('ProjectList — click semantics', () => {
   it('hides the settings action when no onOpenSettings prop is provided', () => {
     renderWithOne({});
     expect(screen.queryByRole('button', { name: 'Project settings' })).toBeNull();
-  });
-
-  it('renders no Delete button', () => {
-    renderWithOne({ onQuickLaunch: vi.fn() });
-    expect(
-      screen.queryByRole('button', { name: 'Delete this project' }),
-    ).toBeNull();
   });
 });
 
@@ -567,5 +577,154 @@ describe('ProjectList — first load', () => {
     );
     expect(rowNames(container)).toEqual(['alpha']);
     expect(screen.queryByTestId('project-list-skeleton')).toBeNull();
+  });
+});
+
+describe('ProjectList — hide', () => {
+  const bravo = makeProject({ id: 'b', path: '/repos/bravo' });
+
+  it('has no hide action without onHide', () => {
+    render(<ProjectList projects={[bravo]} onProjectClick={() => {}} />);
+    expect(screen.queryByLabelText('Hide project')).toBeNull();
+  });
+
+  it('asks first, calls it non-destructive, points at Hidden projects, and hides only on confirm', () => {
+    const onHide = vi.fn();
+    render(<ProjectList projects={[bravo]} onProjectClick={() => {}} onHide={onHide} />);
+
+    fireEvent.click(screen.getByLabelText('Hide project'));
+    expect(onHide).not.toHaveBeenCalled();
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.textContent).toMatch(/non-destructive/i);
+    expect(dialog.textContent).toMatch(/Hidden projects/);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hide project' }));
+    expect(onHide).toHaveBeenCalledTimes(1);
+    expect(onHide.mock.calls[0][0].path).toBe('/repos/bravo');
+  });
+
+  it('does nothing when cancelled or escaped', () => {
+    const onHide = vi.fn();
+    render(<ProjectList projects={[bravo]} onProjectClick={() => {}} onHide={onHide} />);
+
+    fireEvent.click(screen.getByLabelText('Hide project'));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByLabelText('Hide project'));
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(onHide).not.toHaveBeenCalled();
+  });
+});
+
+describe('ProjectList — hidden projects', () => {
+  const bravo = makeProject({ id: 'b', path: '/repos/bravo' });
+  const ghost = makeProject({ id: 'g', path: '/repos/ghost', sessions: ['s1'] });
+
+  it('offers no Hidden projects button when nothing is hidden', () => {
+    render(<ProjectList projects={[bravo]} onProjectClick={() => {}} hiddenProjects={[]} onUnhide={() => {}} />);
+    expect(screen.queryByRole('button', { name: /Hidden projects/ })).toBeNull();
+  });
+
+  it('lists hidden projects and un-hides one', () => {
+    const onUnhide = vi.fn();
+    render(<ProjectList projects={[bravo]} onProjectClick={() => {}} hiddenProjects={[ghost]} onUnhide={onUnhide} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hidden projects (1)' }));
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.textContent).toContain('ghost');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Unhide ghost' }));
+    expect(onUnhide).toHaveBeenCalledTimes(1);
+    expect(onUnhide.mock.calls[0][0].path).toBe('/repos/ghost');
+  });
+
+  it('is reachable when every project is hidden', () => {
+    render(<ProjectList projects={[]} onProjectClick={() => {}} hiddenProjects={[ghost]} onUnhide={() => {}} />);
+    expect(screen.getByRole('button', { name: 'Hidden projects (1)' })).toBeTruthy();
+  });
+});
+
+describe('ProjectList — delete', () => {
+  const bravo = makeProject({ id: 'b', path: '/repos/bravo' });
+
+  it('has no delete action without onDelete', () => {
+    render(<ProjectList projects={[bravo]} onProjectClick={() => {}} />);
+    expect(screen.queryByLabelText('Delete project')).toBeNull();
+  });
+
+  it('warns that it is destructive and names what goes', () => {
+    render(<ProjectList projects={[bravo]} onProjectClick={() => {}} onDelete={() => {}} />);
+    fireEvent.click(screen.getByLabelText('Delete project'));
+    const text = screen.getByRole('dialog').textContent ?? '';
+    expect(text).toMatch(/cannot be undone/i);
+    expect(text).toMatch(/Trash/);
+    expect(text).toContain('/repos/bravo');
+    expect(text).toMatch(/Claude Code history/i);
+  });
+
+  it('deletes only after the project name is typed', () => {
+    const onDelete = vi.fn();
+    render(<ProjectList projects={[bravo]} onProjectClick={() => {}} onDelete={onDelete} />);
+    fireEvent.click(screen.getByLabelText('Delete project'));
+
+    const confirm = screen.getByRole('button', { name: 'Delete forever' });
+    expect((confirm as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText(/Type bravo to confirm/), { target: { value: 'brav' } });
+    expect((confirm as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText(/Type bravo to confirm/), { target: { value: 'bravo' } });
+    expect((confirm as HTMLButtonElement).disabled).toBe(false);
+
+    fireEvent.click(confirm);
+    expect(onDelete).toHaveBeenCalledTimes(1);
+    expect(onDelete.mock.calls[0][0].path).toBe('/repos/bravo');
+  });
+
+  it('does nothing when cancelled', () => {
+    const onDelete = vi.fn();
+    render(<ProjectList projects={[bravo]} onProjectClick={() => {}} onDelete={onDelete} />);
+    fireEvent.click(screen.getByLabelText('Delete project'));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onDelete).not.toHaveBeenCalled();
+  });
+
+  it('blocks deleting while the project has an open session', () => {
+    const onDelete = vi.fn();
+    render(
+      <ProjectList
+        projects={[bravo]}
+        onProjectClick={() => {}}
+        onDelete={onDelete}
+        isProjectOpen={(p) => p.path === '/repos/bravo'}
+      />,
+    );
+    fireEvent.click(screen.getByLabelText('Delete project'));
+    expect(screen.getByRole('dialog').textContent).toMatch(/close its session tabs/i);
+    expect(screen.queryByLabelText(/Type bravo to confirm/)).toBeNull();
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Delete forever' }).disabled).toBe(true);
+  });
+
+  it('says the folder is already gone when it is missing', () => {
+    const gone = makeProject({ id: 'g', path: '/repos/gone', path_exists: false });
+    render(<ProjectList projects={[gone]} onProjectClick={() => {}} onDelete={() => {}} />);
+    fireEvent.click(screen.getByLabelText('Delete project'));
+    expect(screen.getByRole('dialog').textContent).toMatch(/folder is already gone/i);
+  });
+});
+
+describe('ProjectList — missing folder', () => {
+  it('marks a row whose folder no longer exists', () => {
+    const { container } = render(
+      <ProjectList
+        projects={[
+          makeProject({ id: 'a', path: '/repos/alpha' }),
+          makeProject({ id: 'g', path: '/repos/gone', path_exists: false }),
+        ]}
+        onProjectClick={() => {}}
+      />,
+    );
+    const rows = Array.from(container.querySelectorAll('tbody tr'));
+    const marked = rows.map((r) => r.querySelector('[data-folder-missing]') !== null);
+    expect(marked).toEqual([false, true]);
+    expect(rows[1].textContent).toMatch(/Folder missing/);
   });
 });

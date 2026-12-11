@@ -4,12 +4,14 @@ import path from 'node:path';
 import type { Database } from './database';
 import type { AccountsService } from './accounts';
 import { createProjectPinsService } from './project-pins';
+import { createHiddenProjectsService } from './hidden-projects';
 import { encodeProjectId, recoverProjectPath, recoverProjectPathAsync } from './project-paths';
 import { buildClaudeEnv } from './util/claude-env';
 import { isRequestReplayLine } from './util/request-replay';
 import { createSessionMetadataCache, createSqliteSessionMetadataStore, type SessionMetadata } from './session-metadata-cache';
 import { mapLimit } from './util/map-limit';
 import { execFileText, probeBinaryVersion } from './util/exec-text';
+import { execFile } from 'node:child_process';
 import { findOnPath } from './util/path-lookup';
 import { isSummaryScratchProject } from './sessions/internal-spend';
 
@@ -49,7 +51,42 @@ export interface Project {
   account_id?: number;
   account_name?: string;
   pinned: boolean;
+  path_exists: boolean;
 }
+
+export interface DeleteProjectResult {
+  trashed: boolean;
+  purgedAccounts: string[];
+}
+
+export interface RunResult {
+  code: number;
+  stdout: string;
+  stderr: string;
+}
+
+export type RunFile = (
+  bin: string,
+  args: readonly string[],
+  opts: { env?: NodeJS.ProcessEnv; cwd?: string; timeout: number },
+) => Promise<RunResult>;
+
+export interface ClaudeServiceDeps {
+  claudeBinary?: () => string | null;
+  run?: RunFile;
+  hasOpenSession?: (projectPath: string) => boolean;
+}
+
+const TRASH_BIN = '/usr/bin/trash';
+
+const runFile: RunFile = (bin, args, opts) =>
+  new Promise((resolve) => {
+    const child = execFile(bin, args, { ...opts, encoding: 'utf8' }, (err, stdout, stderr) => {
+      const code = err ? (typeof err.code === 'number' ? err.code : 1) : 0;
+      resolve({ code, stdout, stderr: stderr || (err && !stderr ? err.message : '') });
+    });
+    child.stdin?.end();
+  });
 
 export interface Session {
   id: string;
@@ -87,6 +124,8 @@ export interface ClaudeService {
 
   listProjects(): Promise<Project[]>;
   setProjectPinned(args: { projectPath: string; pinned: boolean }): void;
+  setProjectHidden(args: { projectPath: string; hidden: boolean }): void;
+  listHiddenProjects(): Promise<Project[]>;
   createProject(projectPath: string): Project;
   getProjectSessions(projectId: string, projectPath?: string): Promise<Session[]>;
   warmSessionMetadata(): Promise<{ files: number }>;
@@ -104,10 +143,7 @@ export interface ClaudeService {
     projectPath?: string,
   ): Promise<void>;
 
-  deleteProject(args: {
-    accountId: number;
-    projectId: string;
-  }): Promise<{ deletedPath: string }>;
+  deleteProject(args: { projectPath: string }): Promise<DeleteProjectResult>;
 
   getClaudeSettings(opts?: ClaudeSettingsOpts): Promise<Record<string, unknown>>;
   saveClaudeSettings(
@@ -240,8 +276,16 @@ function claudeOnPath(): string | null {
   return findOnPath(process.platform === 'win32' ? 'claude.exe' : 'claude', process.env.PATH);
 }
 
-export function createClaudeService(db: Database, accounts: AccountsService): ClaudeService {
+export function createClaudeService(
+  db: Database,
+  accounts: AccountsService,
+  deps: ClaudeServiceDeps = {},
+): ClaudeService {
+  const claudeBinary = deps.claudeBinary ?? claudeOnPath;
+  const run = deps.run ?? runFile;
+  const hasOpenSession = deps.hasOpenSession ?? (() => false);
   const pins = createProjectPinsService(db);
+  const hidden = createHiddenProjectsService(db);
   const sessionMetadata = createSessionMetadataCache(createSqliteSessionMetadataStore(db));
 
   /** Must mirror the CLI's precedence: ANTHROPIC_MODEL > ANTHROPIC_DEFAULT_MODEL > settings.json `model` (every spawn inherits process.env). */
@@ -284,6 +328,8 @@ export function createClaudeService(db: Database, accounts: AccountsService): Cl
     }
     const configDir = account.config_dir;
 
+    hidden.setHidden(projectPath, false);
+
     const projectDir = path.join(configDir, 'projects', projectId);
     fs.mkdirSync(projectDir, { recursive: true });
 
@@ -295,10 +341,28 @@ export function createClaudeService(db: Database, accounts: AccountsService): Cl
       account_id: account?.id,
       account_name: account?.name,
       pinned: false,
+      path_exists: fs.existsSync(projectPath),
     };
   }
 
   async function listProjects(): Promise<Project[]> {
+    const hiddenPaths = new Set(hidden.list());
+    return (await collectProjects()).filter((p) => !hiddenPaths.has(p.path));
+  }
+
+  async function listHiddenProjects(): Promise<Project[]> {
+    const byPath = new Map((await collectProjects()).map((p) => [p.path, p]));
+    return hidden.list().map((projectPath) => byPath.get(projectPath) ?? {
+      id: encodeProjectId(projectPath),
+      path: projectPath,
+      sessions: [],
+      created_at: 0,
+      pinned: false,
+      path_exists: fs.existsSync(projectPath),
+    });
+  }
+
+  async function collectProjects(): Promise<Project[]> {
     // Keyed by recovered path, not encoded dir: several dirs can resolve to one folder.
     const byPath = new Map<string, Project>();
     const seenIds = new Set<string>();
@@ -372,6 +436,7 @@ export function createClaudeService(db: Database, accounts: AccountsService): Cl
             account_id: account.id,
             account_name: account.name,
             pinned: pinnedPaths.has(projectPath),
+            path_exists: fs.existsSync(projectPath),
           });
           continue;
         }
@@ -400,6 +465,11 @@ export function createClaudeService(db: Database, accounts: AccountsService): Cl
 
   function setProjectPinned(args: { projectPath: string; pinned: boolean }): void {
     pins.setPinned(args.projectPath, args.pinned);
+  }
+
+  function setProjectHidden(args: { projectPath: string; hidden: boolean }): void {
+    if (args.hidden) pins.setPinned(args.projectPath, false);
+    hidden.setHidden(args.projectPath, args.hidden);
   }
 
   async function warmSessionMetadata(): Promise<{ files: number }> {
@@ -632,50 +702,89 @@ export function createClaudeService(db: Database, accounts: AccountsService): Cl
     }
   }
 
-  // A single path segment only, so a malformed call cannot rm -rf a sibling.
-  function assertSafeProjectId(projectId: string): void {
-    if (typeof projectId !== 'string') {
-      throw new Error('deleteProject: projectId must be a string');
+  function assertDeletableFolder(projectPath: string): void {
+    if (typeof projectPath !== 'string' || !path.isAbsolute(projectPath)) {
+      throw new Error(`deleteProject: projectPath must be absolute (got "${String(projectPath)}")`);
     }
-    const trimmed = projectId.trim();
-    if (trimmed.length === 0) {
-      throw new Error('deleteProject: projectId must not be empty');
-    }
-    if (trimmed === '.' || trimmed === '..') {
-      throw new Error(`deleteProject: refusing traversal projectId "${projectId}"`);
-    }
-    if (/[\\/\0]/.test(projectId) || projectId.includes('..')) {
-      throw new Error(`deleteProject: invalid projectId "${projectId}"`);
+    const target = path.resolve(projectPath);
+    const home = os.homedir();
+    const covers = (outer: string, inner: string): boolean =>
+      inner === outer || inner.startsWith(outer.endsWith(path.sep) ? outer : outer + path.sep);
+    const protectedDirs = [home, ...accounts.listAccounts().map((a) => path.resolve(a.config_dir))];
+    for (const dir of protectedDirs) {
+      if (covers(target, dir) || covers(dir, target)) {
+        throw new Error(`deleteProject: refusing to delete "${projectPath}": it is or holds ${dir}`);
+      }
     }
   }
 
-  async function deleteProject(args: {
-    accountId: number;
-    projectId: string;
-  }): Promise<{ deletedPath: string }> {
-    const { accountId, projectId } = args;
-    assertSafeProjectId(projectId);
+  async function hasClaudeHistory(configDir: string, projectPath: string): Promise<boolean> {
+    if ((await findProjectDirsForPath(path.join(configDir, 'projects'), projectPath)).length > 0) return true;
+    try {
+      const config = JSON.parse(await fs.promises.readFile(path.join(configDir, '.claude.json'), 'utf8')) as {
+        projects?: Record<string, unknown>;
+      };
+      return Object.hasOwn(config.projects ?? {}, projectPath);
+    } catch {
+      return false;
+    }
+  }
 
-    // By id, never accounts.resolve(): a path rule could jump to another account.
-    const account = accounts.listAccounts().find((a) => a.id === accountId);
-    if (!account) {
-      throw new Error(`deleteProject: unknown account id ${accountId}`);
+  async function purgeAccount(binary: string, configDir: string, projectPath: string): Promise<boolean> {
+    const env = buildClaudeEnv(configDir);
+    const result = await run(binary, ['purge', '-y', projectPath], { env, cwd: os.tmpdir(), timeout: 60_000 });
+    if (result.code === 0) return true;
+    // The CLI exits non-zero when it finds nothing to purge; the end state is what counts.
+    if (!(await hasClaudeHistory(configDir, projectPath))) return false;
+    throw new Error((result.stderr || result.stdout).trim() || `claude purge exited ${result.code}`);
+  }
+
+  async function deleteProject(args: { projectPath: string }): Promise<DeleteProjectResult> {
+    const { projectPath } = args;
+    assertDeletableFolder(projectPath);
+    if (hasOpenSession(projectPath)) {
+      throw new Error(`deleteProject: ${projectPath} has an open session. Close its session tabs first.`);
+    }
+    const claudeAccounts = accounts.listAccounts().filter((a) => a.engine === 'claude');
+    const defaultBinary = claudeBinary();
+    const targets = claudeAccounts.map((account) => ({ account, binary: account.cli_path ?? defaultBinary }));
+    if (targets.some((t) => !t.binary)) {
+      throw new Error('deleteProject: no Claude CLI found to purge the project history with');
     }
 
-    const projectsDir = path.join(account.config_dir, 'projects');
-    const projectDir = path.join(projectsDir, projectId);
-    // Resolve before deleting: recoverProjectPath reads the JSONLs inside.
-    const resolvedPath = await recoverProjectPathAsync(projectDir, projectId);
-    // Delete every sibling dir, or one resurrects as a duplicate row.
-    const dirNames = await findProjectDirsForPath(projectsDir, resolvedPath);
-    const targets = dirNames.length > 0 ? dirNames : [projectId];
-
-    // Unpin first, or a later project at this path is born pinned.
-    pins.setPinned(resolvedPath, false);
-    for (const dirName of targets) {
-      fs.rmSync(path.join(projectsDir, dirName), { recursive: true, force: true });
+    // Trash first: if it fails, the history is still there to retry with.
+    let trashed = false;
+    if (await pathExists(projectPath)) {
+      const result = await run(TRASH_BIN, [projectPath], { timeout: 120_000 });
+      if (result.code !== 0) {
+        throw new Error(`Could not move ${projectPath} to the Trash: ${(result.stderr || result.stdout).trim() || `exit ${result.code}`}`);
+      }
+      trashed = true;
     }
-    return { deletedPath: projectDir };
+
+    const purgedAccounts: string[] = [];
+    const failures: string[] = [];
+    for (const { account, binary } of targets) {
+      if (!binary) continue;
+      try {
+        if (await purgeAccount(binary, account.config_dir, projectPath)) {
+          purgedAccounts.push(account.name);
+        }
+        const projectsDir = path.join(account.config_dir, 'projects');
+        for (const dirName of await findProjectDirsForPath(projectsDir, projectPath)) {
+          await fs.promises.rm(path.join(projectsDir, dirName), { recursive: true, force: true });
+        }
+      } catch (err) {
+        failures.push(`${account.name}: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+
+    pins.setPinned(projectPath, false);
+    hidden.setHidden(projectPath, false);
+    if (failures.length > 0) {
+      throw new Error(`Claude history was not fully deleted. ${failures.join('; ')}`);
+    }
+    return { trashed, purgedAccounts };
   }
 
   async function getClaudeSettings(
@@ -887,6 +996,8 @@ export function createClaudeService(db: Database, accounts: AccountsService): Cl
     getDefaultModel,
     listProjects,
     setProjectPinned,
+    setProjectHidden,
+    listHiddenProjects,
     createProject,
     getProjectSessions,
     warmSessionMetadata,
