@@ -5,6 +5,16 @@ All notable changes to OmniFex (formerly GreyChrist) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.78] — 2026-12-11
+
+### Added
+- Hide a project from the Projects list (crossed-out eye, in the row's Actions). It is non-destructive: nothing on disk changes, and a pinned project is unpinned. A **Hidden projects** button at the top of the page lists what is hidden and un-hides it; opening or adding the folder again also brings it back.
+- Delete a project (trash can, in the row's Actions). The project folder moves to the macOS Trash and its Claude Code history is deleted on every account through Claude Code's own `claude purge`: transcripts, file edit history, tasks, project memory, its saved settings and trust, and the prompts typed there. A warning dialog spells out what goes and asks for the project name before it deletes. It is refused while a session is open in the project, and a message afterwards says what was deleted, including when there was no history left.
+- A project whose folder no longer exists shows **Folder missing** on its row.
+
+### Changed
+- The Projects list's settings column is now **Actions** (settings, hide, delete), and the Sessions/Launch column is now **Open**.
+
 ## [0.5.77] — 2026-12-10
 
 ### Changed
