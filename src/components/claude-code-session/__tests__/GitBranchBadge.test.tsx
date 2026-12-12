@@ -201,3 +201,29 @@ describe('GitBranchBadge — popover', () => {
   });
 });
 
+
+describe('GitBranchBadge — color', () => {
+  it('offers no color choice without a handler', () => {
+    render(<GitBranchBadge {...base} />);
+    openPopover();
+    expect(screen.queryByRole('button', { name: /select color/i })).toBeNull();
+  });
+
+  it('reports the picked swatch', () => {
+    const onColorChange = vi.fn();
+    render(<GitBranchBadge {...base} onColorChange={onColorChange} />);
+    openPopover();
+    fireEvent.click(screen.getByRole('button', { name: 'Select color #ef4444' }));
+    expect(onColorChange).toHaveBeenCalledWith('#ef4444');
+  });
+
+  it('offers a reset only for a pinned color, and reports it as null', () => {
+    const onColorChange = vi.fn();
+    const { rerender } = render(<GitBranchBadge {...base} onColorChange={onColorChange} />);
+    openPopover();
+    expect(screen.queryByRole('button', { name: /default color/i })).toBeNull();
+    rerender(<GitBranchBadge {...base} color="#ef4444" pinned onColorChange={onColorChange} />);
+    fireEvent.click(screen.getByRole('button', { name: /default color/i }));
+    expect(onColorChange).toHaveBeenCalledWith(null);
+  });
+});

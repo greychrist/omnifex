@@ -6,6 +6,8 @@ import { ButtonGroup } from '@/components/ui/button-group';
 import { InlineDivider } from '@/components/ui/inline-divider';
 import { STATUS_BAR_SURFACE } from '@/components/ChatStatusBar';
 import { resolveBranchColors } from '@/lib/branchColors';
+import { fireAndLog } from '@/lib/fireAndLog';
+import { setBranchPin } from '@/hooks/useRepoBranchPins';
 import type { RepoSnapshot, SessionGitSnapshot } from '@/lib/api';
 import { GitBranchBadge } from './GitBranchBadge';
 
@@ -79,6 +81,8 @@ function RepoCapsule({ repo, fullName, displayName, columns, pins, onViewChanges
               path={c.path}
               error={c.error}
               onViewChanges={() => { onViewChanges(c.path, isMain ? (repo.name || undefined) : name); }}
+              pinned={name in pins}
+              onColorChange={c.branch ? fireAndLog('branch-status-bar:pin-color', (color: string | null) => setBranchPin(repo.root.path, name, color)) : undefined}
             />
           </span>
         );

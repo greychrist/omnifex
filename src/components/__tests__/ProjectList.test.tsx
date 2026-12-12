@@ -711,6 +711,23 @@ describe('ProjectList — delete', () => {
   });
 });
 
+describe('ProjectList — no Claude history', () => {
+  it('marks a row with no session transcripts', () => {
+    const { container } = render(
+      <ProjectList
+        projects={[
+          makeProject({ id: 'a', path: '/repos/alpha', sessions: ['s1'] }),
+          makeProject({ id: 'e', path: '/repos/empty' }),
+        ]}
+        onProjectClick={() => {}}
+      />,
+    );
+    const rows = Array.from(container.querySelectorAll('tbody tr'));
+    expect(rows.map((r) => r.querySelector('[data-no-history]') !== null)).toEqual([false, true]);
+    expect(rows[1].textContent).toMatch(/No Claude history/);
+  });
+});
+
 describe('ProjectList — missing folder', () => {
   it('marks a row whose folder no longer exists', () => {
     const { container } = render(

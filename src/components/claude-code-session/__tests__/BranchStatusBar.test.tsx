@@ -4,6 +4,13 @@ import { render, cleanup, screen, fireEvent, within } from '@testing-library/rea
 import { BranchStatusBar } from '@/components/claude-code-session/BranchStatusBar';
 import type { PathSnapshot, RepoSnapshot, SessionGitSnapshot } from '@/lib/api';
 
+const api = vi.hoisted(() => ({
+  upsertBranchColor: vi.fn(() => Promise.resolve({})),
+  listBranchColors: vi.fn(() => Promise.resolve([] as { id: number; branch_name: string }[])),
+  deleteBranchColor: vi.fn(() => Promise.resolve(true)),
+}));
+vi.mock('@/lib/api', () => ({ api }));
+
 afterEach(() => { cleanup(); });
 
 function wt(path: string, branch: string, extra: Partial<PathSnapshot> = {}): PathSnapshot {
@@ -264,5 +271,27 @@ describe('BranchStatusBar', () => {
   it('sizes every segment to the bar', () => {
     bar(encompass);
     for (const b of screen.getAllByRole('button')) expect(b.className).toContain('text-[10px]');
+  });
+});
+
+describe('BranchStatusBar — branch color', () => {
+  it('pins a worktree branch\'s color under its repo', () => {
+    bar(encompass);
+    fireEvent.click(screen.getByRole('button', { name: /test\/wt-fe-1/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Select color #ef4444' }));
+    expect(api.upsertBranchColor).toHaveBeenCalledWith({
+      repoPath: '/e/encompass-platform-frontend',
+      branchName: 'test/wt-fe-1',
+      color: '#ef4444',
+    });
+  });
+
+  it('resets a pinned color by deleting its pin', async () => {
+    api.listBranchColors.mockResolvedValueOnce([{ id: 7, branch_name: 'main' }, { id: 8, branch_name: 'dev' }]);
+    bar({ repos: [repo('', '/p', 'main')], foundCount: 0 }, { pins: { '/p': { main: '#ef4444' } } });
+    fireEvent.click(screen.getByRole('button', { name: /main/ }));
+    fireEvent.click(screen.getByRole('button', { name: /default color/i }));
+    await vi.waitFor(() => { expect(api.deleteBranchColor).toHaveBeenCalledWith(7); });
+    expect(api.listBranchColors).toHaveBeenCalledWith('/p');
   });
 });

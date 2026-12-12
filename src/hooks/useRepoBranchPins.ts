@@ -26,3 +26,12 @@ export function useRepoBranchPins(repoPaths: string[]): Record<string, Record<st
 
   return pins;
 }
+
+export async function setBranchPin(repoPath: string, branchName: string, color: string | null): Promise<void> {
+  if (color) {
+    await api.upsertBranchColor({ repoPath, branchName, color });
+    return;
+  }
+  const row = (await api.listBranchColors(repoPath)).find((r) => r.branch_name === branchName);
+  if (row) await api.deleteBranchColor(row.id);
+}

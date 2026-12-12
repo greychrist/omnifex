@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { motion } from "framer-motion";
-import { FolderOpen, Plus, ArrowUp, ArrowDown, ArrowUpDown, Zap, List, Pin, Settings, EyeOff, Eye, Trash2, AlertTriangle } from "lucide-react";
+import { FolderOpen, Plus, ArrowUp, ArrowDown, ArrowUpDown, Zap, List, Pin, Settings, EyeOff, Eye, Trash2, AlertTriangle, History } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -384,6 +384,17 @@ export const ProjectList: React.FC<ProjectListProps> = ({
                             >
                               {getDisplayPath(project.path)}
                             </div>
+                            {project.sessions.length === 0 && (
+                              <TooltipSimple content="Claude Code has a folder for this project but no session transcripts in it.">
+                                <span
+                                  data-no-history
+                                  className="mt-1 mr-1 inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
+                                >
+                                  <History className="h-3 w-3" />
+                                  No Claude history
+                                </span>
+                              </TooltipSimple>
+                            )}
                             {!project.path_exists && (
                               <TooltipSimple content="This folder no longer exists on disk. Its Claude history is still here.">
                                 <span

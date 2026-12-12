@@ -1,11 +1,12 @@
 import * as React from 'react';
-import { GitBranch, Folder, GitCompare, type LucideIcon } from 'lucide-react';
+import { GitBranch, Folder, GitCompare, Palette, RotateCcw, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { GIT_FILE_STATUS_STYLE, GIT_STATUS_ORDER, hasGitChanges, summarizeGitCounts } from '@/lib/gitStatusStyle';
 import type { GitStatusCounts } from '@/lib/api';
 import { GitChangeCounts } from '@/components/shared/GitChangeCounts';
 import { Popover } from '@/components/ui/popover';
 import { ReadoutLabel } from '@/components/ui/readout-label';
+import { ColorSwatchGrid } from '@/components/ui/ColorSwatchGrid';
 
 export interface GitBranchBadgeProps {
   name: string;
@@ -15,6 +16,8 @@ export interface GitBranchBadgeProps {
   path?: string;
   error?: string | null;
   onViewChanges?: () => void;
+  onColorChange?: (color: string | null) => void;
+  pinned?: boolean;
   size?: 'header' | 'bar';
   className?: string;
   icon?: LucideIcon;
@@ -45,6 +48,8 @@ export const GitBranchBadge: React.FC<GitBranchBadgeProps> = ({
   path,
   error,
   onViewChanges,
+  onColorChange,
+  pinned = false,
   size = 'header',
   className,
   icon: Icon = GitBranch,
@@ -155,6 +160,26 @@ export const GitBranchBadge: React.FC<GitBranchBadgeProps> = ({
               {isTrunk ? 'Trunk branch' : 'Feature / topic branch'}
             </div>
           </div>
+
+          {onColorChange && (
+            <div>
+              <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1 flex items-center gap-1">
+                <Palette className="w-3 h-3" />
+                Color
+              </div>
+              <ColorSwatchGrid value={color ?? '#000000'} onChange={onColorChange} />
+              {pinned && (
+                <button
+                  type="button"
+                  onClick={() => { onColorChange(null); }}
+                  className="mt-1.5 flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  Use default color
+                </button>
+              )}
+            </div>
+          )}
 
           <div>
             <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1 flex items-center gap-1">
