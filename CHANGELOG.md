@@ -5,6 +5,12 @@ All notable changes to OmniFex (formerly GreyChrist) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.79] — 2026-12-12
+
+### Changed
+- Reviewed Claude Code 2.1.346 against OmniFex: no breakage found.
+- The Claude Code release review now runs a short live session against the installed CLI (`npm run cli-review:diff -- <from> <to> --probe`). It catches stream-json messages the CLI prints but never writes to a transcript, checks that subagent progress summaries still arrive, and saves each run so the next review can compare versions.
+
 ## [0.5.78] — 2026-12-11
 
 ### Added
