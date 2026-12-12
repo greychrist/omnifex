@@ -2,7 +2,7 @@
 export const CLOCK_LABEL_GRACE_MS = 2 * 60 * 1000;
 
 export function resetsLabelToEpoch(label: string, observedAtMs: number): number | null {
-  const s = label.trim();
+  const s = label.replace(/\s*·.*$/s, '').trim();
   if (!s) return null;
 
   if (/^in\b/i.test(s)) return parseRelative(s, observedAtMs);

@@ -662,17 +662,14 @@ describe('ProjectList — delete', () => {
     expect(text).toMatch(/Claude Code history/i);
   });
 
-  it('deletes only after the project name is typed', () => {
+  it('deletes on one click of Delete forever, with no typing step', () => {
     const onDelete = vi.fn();
     render(<ProjectList projects={[bravo]} onProjectClick={() => {}} onDelete={onDelete} />);
     fireEvent.click(screen.getByLabelText('Delete project'));
 
-    const confirm = screen.getByRole('button', { name: 'Delete forever' });
-    expect((confirm as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText(/Type bravo to confirm/), { target: { value: 'brav' } });
-    expect((confirm as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText(/Type bravo to confirm/), { target: { value: 'bravo' } });
-    expect((confirm as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.queryByRole('textbox')).toBeNull();
+    const confirm = screen.getByRole<HTMLButtonElement>('button', { name: 'Delete forever' });
+    expect(confirm.disabled).toBe(false);
 
     fireEvent.click(confirm);
     expect(onDelete).toHaveBeenCalledTimes(1);
@@ -699,7 +696,6 @@ describe('ProjectList — delete', () => {
     );
     fireEvent.click(screen.getByLabelText('Delete project'));
     expect(screen.getByRole('dialog').textContent).toMatch(/close its session tabs/i);
-    expect(screen.queryByLabelText(/Type bravo to confirm/)).toBeNull();
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Delete forever' }).disabled).toBe(true);
   });
 

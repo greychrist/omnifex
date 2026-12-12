@@ -93,6 +93,13 @@ describe('resetsLabelToEpoch', () => {
       expect(epoch).toBe(Date.UTC(2026, 4, 4, 23, 0, 0));
     });
 
+    it('ignores the window-progress suffix the CLI appends ("· day 4 of 7")', () => {
+      expect(resetsLabelToEpoch('May 4 at 7pm (America/New_York) · day 4 of 7', APR27_15Z))
+        .toBe(Date.UTC(2026, 4, 4, 23, 0, 0));
+      expect(resetsLabelToEpoch('7pm (America/New_York) · day 7 of 7', APR27_15Z))
+        .toBe(Date.UTC(2026, 3, 27, 23, 0, 0));
+    });
+
     it('parses "May 4 at 7:30pm (America/New_York)" with explicit minutes', () => {
       const epoch = resetsLabelToEpoch('May 4 at 7:30pm (America/New_York)', APR27_15Z);
       expect(epoch).toBe(Date.UTC(2026, 4, 4, 23, 30, 0));

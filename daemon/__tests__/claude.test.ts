@@ -1383,6 +1383,16 @@ describe('claude service', () => {
       expect(run).not.toHaveBeenCalled();
     });
 
+    it('deletes a project folder inside the home folder', async () => {
+      const configDir = path.join(tmpDir, '.claude-underhome');
+      fs.mkdirSync(configDir, { recursive: true });
+      accounts.createAccount({ name: 'Personal', configDir });
+      const projectPath = path.join(os.homedir(), `omnifex-test-absent-${process.pid}-${Date.now()}`);
+      const { svc } = setup();
+
+      await expect(svc.deleteProject({ projectPath })).resolves.toEqual({ trashed: false, purgedAccounts: [] });
+    });
+
     it('un-hides the path, so a later project there is not born hidden', async () => {
       const configDir = path.join(tmpDir, '.claude-delhidden');
       fs.mkdirSync(configDir, { recursive: true });

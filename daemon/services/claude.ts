@@ -710,10 +710,12 @@ export function createClaudeService(
     const home = os.homedir();
     const covers = (outer: string, inner: string): boolean =>
       inner === outer || inner.startsWith(outer.endsWith(path.sep) ? outer : outer + path.sep);
-    const protectedDirs = [home, ...accounts.listAccounts().map((a) => path.resolve(a.config_dir))];
-    for (const dir of protectedDirs) {
+    if (covers(target, home)) {
+      throw new Error(`deleteProject: refusing to delete "${projectPath}": it is or holds ${home}`);
+    }
+    for (const dir of accounts.listAccounts().map((a) => path.resolve(a.config_dir))) {
       if (covers(target, dir) || covers(dir, target)) {
-        throw new Error(`deleteProject: refusing to delete "${projectPath}": it is or holds ${dir}`);
+        throw new Error(`deleteProject: refusing to delete "${projectPath}": it is, holds or is inside ${dir}`);
       }
     }
   }

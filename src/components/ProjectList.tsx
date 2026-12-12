@@ -3,7 +3,6 @@ import { motion } from "framer-motion";
 import { FolderOpen, Plus, ArrowUp, ArrowDown, ArrowUpDown, Zap, List, Pin, Settings, EyeOff, Eye, Trash2, AlertTriangle, History } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import {
   Dialog,
   DialogContent,
@@ -92,13 +91,11 @@ export const ProjectList: React.FC<ProjectListProps> = ({
 }) => {
   const [pendingHide, setPendingHide] = useState<Project | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Project | null>(null);
-  const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [showHidden, setShowHidden] = useState(false);
   const pendingDeleteName = pendingDelete ? getProjectName(pendingDelete.path) : '';
   const pendingDeleteOpen = pendingDelete !== null && (isProjectOpen?.(pendingDelete) ?? false);
   const closeDelete = () => {
     setPendingDelete(null);
-    setDeleteConfirmText('');
   };
   const [sortKey, setSortKey] = useState<SortKey>('lastActivity');
   const [sortDir, setSortDir] = useState<SortDir>('desc');
@@ -587,23 +584,10 @@ export const ProjectList: React.FC<ProjectListProps> = ({
           <p className="text-muted-foreground">
             Only want it off the list? Cancel and use Hide instead — that deletes nothing.
           </p>
-          {pendingDeleteOpen ? (
+          {pendingDeleteOpen && (
             <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-amber-700 dark:text-amber-300">
               {pendingDeleteName} has an open session. Close its session tabs first, then delete it.
             </p>
-          ) : (
-            <div className="space-y-1.5">
-              <label htmlFor="delete-project-confirm" className="text-xs font-medium">
-                Type {pendingDeleteName} to confirm
-              </label>
-              <Input
-                id="delete-project-confirm"
-                value={deleteConfirmText}
-                onChange={(e) => { setDeleteConfirmText(e.target.value); }}
-                autoComplete="off"
-                spellCheck={false}
-              />
-            </div>
           )}
         </div>
         <DialogFooter>
@@ -612,7 +596,7 @@ export const ProjectList: React.FC<ProjectListProps> = ({
           </Button>
           <Button
             variant="destructive"
-            disabled={pendingDeleteOpen || deleteConfirmText !== pendingDeleteName}
+            disabled={pendingDeleteOpen}
             onClick={() => {
               const project = pendingDelete;
               closeDelete();
