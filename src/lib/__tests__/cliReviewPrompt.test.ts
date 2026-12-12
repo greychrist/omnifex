@@ -76,6 +76,12 @@ describe('CLI_REVIEW_PROMPT pointers', () => {
     expect(CLI_REVIEW_PROMPT).toMatch(/Transcripts written by/);
   });
 
+  it('runs the stdout probe, the only check that sees frames no transcript holds', () => {
+    expect(CLI_REVIEW_PROMPT).toContain('npm run cli-review:diff -- {reviewedVersion} {installedVersion} --probe');
+    expect(CLI_REVIEW_PROMPT).toMatch(/Stdout probe of/);
+    expect(CLI_REVIEW_PROMPT).toContain('scripts/cli-review-probe.ts');
+  });
+
   it('tells the reviewer to repair the prompt and script when they rot', () => {
     expect(CLI_REVIEW_PROMPT).toContain('src/lib/cliReviewPrompt.ts');
     expect(CLI_REVIEW_PROMPT).toMatch(/ANCHOR NOT FOUND/);

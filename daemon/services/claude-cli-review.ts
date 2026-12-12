@@ -66,6 +66,94 @@ import { probeBinaryVersion } from './util/exec-text';
  *    and no `Artifact` is working, not broken. Neither present = re-read
  *    the gate.
  *
+ * Last review: 2.1.345 -> 2.1.346 on 2026-12-11. Findings: none broken;
+ * nothing taken. Both versions installed; compiled-binary mode.
+ *
+ *  - Pool presence: nothing 2.1.345 had is missing. /usage anchors
+ *    unchanged (Current session 1, Current week 2, What's contributing
+ *    to your usage 1, Estimated cost: 1).
+ *  - SDK typings 0.3.345 -> 0.3.346: requests 62, no change; HOOK_EVENTS
+ *    no change. Real lines:
+ *    - streamInput(): a control message in a `prompt` stream ends the
+ *      query with a TypeError. SDK-side guard; we write control_request
+ *      to the CLI's stdin ourselves (claude-cli-engine.ts). Inert.
+ *    - sandbox.allowNewRepositories (macOS): settings key; we don't
+ *      write sandbox settings. Inert.
+ *    - Noise: credentials.files deny wording.
+ *  - Transcripts by 2.1.346 (1 file, this session): nothing draws
+ *    Unrecognized; no new top-level key or attachment type. Coverage:
+ *    HOOK_EVENTS, control subtypes, flags, baselines all present.
+ *  - Stdout probe (new this review, `--probe`, scripts/cli-review-probe.ts;
+ *    Haiku, Personal account, ~$0.02): 196 frames, 18 kinds: assistant,
+ *    user, stream_event, rate_limit_event, tool_progress, result/success,
+ *    control_request/can_use_tool, control_response, system/{init, status,
+ *    hook_started, hook_response, thinking_tokens, background_tasks_changed,
+ *    task_started, task_progress, task_updated, task_notification}. None
+ *    draws Unrecognized; no CLI -> host request the engine would fail.
+ *    can_use_tool carries display_name, decision_reason_type,
+ *    decision_reason_rule_source, server_policy_ask_only. agentProgress-
+ *    Summaries still works: 1 of 8 task_progress frames had a `summary`,
+ *    at ~30 s, as before. Subagents call SubagentHandback (present since
+ *    2.1.345 or earlier). Saved as the baseline the 2.1.347 probe diffs
+ *    against (<userData>/cli-review-probes/2.1.346.json).
+ *
+ *  Changelog coverage: 2.1.346 (~75 entries, ~16 [VSCode]/runner/RC).
+ *  - Changelog, checked:
+ *    - No longer says "/login" when the API refuses for another reason
+ *      (blocked IP): our expiry detection keys on the record's
+ *      `error === 'authentication_failed'` (sessionDerivedState.ts), not
+ *      the text. In our favor; watch that a blocked-IP refusal does not
+ *      carry that error.
+ *    - `claude -p` text/json exits 1 when a skill/command can't build
+ *      its prompt: summary-query.ts sends plain prompts. Inert.
+ *    - Esc on /compact or `!` no longer drops the next message: upstream
+ *      fix near the compact-ordering strand; in our favor.
+ *    - `plugin validate` bin/ files now a note: mods.ts runs
+ *      `validate --json` without --strict. Inert.
+ *    - `claude mcp get` redacts secrets / `plugin uninstall` warning:
+ *      we call neither (mcp.ts reads config files). Inert.
+ *    - Background MCP results > 50k chars go to a file: brain_search
+ *      is foreground and small. Inert.
+ *    - MCP tools without listChanged refreshed: brain MCP's tool list
+ *      is static. Inert.
+ *    - Org effort cap now applies when effort is auto: we omit --effort
+ *      for auto; cap now enforced CLI-side. In our favor.
+ *    - >10 min Bash timeouts in -p/SDK, subagents ending after Monitor,
+ *      edits undone after partial mention: upstream fixes, our favor.
+ *  - Changelog, inert: sandbox (allowNewRepositories, read-only own
+ *    program, bwrap/socat, sysctl, ssh symlinks, Linux hidden writes),
+ *    OTel (system prompts, error.type, tool names), cc_entrypoint,
+ *    /rewind summarize, large CLAUDE.md prompt-too-long, claude agents
+ *    worktree/duplicates, cloud Stop/loop, VS Code diff, @ list, Grep
+ *    CRLF, notebooks, / menu builtin vs skill, /plan /goal twice,
+ *    AGENTS.md after /cd, context:fork maxTurns, gateway model names,
+ *    Ultracode after compact, /code-review shallow, plugin eval key,
+ *    gateway token billed request, /desktop, /btw fork, cp/sed prompts,
+ *    claude purge, fullscreen copy, MCP form cursor, mods' floating
+ *    boxes (TUI), Vertex web search, Bedrock eager_input_streaming,
+ *    Bitbucket, marketplace error, macOS keychain, npm 12, cloud
+ *    network, rg skipping Containers, PowerShell, auto mode on hook
+ *    scripts, GovCloud, Windows (all), self-hosted runner (all),
+ *    Remote Control (all), [VSCode] (all).
+ *
+ *  Script + prompt: added the stdout probe (`--probe`): the compiled
+ *  binary lists no frame types and stdout-only frames never reach a
+ *  transcript, so nothing saw them. The prompt's step 3 now runs it.
+ *
+ *  OPEN ITEMS (carry forward; re-check each review):
+ *   - non_blocking can_use_tool (2.1.345): unread; card holds in-flight
+ *     until answered. No real one seen yet.
+ *   - Cross-account stop in -p (2.1.341, rolling out): no detection or
+ *     --allow-account-switch offer yet; first real occurrence.
+ *   - Stdout-only frames: the probe covers a plain turn, a tool ask and a
+ *     subagent. Peer messages, workflows, auto-mode asks, elicitation and
+ *     mods' ui_* frames stay unprobed.
+ *   - lockedEffortLevel / maxEffortLevel: per-model caps and project
+ *     settings not read.
+ *   - Team/Enterprise login-expiry stop (2.1.340): first real occurrence.
+ *   - auto_mode_unchecked card (built blind): first real one.
+ *   - Blocked-IP refusal vs authentication_failed (2.1.346): watch.
+ *
  * Last review: 2.1.341 -> 2.1.345 on 2026-12-10. Findings: none broken;
  * nothing taken. 2.1.342-2.1.344 have no changelog entry (unreleased or
  * folded into 2.1.345); only 2.1.341 and 2.1.345 are installed.
@@ -7115,7 +7203,7 @@ import { probeBinaryVersion } from './util/exec-text';
  * `~/.claude.json` fix (we read-modify-write that file, never replace it), and
  * the VSCode screen-reader work.
  */
-export const REVIEWED_CLI_VERSION = '2.1.345';
+export const REVIEWED_CLI_VERSION = '2.1.346';
 
 // Mirrored in src/lib/api.ts; the renderer can't import from daemon/.
 export const CLI_REVIEW_REPO_DIR_SETTING_KEY = 'cli_review_repo_dir';

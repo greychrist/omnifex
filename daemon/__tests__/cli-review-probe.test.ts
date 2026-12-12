@@ -1,0 +1,195 @@
+import { describe, it, expect, afterAll } from 'vitest';
+import { EventEmitter } from 'node:events';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { PassThrough } from 'node:stream';
+import { loadInventory } from '../../scripts/cli-review-diff';
+import {
+  PROBE_PROMPTS,
+  analyzeProbe,
+  handledCliRequests,
+  probeArgs,
+  runProbe,
+  saveProbe,
+  loadProbe,
+  type ProbeFrame,
+} from '../../scripts/cli-review-probe';
+
+const REPO = path.resolve(__dirname, '../..');
+
+const made: string[] = [];
+afterAll(() => { for (const d of made) fs.rmSync(d, { recursive: true, force: true }); });
+function mkTmp(): string {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cli-review-probe-'));
+  made.push(dir);
+  return dir;
+}
+
+const init: ProbeFrame = { type: 'system', subtype: 'init', session_id: 's', uuid: 'u1', tools: [] };
+const result: ProbeFrame = { type: 'result', subtype: 'success', session_id: 's', uuid: 'u2', total_cost_usd: 0.0123 };
+
+describe('handledCliRequests', () => {
+  it('reads the CLI -> host control requests the engine answers', () => {
+    const handled = handledCliRequests(REPO);
+    expect(handled).toContain('can_use_tool');
+    expect(handled).toContain('elicitation');
+  });
+});
+
+describe('probeArgs', () => {
+  it('mirrors the stream-json spawn and never persists a transcript', () => {
+    const args = probeArgs('haiku');
+    for (const f of ['--output-format', '--input-format', '--verbose', '--include-partial-messages',
+      '--forward-subagent-text', '--permission-prompt-tool', '--no-session-persistence', '--max-budget-usd']) {
+      expect(args).toContain(f);
+    }
+    expect(args[args.indexOf('--model') + 1]).toBe('haiku');
+  });
+
+  it('forces a can_use_tool ask for the probe command even where user settings allow it', () => {
+    const args = probeArgs('haiku');
+    const settings = JSON.parse(args[args.indexOf('--settings') + 1]);
+    expect(settings.permissions.ask).toEqual(['Bash(echo omnifex-probe)']);
+    expect(PROBE_PROMPTS[0]).toContain('`echo omnifex-probe`');
+  });
+
+  it('keeps its subagent running past the ~30 s before the CLI writes a progress summary', () => {
+    expect(PROBE_PROMPTS[1]).toContain('`sleep 40 && echo omnifex-subagent`');
+  });
+});
+
+describe('analyzeProbe', () => {
+  it('lists frame kinds, CLI requests, and what OmniFex would draw as Unrecognized', async () => {
+    const inv = await loadInventory(REPO);
+    const frames: ProbeFrame[] = [
+      init,
+      { type: 'stream_event', event: {}, session_id: 's', uuid: 'u3' },
+      { type: 'control_request', request_id: 'r1', request: { subtype: 'can_use_tool', tool_name: 'Bash' } },
+      { type: 'control_request', request_id: 'r2', request: { subtype: 'brand_new_ask' } },
+      { type: 'system', subtype: 'task_progress', task_id: 't', summary: 'Running echo', session_id: 's', uuid: 'u4' },
+      { type: 'zz_new_frame', session_id: 's', uuid: 'u5' },
+      result,
+    ];
+    const a = analyzeProbe(frames, inv, ['can_use_tool', 'elicitation'], null);
+    expect(a.kinds).toEqual(expect.arrayContaining(['system/init', 'stream_event', 'result/success', 'zz_new_frame']));
+    expect(a.unrecognized).toEqual(['zz_new_frame']);
+    expect(a.cliRequests).toEqual(['brand_new_ask', 'can_use_tool']);
+    expect(a.unhandledCliRequests).toEqual(['brand_new_ask']);
+    expect(a.taskProgress).toEqual({ frames: 1, withSummary: 1 });
+    expect(a.costUsd).toBeCloseTo(0.0123);
+  });
+
+  it('skips baselined stream types, undrawn system subtypes and task_ markers', async () => {
+    const inv = await loadInventory(REPO);
+    const frames: ProbeFrame[] = [
+      { type: 'prompt_suggestion', suggestion: 'x', session_id: 's', uuid: 'a' },
+      { type: 'system', subtype: 'task_brand_new', session_id: 's', uuid: 'b' },
+      { type: 'system', subtype: 'peer_message_hold', session_id: 's', uuid: 'c' },
+    ];
+    expect(analyzeProbe(frames, inv, [], null).unrecognized).toEqual([]);
+  });
+
+  it('diffs kinds and keys against the earlier version\'s probe', async () => {
+    const inv = await loadInventory(REPO);
+    const before = analyzeProbe([init, result], inv, [], null);
+    const after = analyzeProbe([
+      { ...init, fresh_key: 1 },
+      { type: 'system', subtype: 'status', session_id: 's', uuid: 'z' },
+      result,
+    ], inv, [], before);
+    expect(after.newKinds).toEqual(['system/status']);
+    expect(after.newKeys).toEqual(['system/init.fresh_key']);
+    expect(after.goneKinds).toEqual([]);
+  });
+});
+
+describe('saveProbe / loadProbe', () => {
+  it('round-trips a probe by version, and a missing one is null', async () => {
+    const dir = mkTmp();
+    const inv = await loadInventory(REPO);
+    const a = analyzeProbe([init, result], inv, [], null);
+    saveProbe(dir, '9.9.9', a, [init, result]);
+    expect(loadProbe(dir, '9.9.9')?.kinds).toEqual(a.kinds);
+    const raw = fs.readFileSync(path.join(dir, '9.9.9.frames.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+    expect(raw).toEqual([init, result]);
+    expect(loadProbe(dir, '0.0.1')).toBeNull();
+  });
+});
+
+function fakeCli(script: (line: Record<string, unknown>, emit: (f: ProbeFrame) => void, end: () => void) => void) {
+  const stdin = new PassThrough();
+  const stdout = new PassThrough();
+  const stderr = new PassThrough();
+  const child = Object.assign(new EventEmitter(), { stdin, stdout, stderr, kill: () => { end(); return true; } });
+  const written: Record<string, unknown>[] = [];
+  const emit = (f: ProbeFrame) => stdout.write(JSON.stringify(f) + '\n');
+  let ended = false;
+  function end() {
+    if (ended) return;
+    ended = true;
+    stdout.end();
+    setImmediate(() => child.emit('close', 0));
+  }
+  let buf = '';
+  stdin.on('data', (d: Buffer) => {
+    buf += d.toString();
+    let i;
+    while ((i = buf.indexOf('\n')) >= 0) {
+      const line = JSON.parse(buf.slice(0, i));
+      buf = buf.slice(i + 1);
+      written.push(line);
+      script(line, emit, end);
+    }
+  });
+  stdin.on('finish', end);
+  return { child, written };
+}
+
+describe('runProbe', () => {
+  it('initializes, allows each tool ask, sends every prompt after the last result, and collects stdout', async () => {
+    let turns = 0;
+    const { child, written } = fakeCli((line, emit) => {
+      if (line.type === 'control_request') {
+        emit({ type: 'control_response', response: { subtype: 'success', request_id: line.request_id, response: {} } });
+      } else if (line.type === 'user') {
+        if (turns === 0) emit(init);
+        emit({ type: 'control_request', request_id: `ask${turns}`, request: { subtype: 'can_use_tool', tool_name: 'Bash', input: { command: 'echo' }, tool_use_id: 't' } });
+        turns++;
+      } else if (line.type === 'control_response') {
+        emit(result);
+      }
+    });
+    const out = await runProbe({ spawn: () => child, timeoutMs: 5000 });
+    expect(out.error).toBeUndefined();
+    const sent = written.map((w) => w.type === 'control_request' ? `req:${(w.request as { subtype: string }).subtype}` : String(w.type));
+    expect(sent.slice(0, 2)).toEqual(['req:initialize', 'req:set_max_thinking_tokens']);
+    expect(sent.filter((s) => s === 'user')).toHaveLength(PROBE_PROMPTS.length);
+    const allow = written.find((w) => w.type === 'control_response') as { response: { response: { behavior: string } } };
+    expect(allow.response.response.behavior).toBe('allow');
+    expect(out.frames.filter((f) => f.type === 'result')).toHaveLength(PROBE_PROMPTS.length);
+  });
+
+  it('answers an unknown CLI request with an error, as the engine does, instead of hanging', async () => {
+    const { child, written } = fakeCli((line, emit) => {
+      if (line.type === 'control_request') {
+        emit({ type: 'control_response', response: { subtype: 'success', request_id: line.request_id, response: {} } });
+      } else if (line.type === 'user') {
+        emit({ type: 'control_request', request_id: 'odd', request: { subtype: 'brand_new_ask' } });
+      } else if (line.type === 'control_response') {
+        emit(result);
+      }
+    });
+    const out = await runProbe({ spawn: () => child, timeoutMs: 5000 });
+    expect(out.error).toBeUndefined();
+    const reply = written.find((w) => w.type === 'control_response') as { response: { subtype: string } };
+    expect(reply.response.subtype).toBe('error');
+  });
+
+  it('stops at the timeout and says so, keeping what it collected', async () => {
+    const { child } = fakeCli((line, emit) => { if (line.type === 'user') emit(init); });
+    const out = await runProbe({ spawn: () => child, timeoutMs: 50 });
+    expect(out.error).toMatch(/timed out/);
+    expect(out.frames.some((f) => f.subtype === 'init')).toBe(true);
+  });
+});

@@ -6,6 +6,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { analyzeProbe, handledCliRequests, loadProbe, saveProbe, spawnClaude, runProbe, type ProbeRun } from './cli-review-probe';
 
 export interface Extractor {
   name: string;
@@ -559,13 +560,17 @@ export interface ReviewArgs {
   fetchSdk?: boolean;
   /** Each account's config dir; its `projects/` is scanned for what the CLI really wrote. */
   configDirs?: string[];
+  /** Runs a real session on the installed binary; costs money, so only `--probe` passes it. */
+  probe?: (binaryPath: string) => Promise<ProbeRun>;
+  /** Holds `<version>.json` from each probe, so the next review can diff stdout frames version to version. */
+  probeDir?: string;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export async function runReview({
   from, to, versionsDir, repoRoot, full = false,
-  sdkDir = path.join(os.tmpdir(), 'cli-review-sdk'), fetchSdk = true, configDirs = [],
+  sdkDir = path.join(os.tmpdir(), 'cli-review-sdk'), fetchSdk = true, configDirs = [], probe, probeDir,
 }: ReviewArgs): Promise<{
   report: string;
   anchorsMissing: string[];
@@ -672,6 +677,36 @@ export async function runReview({
   out.push(`- attachment types ${from} never wrote: ${scan.newAttachmentTypes.length}`);
   out.push(...listLines('+', scan.newAttachmentTypes, full));
 
+  out.push('', `## Stdout probe of ${to} (stream-json frames no transcript holds)`);
+  if (!probe) {
+    out.push(`- skipped: rerun with --probe (a short real session, under $1) before calling stdout-only frames clean`);
+  } else {
+    const run = await probe(toPath);
+    const before = probeDir ? loadProbe(probeDir, from) : null;
+    const a = analyzeProbe(run.frames, inv, handledCliRequests(repoRoot), before);
+    if (run.error) out.push(`- probe stopped early: ${run.error}${run.stderr ? ` (stderr: ${run.stderr.trim().slice(0, 300)})` : ''}`);
+    if (run.frames.length === 0) {
+      anchorsMissing.add('stdout probe');
+    } else if (probeDir) {
+      saveProbe(probeDir, to, a, run.frames);
+      out.push(`- raw frames: ${path.join(probeDir, `${to}.frames.jsonl`)}`);
+    }
+    out.push(`- ${run.frames.length} frames, ${a.kinds.length} kinds, $${a.costUsd.toFixed(4)}`);
+    out.push(...listLines('·', a.kinds, full));
+    out.push(`- frames OmniFex would draw as Unrecognized: ${a.unrecognized.length === 0 ? 'none' : `${a.unrecognized.length} — read the emitter; give it a kind (src/lib/messageKind.ts), consume it, or baseline it in UNDRAWN_STREAM_TYPES / UNDRAWN_SYSTEM_SUBTYPES with why`}`);
+    out.push(...listLines('*', a.unrecognized, full));
+    out.push(`- CLI -> host requests the engine fails as unhandled: ${a.unhandledCliRequests.length === 0 ? 'none' : `${a.unhandledCliRequests.length} — a capability the CLI may expect a host to serve`}`);
+    out.push(...listLines('*', a.unhandledCliRequests, full));
+    out.push(`- task_progress frames with a summary: ${a.taskProgress.withSummary} of ${a.taskProgress.frames}${a.taskProgress.frames === 0 ? ' (no subagent progress seen: agentProgressSummaries unverified)' : ''}`);
+    if (!before) {
+      out.push(`- no probe of ${from} saved${probeDir ? ` in ${probeDir}` : ''}: the version-to-version frame diff starts next review`);
+    } else {
+      out.push(`- kinds ${from} never printed: ${a.newKinds.length}`, ...listLines('+', a.newKinds, full));
+      out.push(`- kinds ${from} printed and ${to} did not: ${a.goneKinds.length} (same prompts, but the model's choices vary)`, ...listLines('-', a.goneKinds, full));
+      out.push(`- keys new on kinds both printed: ${a.newKeys.length}`, ...listLines('+', a.newKeys, full));
+    }
+  }
+
   out.push('', `## Installed ${to} vs OmniFex`);
   const findings = compiled
     ? (toSdk ? compiledCoverage(stringPool(toText), inv, toSdk) : [])
@@ -680,7 +715,7 @@ export async function runReview({
     out.push(`- ${f.check}: ${f.items.length === 0 ? 'none' : `${f.items.length} — ${f.meaning}`}`);
     out.push(...listLines('*', f.items, full));
   }
-  if (compiled) out.push(`- record, frame and system-subtype coverage: from the transcripts above; the pool cannot list them`);
+  if (compiled) out.push(`- record, frame and system-subtype coverage: from the transcripts and the stdout probe above; the pool cannot list them`);
   if (anchorsMissing.size > 0) {
     out.push('', `ANCHOR NOT FOUND: ${[...anchorsMissing].join(', ')}. The CLI or this script moved — fix scripts/cli-review-diff.ts; an empty set is not a clean result.`);
   }
@@ -690,23 +725,33 @@ export async function runReview({
 /** Account config dirs from OmniFex's own database; `CLI_REVIEW_CONFIG_DIRS` (colon-separated) overrides. */
 function accountConfigDirs(): string[] {
   if (process.env.CLI_REVIEW_CONFIG_DIRS) return process.env.CLI_REVIEW_CONFIG_DIRS.split(':').filter(Boolean);
-  const dbPath = path.join(process.env.OMNIFEX_USER_DATA_DIR ?? path.join(os.homedir(), 'Library/Application Support/OmniFex'), 'greychrist.db');
+  const dbPath = path.join(userDataDir(), 'greychrist.db');
   if (!fs.existsSync(dbPath)) return [];
   const rows = execFileSync('sqlite3', ['-readonly', dbPath, "SELECT config_dir FROM accounts WHERE engine = 'claude'"], { encoding: 'utf8' });
   return rows.split('\n').filter(Boolean);
 }
 
+function userDataDir(): string {
+  return process.env.OMNIFEX_USER_DATA_DIR ?? path.join(os.homedir(), 'Library/Application Support/OmniFex');
+}
+
 async function main(argv: string[]): Promise<number> {
   const full = argv.includes('--full');
-  const [from, to] = argv.filter((a) => a !== '--full');
+  const withProbe = argv.includes('--probe');
+  const [from, to] = argv.filter((a) => !a.startsWith('--'));
   if (!from || !to) {
-    console.error('usage: npm run cli-review:diff -- <reviewedVersion> <installedVersion> [--full]');
+    console.error('usage: npm run cli-review:diff -- <reviewedVersion> <installedVersion> [--full] [--probe]');
     return 1;
   }
+  // The reviewing session's own account pays for the probe unless CLI_REVIEW_PROBE_CONFIG_DIR names another.
+  const probeConfigDir = process.env.CLI_REVIEW_PROBE_CONFIG_DIR ?? process.env.CLAUDE_CONFIG_DIR;
+  const probeModel = process.env.CLI_REVIEW_PROBE_MODEL ?? 'haiku';
   const versionsDir = process.env.CLAUDE_VERSIONS_DIR ?? path.join(os.homedir(), '.local/share/claude/versions');
   try {
     const { report, anchorsMissing } = await runReview({
       from, to, versionsDir, full, repoRoot: path.resolve(import.meta.dirname, '..'), configDirs: accountConfigDirs(),
+      probeDir: path.join(userDataDir(), 'cli-review-probes'),
+      ...(withProbe ? { probe: (bin: string) => runProbe({ spawn: spawnClaude(bin, probeModel, probeConfigDir), timeoutMs: 240_000 }) } : {}),
     });
     console.log(report);
     return anchorsMissing.length > 0 ? 2 : 0;

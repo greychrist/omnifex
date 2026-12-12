@@ -53,7 +53,7 @@ grep, a file read or a transcript behind it.
 3. **Run the bundle diff.**
 
    \`\`\`sh
-   npm run cli-review:diff -- {reviewedVersion} {installedVersion}
+   npm run cli-review:diff -- {reviewedVersion} {installedVersion} --probe
    \`\`\`
 
    It reads \`~/.local/share/claude/versions/<version>\` (set
@@ -81,6 +81,20 @@ grep, a file read or a transcript behind it.
      This is the only check that sees a record appended through a constant
      (\`api-request-route\`, 2.1.337, which every literal set missed). Zero
      files means run a session on the new CLI first.
+   - **Stdout probe of** \`{installedVersion}\` (\`--probe\`,
+     \`scripts/cli-review-probe.ts\`): a short real session, spawned the way
+     OmniFex spawns one, on the reviewing session's own account
+     (\`CLAUDE_CONFIG_DIR\`, or \`CLI_REVIEW_PROBE_CONFIG_DIR\`), Haiku, no
+     transcript kept, a few cents. It forces one \`can_use_tool\` ask and
+     runs a subagent long enough to earn a progress summary. It reports every
+     frame kind printed, frames OmniFex would draw as Unrecognized, CLI to
+     host requests the engine would fail, and \`task_progress\` frames with a
+     \`summary\`. Each run is saved to
+     \`<userData>/cli-review-probes/<version>.json\` (plus the raw frames), so
+     the next review diffs frame kinds and keys version to version. This is
+     the only check that sees stdout-only frames. It sees only what its
+     prompts trigger: peer messages, workflows and auto-mode asks stay
+     unprobed.
 
    From 2.1.339 the binary is **compiled ahead of time**: literals sit in
    a string pool with no JS around them, so nothing new can be extracted
@@ -92,7 +106,8 @@ grep, a file read or a transcript behind it.
    \`claudeCodeVersion\`): its control requests, its \`HOOK_EVENTS\`, and
    every changed \`sdk.d.ts\` line. Those doc comments are the old
    \`.describe()\` strings; read them as step 4 says. Record, frame and
-   \`system\`-subtype discovery then comes from the transcripts only.
+   \`system\`-subtype discovery then comes from the transcripts and the
+   stdout probe.
 
    Read the output; don't just quote it. Lists stop at 40 items; add
    \`--full\` to see all of them. Do ad-hoc binary searches with \`node\`, not
@@ -139,10 +154,10 @@ grep, a file read or a transcript behind it.
    - **New stream-json frame types.** \`command_lifecycle\` drew an
      orange card the first time a peer message arrived, while every check
      read clean: it is stdout-only, and the record checks read only what the
-     CLI writes to disk. The coverage half
-     now lists each forwarded frame type with no kind. Read its emitter,
-     probe a scratch \`-p --input-format stream-json\` session if it is
-     cheap, then give it a kind in \`src/lib/messageKind.ts\`
+     CLI writes to disk. The stdout probe lists each one it printed with no
+     kind, and the kinds the older version's probe never printed. Read its
+     emitter (the raw frames sit beside the probe's saved result), then give
+     it a kind in \`src/lib/messageKind.ts\`
      (\`classifyStandaloneKind\`), consume it, or baseline it with why.
    - **New drawn records in the Modern format.** Anything the classifier
      learns and \`src/lib/modernGrouping.ts\` (\`buildModernItems\`) doesn't
