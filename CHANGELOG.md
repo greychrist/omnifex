@@ -5,6 +5,12 @@ All notable changes to OmniFex (formerly GreyChrist) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.80] — 2026-12-12
+
+### Added
+- Set a branch's color straight from its badge in the session's git bar: the branch popover now has a **Color** section with the same swatches and custom picker as the Repos dialog, saved as you pick. A pinned color gets a **Use default color** link to remove it, and `main`/`master` can be colored here too.
+- A project whose Claude Code folder holds no session transcripts shows **No Claude history** on its row in the Projects list.
+
 ## [0.5.79] — 2026-12-12
 
 ### Changed
