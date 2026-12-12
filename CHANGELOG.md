@@ -5,6 +5,15 @@ All notable changes to OmniFex (formerly GreyChrist) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.81] — 2026-12-12
+
+### Changed
+- Deleting a project takes one click of **Delete forever** in its confirmation dialog; typing the project name is no longer required.
+
+### Fixed
+- Projects inside the home folder could not be deleted: the safety check refused every path under home, not just home itself and its parents.
+- The weekly usage window's reset time stopped updating after the CLI began appending "· day N of 7" to the reset label.
+
 ## [0.5.80] — 2026-12-12
 
 ### Added
