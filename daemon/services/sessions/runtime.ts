@@ -23,6 +23,14 @@ import { findSessionJsonlInAccount, hasTranscript } from '../../session-jsonl-pa
 import { setStatus, setTurn } from './status';
 import { endSideChat } from './side-chat';
 import { beginCliProcess, recordResultUsage, type CliUsageSink } from './cli-usage';
+import {
+  applyBridgeState,
+  carrySessionChoice,
+  enableIfWanted,
+  remoteControlClosed,
+  remoteControlEnded,
+  type RemoteControlStore,
+} from './remote-control';
 
 export interface RuntimeDeps {
   sendToRenderer: SendToRenderer;
@@ -36,6 +44,7 @@ export interface RuntimeDeps {
     | ((configDir: string, observedEmail: string | null) => AccountMismatch | null)
     | null;
   cliUsageSink?: CliUsageSink | null;
+  remoteControlStore?: RemoteControlStore | null;
   // Cancels pass regardless, so turning it off never strands a booked notification.
   modNotificationsEnabled?: (() => boolean) | null;
 }
@@ -117,6 +126,7 @@ export function listenToMessages(
     const next = message.session_id;
     if (!conversationResetPending || typeof next !== 'string' || next === '' || next === handle.sessionId) return;
     conversationResetPending = false;
+    carrySessionChoice(deps.remoteControlStore, handle.sessionId, next);
     handle.sessionId = next;
     teardownJsonlTail(jsonlState);
     ensureJsonlTail(handle, tabId, jsonlState, sendToRenderer);
@@ -207,6 +217,15 @@ export function listenToMessages(
         case 'result':
           if (deps.cliUsageSink) recordResultUsage(handle, message, deps.cliUsageSink);
           break;
+        case 'bridgeState':
+          applyBridgeState(handle, tabId, event.state, sendToRenderer);
+          break;
+        case 'commandLifecycle':
+          // A prompt from claude.ai never passes sendMessage, so its turn opens here.
+          if (handle.remoteControl.status === 'off') break;
+          if (event.state === 'started') setTurn(handle, 'running', tabId, sendToRenderer);
+          else if (event.state === 'cancelled' && event.idle) setTurn(handle, 'idle', tabId, sendToRenderer);
+          break;
       }
 
       // Committed rows come from the JSONL tail; relaying the stream's copy would render each twice.
@@ -257,6 +276,7 @@ export function listenToMessages(
         return;
       }
       setStatus(handle, { sessionStatus: 'stopped' }, tabId, sendToRenderer);
+      remoteControlClosed(handle, tabId, sendToRenderer);
       sendToRenderer(`agent-complete:${tabId}`);
       endSideChat(handle.sideChat, tabId, sendToRenderer);
       sessions.delete(tabId);
@@ -285,6 +305,7 @@ export function restartQuery(
     handle.sessionId,
   );
   setStatus(handle, { sessionStatus: 'starting' }, tabId, deps.sendToRenderer);
+  remoteControlEnded(handle, tabId, deps.sendToRenderer);
   void handle.engine.start({
     projectPath: handle.startParams.projectPath,
     configDir: handle.startParams.configDir,
@@ -295,6 +316,11 @@ export function restartQuery(
   }).then(() => {
     setStatus(handle, { sessionStatus: 'started' }, tabId, deps.sendToRenderer);
     if (deps.cliUsageSink) beginCliProcess(handle, deps.cliUsageSink);
+    enableIfWanted(handle, tabId, {
+      sendToRenderer: deps.sendToRenderer,
+      store: deps.remoteControlStore ?? null,
+      isCurrent: (id, h) => deps.sessions.get(id) === h,
+    });
   }).catch((err: unknown) => {
     console.error(`[sessions] engine.start (restart) failed for tab ${tabId}:`, err);
     setStatus(handle, { sessionStatus: 'error' }, tabId, deps.sendToRenderer);

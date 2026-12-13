@@ -14,6 +14,7 @@ import type {
   ElicitationAction,
   InitData,
 } from './types';
+import { ControlRequestError } from './types';
 
 export interface CreateClaudeCliEngineParams {
   tabId: string;
@@ -150,13 +151,15 @@ export function createClaudeCliEngine(
         request_id?: string;
         response?: unknown;
         error?: string;
+        error_code?: unknown;
       };
     };
 
     if (p?.type === 'control_response' && p?.response?.request_id) {
       const id = p.response.request_id;
       if (p.response.subtype === 'error') {
-        pendingControlRequests.fail(id, new Error(p.response.error ?? 'unknown control_response error'));
+        const code = typeof p.response.error_code === 'string' ? p.response.error_code : null;
+        pendingControlRequests.fail(id, new ControlRequestError(p.response.error ?? 'unknown control_response error', code));
       } else {
         pendingControlRequests.settle(id, p.response.response);
       }

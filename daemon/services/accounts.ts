@@ -11,6 +11,7 @@ export interface SessionDefaults {
   model?: string;
   permissionMode?: string;
   effort?: 'auto' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+  remoteControl?: boolean;
 }
 
 export interface Account {

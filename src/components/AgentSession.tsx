@@ -89,6 +89,7 @@ import { HeaderLabel } from "./HeaderLabel";
 import { AccountCard } from "./AccountCard";
 import { SessionCard } from "./SessionCard";
 import { SessionStatusItem } from "@/components/SessionStatusItem";
+import { RemoteControlStatusItem } from "@/components/RemoteControlStatusItem";
 import { AccountStatusItem } from "@/components/AccountStatusItem";
 import { NewSessionButton } from "@/components/NewSessionButton";
 import { BranchStatusBar } from "@/components/claude-code-session/BranchStatusBar";
@@ -101,6 +102,7 @@ import { SessionHeaderResizeHandle } from "./SessionHeaderResizeHandle";
 import { SessionSidePanels, type SessionSidePanelKey } from "./SessionSidePanels";
 import { SideChatPanel } from "./SideChatPanel";
 import { useSideChat } from "@/hooks/useSideChat";
+import { useRemoteControl } from "@/hooks/useRemoteControl";
 import { useGitWatchVisibility } from "@/hooks/useGitWatchVisibility";
 import { GitDiffOverlay } from '@/components/git-diff/GitDiffOverlay';
 import { ContextLedgerPanel } from "./ContextLedgerPanel";
@@ -604,6 +606,7 @@ export const AgentSession: React.FC<AgentSessionProps> = ({
   // Stable: ClaudeTranscript is memoised; a fresh closure re-renders the whole transcript.
   const openInspector = useCallback(() => { setSidePanel('inspector'); }, []);
   const sideChat = useSideChat(tabId || 'default');
+  const remoteControl = useRemoteControl(tabId || 'default');
   const [sideChatOpen, setSideChatOpen] = useState(false);
   const [sideChatFocus, setSideChatFocus] = useState(0);
   const sideChatVisible = agent !== 'codex' && (sideChatOpen || sideChat.sideChat.exchanges.length > 0);
@@ -2029,6 +2032,16 @@ export const AgentSession: React.FC<AgentSessionProps> = ({
       onRename={handleRenameSession}
       onSuggest={handleSuggestTitle}
       background={backgroundWithCost}
+      remote={
+        agent !== 'codex' ? (
+          <RemoteControlStatusItem
+            state={remoteControl.state}
+            busy={remoteControl.busy}
+            canToggle={isSessionActive}
+            onToggle={(enabled) => { void remoteControl.toggle(enabled); }}
+          />
+        ) : undefined
+      }
       account={
         accountResolution ? (
           <AccountStatusItem

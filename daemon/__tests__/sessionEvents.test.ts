@@ -2,6 +2,20 @@ import { describe, it, expect } from 'vitest';
 import { classifyRuntimeEvent } from '../services/sessions/events';
 
 describe('classifyRuntimeEvent', () => {
+  it('classifies the Remote Control bridge state', () => {
+    expect(classifyRuntimeEvent({ type: 'system', subtype: 'bridge_state', state: 'connected', bridge_epoch: 1 }))
+      .toEqual({ kind: 'bridgeState', state: 'connected' });
+    expect(classifyRuntimeEvent({ type: 'system', subtype: 'bridge_state' }))
+      .toEqual({ kind: 'bridgeState', state: '' });
+  });
+
+  it('classifies command_lifecycle with its state and idle flag', () => {
+    expect(classifyRuntimeEvent({ type: 'command_lifecycle', command_uuid: 'u', state: 'started' }))
+      .toEqual({ kind: 'commandLifecycle', state: 'started', idle: false });
+    expect(classifyRuntimeEvent({ type: 'command_lifecycle', command_uuid: 'u', state: 'cancelled', idle: true }))
+      .toEqual({ kind: 'commandLifecycle', state: 'cancelled', idle: true });
+  });
+
   it('classifies system:init and extracts session id', () => {
     const event = classifyRuntimeEvent({
       type: 'system',

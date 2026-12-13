@@ -4,6 +4,7 @@ import type { ModInspection } from "./mods";
 import type { HooksConfiguration } from '@/types/hooks';
 import type { SideChat, SideChatAskResult } from '@/lib/sideChat';
 import type { TaskOutputTail } from '@/lib/backgroundShells';
+import type { RemoteControlState } from '@/lib/remoteControl';
 
 /** The daemon can't tell `undefined` from missing. */
 function stripUndefined(obj: object): Record<string, unknown> {
@@ -46,6 +47,7 @@ export interface SessionDefaults {
   model?: string;
   permissionMode?: string;
   effort?: 'auto' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+  remoteControl?: boolean;
 }
 
 /** Mirrors backend AccountEngine. */
@@ -1427,6 +1429,14 @@ export const api = {
 
   async sessionSetModel(tabId: string, model?: string): Promise<string | null> {
     return apiCall("session_set_model", { tabId, model });
+  },
+
+  async sessionGetRemoteControl(tabId: string): Promise<RemoteControlState | null> {
+    return apiCall("session_get_remote_control", { tabId });
+  },
+
+  async sessionSetRemoteControl(tabId: string, enabled: boolean): Promise<RemoteControlState | null> {
+    return apiCall("session_set_remote_control", { tabId, enabled });
   },
 
   async sessionSetTitle(tabId: string, title: string): Promise<boolean> {

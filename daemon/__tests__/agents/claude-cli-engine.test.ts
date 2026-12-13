@@ -342,6 +342,18 @@ describe('ClaudeCliEngine — control requests', () => {
     await rejected;
   });
 
+  it('keeps the CLI error_code on the rejection', async () => {
+    const { engine, emit, written } = await started();
+    const p = engine.sendControlRequest('remote_control', { enabled: true });
+    const rejected = expect(p).rejects.toMatchObject({ message: 'not allowed', code: 'remote_control_policy_disabled' });
+    const id = (written().at(-1) as { request_id: string }).request_id;
+    await emit({
+      type: 'control_response',
+      response: { subtype: 'error', request_id: id, error: 'not allowed', error_code: 'remote_control_policy_disabled' },
+    });
+    await rejected;
+  });
+
   it('rejects with a fallback when an error response carries no text', async () => {
     const { engine, emit, written } = await started();
     const p = engine.sendControlRequest('set_model', {});

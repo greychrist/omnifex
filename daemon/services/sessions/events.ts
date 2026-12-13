@@ -23,6 +23,8 @@ export type RuntimeEvent =
     }
   | { kind: 'modNotify' }
   | { kind: 'modNotifyCancel' }
+  | { kind: 'bridgeState'; state: string }
+  | { kind: 'commandLifecycle'; state: string; idle: boolean }
   | { kind: 'turn' };
 
 const HOOK_LIFECYCLE_SUBTYPES: ReadonlySet<string> = new Set([
@@ -102,6 +104,14 @@ export function classifyRuntimeEvent(raw: unknown): RuntimeEvent {
 
   if (m.type === 'system' && m.subtype === 'ui_notify') return { kind: 'modNotify' };
   if (m.type === 'system' && m.subtype === 'ui_notify_cancel') return { kind: 'modNotifyCancel' };
+
+  if (m.type === 'system' && m.subtype === 'bridge_state') {
+    return { kind: 'bridgeState', state: typeof m.state === 'string' ? m.state : '' };
+  }
+
+  if (m.type === 'command_lifecycle') {
+    return { kind: 'commandLifecycle', state: typeof m.state === 'string' ? m.state : '', idle: m.idle === true };
+  }
 
   if (m.type === 'stream_event') {
     return { kind: 'streamEvent' };

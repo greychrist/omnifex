@@ -103,6 +103,41 @@ describe('AccountDialog', () => {
     expect(screen.queryByLabelText(/thinking/i)).toBeNull();
   });
 
+  describe('Remote Control default', () => {
+    const box = () => screen.getByRole<HTMLInputElement>('checkbox', { name: /remote control on for new sessions/i });
+
+    it('is off for a new account and is saved only when ticked', () => {
+      const onSave = vi.fn();
+      render(<AccountDialog mode="add" open={true} onClose={() => {}} onSave={onSave} />);
+      expect(box().checked).toBe(false);
+      fireEvent.click(box());
+      fireEvent.click(screen.getByRole('button', { name: /^(save|add)/i }));
+      expect(onSave.mock.calls[0][0].sessionDefaults).toMatchObject({ remoteControl: true });
+    });
+
+    it('seeds from the account and drops the key when unticked', () => {
+      const onSave = vi.fn();
+      render(
+        <AccountDialog
+          mode="edit"
+          account={makeAccount({ engine: 'claude', config_dir: '/home/test/.claude-x', session_defaults: { remoteControl: true } })}
+          open={true}
+          onClose={() => {}}
+          onSave={onSave}
+        />,
+      );
+      expect(box().checked).toBe(true);
+      fireEvent.click(box());
+      fireEvent.click(screen.getByRole('button', { name: /^(save|add)/i }));
+      expect('remoteControl' in onSave.mock.calls[0][0].sessionDefaults).toBe(false);
+    });
+
+    it('is not offered for a codex account', () => {
+      render(<AccountDialog mode="edit" account={makeAccount({ engine: 'codex' })} open={true} onClose={() => {}} onSave={() => {}} />);
+      expect(screen.queryByRole('checkbox', { name: /remote control/i })).toBeNull();
+    });
+  });
+
   it('edit mode with a codex account: codex radio is checked and disabled', () => {
     render(
       <AccountDialog

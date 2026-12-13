@@ -66,6 +66,13 @@ export interface InitData {
   capabilities?: string[];
 }
 
+export class ControlRequestError extends Error {
+  constructor(message: string, readonly code: string | null) {
+    super(message);
+    this.name = 'ControlRequestError';
+  }
+}
+
 export interface ControlRequestOptions {
   /** `side_question` needs far longer than the 10 s default. */
   timeoutMs?: number;

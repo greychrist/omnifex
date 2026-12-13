@@ -65,6 +65,38 @@ import { probeBinaryVersion } from './util/exec-text';
  *    read_comments, db_*...). So a session with `mcp__claude-artifacts__*`
  *    and no `Artifact` is working, not broken. Neither present = re-read
  *    the gate.
+ *  - `remote_control {enabled: boolean, name?}` (sessions/remote-control.ts).
+ *    In neither sdk.d.ts nor the docs, which describe Remote Control for the
+ *    TUI and `claude remote-control` only; every pass before 2026-12-13
+ *    filed its changelog entries as inert on that reading, and the control
+ *    catalog had it `declined`. It is served to a stream-json host. Probed
+ *    live against claude.ai on 2.1.346:
+ *    reply `{session_url, connect_url, environment_id, bridge_epoch,
+ *    bridge_session_id, keeps_session_on_exit}`; `enabled:false` replies
+ *    bare success; ANY truthy `enabled` enables (no validation), and each
+ *    enable in one process opens a new claude.ai session with epoch + 1.
+ *    `name` is the title claude.ai shows. `remoteControlAtStartup` in
+ *    settings does nothing under stream-json: the host must ask.
+ *    Stdout: `system/bridge_state {state: "ready" | "connected",
+ *    bridge_epoch?}`, kept out of the transcript (stream-forward.ts).
+ *    A prompt typed on claude.ai: `command_lifecycle` queued / started /
+ *    completed (or `cancelled` + `idle:true` after a remote Stop, whose
+ *    result is `error_during_execution` / `aborted_streaming`), and a plain
+ *    `user` record on disk with `origin.kind:"human"` and no remote marker.
+ *    Its text reaches stdout only with `--replay-user-messages`
+ *    (`isReplay:true`, uuid = `command_uuid`), which OmniFex does not pass:
+ *    the JSONL tail renders it. A permission ask goes to the host
+ *    (`can_use_tool`) AND claude.ai; the first answer wins and the host gets
+ *    `control_cancel_request`. A refused enable is an error reply with
+ *    `error_code` (read from the binary's own description, not yet seen
+ *    live): remote_control_auth, _terminal, _ended_elsewhere,
+ *    _policy_disabled, _flags_disabled, _flags_unreachable, _gate_off,
+ *    _below_floor, _floor_unanswered, _floor_malformed, _floor_unreachable,
+ *    _session_unread, _session_below_device_policy. Process exit archives
+ *    the claude.ai session; an enable after `--resume` of the same
+ *    transcript rejoins it (same session_url, via the `bridge-session`
+ *    record), so the link survives a restart. Remote Control changelog entries are therefore
+ *    in reach from now on: read them.
  *
  * Last review: 2.1.345 -> 2.1.346 on 2026-12-11. Findings: none broken;
  * nothing taken. Both versions installed; compiled-binary mode.

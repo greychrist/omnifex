@@ -9,7 +9,8 @@
    - A mid-stream stderr line never sets `error`: it is surfaced as a toast and the session stays live. A CLI crash exits to `stopped`, and the next prompt does a fresh `--resume` start.
 2. `turn`: `{ status: 'idle' | 'running', since }`, owned by the session handle here and mirrored by the renderer.
    - `idle → running` in `sendMessage` / `sendStructuredMessage`, before the write, so a fast `result` cannot be missed. Auto-recap (`auto-recap.ts`) sends `/recap` itself after an idle delay, once per turn.
-   - `running → idle` on the CLI's `result` row (`runtime.ts`), on `stopped`/`error` (`status.ts`), or on `stop()`.
+   - `idle → running` also on the CLI's `command_lifecycle` `started`, but only while Remote Control is not `off`: a prompt typed on claude.ai never passes `sendMessage`.
+   - `running → idle` on the CLI's `result` row (`runtime.ts`), on `stopped`/`error` (`status.ts`), on `stop()`, or on a `cancelled` lifecycle that says `idle: true`.
    - Announced on `session-turn:<tabId>`; also in `session_get_health` and the wire's `session.state`.
 3. Tasks and subagents: per-item `pending | running | complete`, derived from the transcript (`hasOpenTasks` / `hasOpenSubagents` in `src/lib/sessionDerivedState.ts`).
 
@@ -30,6 +31,18 @@ The turn is never inferred from the transcript. A resumed session whose process 
 - Synthesizing a transcript node to close a turn on resume.
 - Dropping a `cli-stream-result` row from `messages[]`: it triggers `refreshContextUsage` and the queue drain. Rewrite its presentation instead.
 - Closing the turn when a usage limit parks it. With `autoContinueAtUsageLimit` (default on for claude.ai logins) the CLI waits for the reset and continues; the turn is genuinely running. `usageLimitWait` explains it, it does not end it.
+
+## Remote Control (`remote-control.ts`)
+
+claude.ai Remote Control, asked for with the `remote_control` control request. The CLI's contract is recorded in `claude-cli-review.ts`.
+
+- `handle.remoteControl` is daemon-owned: `wanted` (the session's saved choice, else the account's `session_defaults.remoteControl`) and `status` `off | connecting | on | error`. Announced on `session-remote-control:<tabId>`, read with `session_get_remote_control`.
+- Sent after every successful spawn (`start`, `restartQuery`) when `wanted`, never awaited by the start path. A refusal is `status: 'error'` with the CLI's `error_code`, never a session error.
+- Send a real boolean: the CLI reads any truthy `enabled` as on.
+- The claude.ai session dies with the process. A restart that keeps the handle (`restartQuery`) resets `status` and keeps `wanted`; an exit or `stop()` announces a full off, and the next `start()` re-reads the saved choice and announces it.
+- A reply is stale when `sessions.get(tabId) !== handle`. The engine object is reused across a restart, so never compare engines.
+- A conversation reset changes the CLI session id: an explicit choice is carried to the new id.
+- `system/bridge_state` is consumed here and not forwarded to the transcript.
 
 ## Account identity
 

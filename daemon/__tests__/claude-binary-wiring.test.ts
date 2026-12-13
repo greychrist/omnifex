@@ -47,9 +47,9 @@ describe('claude binary wiring in the composition root', () => {
 
     // Positional and optional: a root that omits one still compiles, so the order
     // is the contract.
-    it(`${root} hands findBestBinary, the CLI-usage recorder, the auto-recap policy, the bundled mod, then the mod-notifications gate to createSessionsService last`, () => {
+    it(`${root} hands findBestBinary, the CLI-usage recorder, the auto-recap policy, the bundled mod, the mod-notifications gate, then the Remote Control store to createSessionsService last`, () => {
       expect(callText(src, 'createSessionsService')).toMatch(
-        new RegExp(`${FIND_BEST.source},\\s*(//[^\\n]*\\s*)*createCliProcessUsageStore\\(db\\)\\.record,\\s*\\(\\) => readAutoRecapPolicy\\(\\(key\\) => db\\.getSetting\\(key\\)\\),\\s*\\(\\) => modNotificationsEnabled\\(db\\.getSetting\\(MOD_NOTIFICATIONS_SETTING_KEY\\)\\),?\\s*\\)$`),
+        new RegExp(`${FIND_BEST.source},\\s*(//[^\\n]*\\s*)*createCliProcessUsageStore\\(db\\)\\.record,\\s*\\(\\) => readAutoRecapPolicy\\(\\(key\\) => db\\.getSetting\\(key\\)\\),\\s*\\(\\) => modNotificationsEnabled\\(db\\.getSetting\\(MOD_NOTIFICATIONS_SETTING_KEY\\)\\),\\s*createRemoteControlStore\\(\\{[\\s\\S]*?\\}\\),?\\s*\\)$`),
       );
     });
   }

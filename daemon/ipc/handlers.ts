@@ -68,6 +68,8 @@ export interface Services {
     };
     setModel(sessionId: string, model?: string): unknown;
     setTitle(sessionId: string, title: string): unknown;
+    getRemoteControl(sessionId: string): unknown;
+    setRemoteControl(sessionId: string, enabled: boolean): unknown;
     askSideQuestion(sessionId: string, question: string): unknown;
     closeSideChat(sessionId: string): unknown;
     getSideChat(sessionId: string): unknown;
@@ -483,6 +485,8 @@ export function getHandlerMap(services: Services = {}): Record<string, HandlerFn
     session_get_info: wrapWith((p: Record<string, unknown>) => sessions?.getInfo((p?.tabId ?? p?.session_id) as string) ?? null),
     session_get_health: wrapWith((p: Record<string, unknown>) => sessions?.getHealth((p?.tabId ?? p?.session_id) as string) ?? { alive: false, sessionId: null, sessionStatus: 'stopped', turn: { status: 'idle', since: null }, launchPermissionMode: null, permissionMode: null }),
     session_set_model: wrapWith((p: Record<string, unknown>) => sessions?.setModel((p?.tabId ?? p?.session_id) as string, p?.model as string | undefined) ?? null),
+    session_get_remote_control: wrapWith((p: Record<string, unknown>) => sessions?.getRemoteControl((p?.tabId ?? p?.session_id) as string) ?? null),
+    session_set_remote_control: wrapWith((p: Record<string, unknown>) => sessions?.setRemoteControl((p?.tabId ?? p?.session_id) as string, p?.enabled === true) ?? null),
     session_set_title: wrapWith((p: Record<string, unknown>) => sessions?.setTitle((p?.tabId ?? p?.session_id) as string, (p?.title ?? '') as string) ?? null),
     session_side_chat_ask: wrapWith((p: Record<string, unknown>) => sessions?.askSideQuestion((p?.tabId ?? p?.tab_id) as string, (p?.question ?? '') as string) ?? { ok: false, error: 'No live session' }),
     session_side_chat_close: wrapWith((p: Record<string, unknown>) => sessions?.closeSideChat((p?.tabId ?? p?.tab_id) as string) ?? null),

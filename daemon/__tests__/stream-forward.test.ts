@@ -7,6 +7,10 @@ import {
 } from '../services/sessions/stream-forward';
 
 describe('shouldForwardStreamMessage', () => {
+  it('keeps the Remote Control bridge state out of the transcript: the daemon consumes it', () => {
+    expect(shouldForwardStreamMessage({ type: 'system', subtype: 'bridge_state', state: 'ready' })).toBe(false);
+  });
+
   describe('drops what the JSONL already carries', () => {
     it('drops committed transcript rows', () => {
       expect(shouldForwardStreamMessage({ type: 'assistant', message: {} })).toBe(false);

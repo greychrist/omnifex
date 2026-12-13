@@ -86,6 +86,8 @@ export const INVOKE_CHANNELS: readonly string[] = [
   'session_interrupt',
   'session_set_model',
   'session_set_title',
+  'session_get_remote_control',
+  'session_set_remote_control',
   'session_side_chat_ask',
   'session_side_chat_close',
   'session_get_side_chat',

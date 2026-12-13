@@ -87,6 +87,7 @@ export const AccountDialog: React.FC<AccountDialogProps> = ({
 
   const [model, setModel] = useState("");
   const [effort, setEffort] = useState(ENGINE_DEFAULTS.claude.effort);
+  const [remoteControl, setRemoteControl] = useState(false);
   const [permission, setPermission] = useState(ENGINE_DEFAULTS.claude.permission);
 
   const showSignInBrowser = platform.isDesktop && engine === "claude";
@@ -111,6 +112,7 @@ export const AccountDialog: React.FC<AccountDialogProps> = ({
       setModel(sd.model ?? "");
       setEffort(sd.effort ?? ENGINE_DEFAULTS[account.engine].effort);
       setPermission(sd.permissionMode ?? ENGINE_DEFAULTS[account.engine].permission);
+      setRemoteControl(sd.remoteControl === true);
     } else {
       setName("");
       setConfigDir("");
@@ -123,6 +125,7 @@ export const AccountDialog: React.FC<AccountDialogProps> = ({
       setModel("");
       setEffort(ENGINE_DEFAULTS.claude.effort);
       setPermission(ENGINE_DEFAULTS.claude.permission);
+      setRemoteControl(false);
     }
   }, [open, mode, account]);
 
@@ -167,6 +170,7 @@ export const AccountDialog: React.FC<AccountDialogProps> = ({
         model: model || undefined,
         effort: (effort || undefined) as SessionDefaults["effort"],
         permissionMode: permission,
+        ...(engine === 'claude' && remoteControl && { remoteControl: true }),
       },
     });
   };
@@ -398,6 +402,24 @@ export const AccountDialog: React.FC<AccountDialogProps> = ({
             setPermissionMode={setPermission}
             configDir={configDir || undefined}
           />
+
+          {engine === 'claude' && (
+            <div className="space-y-1">
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  aria-label="Remote Control on for new sessions"
+                  checked={remoteControl}
+                  onChange={(e) => { setRemoteControl(e.target.checked); }}
+                />
+                Remote Control on for new sessions
+              </label>
+              <p className="text-[11px] text-muted-foreground">
+                Every new session of this account is listed on claude.ai, so it can be reached from a phone. A session
+                can still be switched off from its status bar.
+              </p>
+            </div>
+          )}
 
           {showCodexRow && (
             <div className="space-y-2 pt-2">

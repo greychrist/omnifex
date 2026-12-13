@@ -30,6 +30,7 @@ function harness() {
     configDir: '/cfg',
     sessionId: null,
     turn: { status: 'idle', since: null },
+    remoteControl: { wanted: false, status: 'off', sessionUrl: null, errorCode: null, error: null },
   } as unknown as SessionHandle;
 
   void listenToMessages('tab-1', handle, {

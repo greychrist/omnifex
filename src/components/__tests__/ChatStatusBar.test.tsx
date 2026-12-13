@@ -257,6 +257,22 @@ describe('ChatStatusBar — background work', () => {
 });
 
 describe('ChatStatusBar — session controls', () => {
+  it('seats the remote item right after the daemon glyph', () => {
+    render(
+      <ChatStatusBar
+        {...base}
+        remote={<span data-testid="remote">remote off</span>}
+        activitySignal={signal({ status: 'idle', lastTurnMs: 3_000 })}
+      />,
+    );
+    const group = screen.getByTestId('chat-status-items');
+    const slots = Array.from(group.children);
+    const remoteAt = slots.findIndex((el) => el.contains(screen.getByTestId('remote')));
+    const linkAt = slots.findIndex((el) => el.querySelector('[aria-label^="daemon"]'));
+    expect(linkAt).toBeGreaterThanOrEqual(0);
+    expect(remoteAt).toBe(linkAt + 1);
+  });
+
   it('seats the controls with the readouts, hairline between, and none when there are no readouts', () => {
     const { unmount } = render(
       <ChatStatusBar

@@ -40,6 +40,17 @@ import { setStatus, setTurn } from './status';
 import { IDLE_TURN } from './types';
 import { createAutoRecap, type AutoRecapPolicy } from './auto-recap';
 import { dispatchModNotificationRemoval } from './notifications';
+import {
+  REMOTE_CONTROL_OFF,
+  disableRemoteControl,
+  enableIfWanted,
+  announceRemoteControl,
+  enableRemoteControl,
+  initialRemoteControl,
+  remoteControlClosed,
+  type RemoteControlState,
+  type RemoteControlStore,
+} from './remote-control';
 
 
 export function createSessionsService(
@@ -60,6 +71,7 @@ export function createSessionsService(
   cliUsageSink: CliUsageSink | null = null,
   autoRecapPolicy: (() => AutoRecapPolicy) | null = null,
   modNotificationsEnabled: (() => boolean) | null = null,
+  remoteControlStore: RemoteControlStore | null = null,
 ): SessionsService {
   const sessions = new Map<string, SessionHandle>();
   const queryPassthroughs = createQueryPassthroughs(
@@ -91,6 +103,12 @@ export function createSessionsService(
     accountMismatchSink,
     cliUsageSink,
     modNotificationsEnabled,
+    remoteControlStore,
+  };
+  const remoteControlDeps = {
+    sendToRenderer,
+    store: remoteControlStore,
+    isCurrent: (tabId: string, handle: SessionHandle) => sessions.get(tabId) === handle,
   };
 
   function start(params: SessionStartParams): void | Promise<void> {
@@ -197,6 +215,7 @@ export function createSessionsService(
       sessionId,
       sessionStatus: 'started',
       turn: IDLE_TURN,
+      remoteControl: initialRemoteControl(remoteControlStore, { agent, sessionId, configDir }),
       turnObserver: autoRecap ? (status) => autoRecap.onTurn(tabId, status) : undefined,
       activityObserver: autoRecap ? () => autoRecap.onActivity(tabId) : undefined,
       permissionResolver: null,
@@ -230,6 +249,7 @@ export function createSessionsService(
       sessionId,
       projectPath,
     });
+    announceRemoteControl(handle, tabId, sendToRenderer);
 
     void engine.start({
       projectPath,
@@ -246,6 +266,7 @@ export function createSessionsService(
       if (params.permissionMode) {
         await engine.applyExtendedPermissionMode(params.permissionMode);
       }
+      enableIfWanted(handle, tabId, remoteControlDeps);
     }).catch((err: unknown) => {
       if (sessions.get(tabId) !== handle) return;
       setStatus(handle, { sessionStatus: 'error' }, tabId, sendToRenderer);
@@ -380,6 +401,7 @@ export function createSessionsService(
 
     // Announce before the handle goes, so whoever mirrors the axis learns it.
     setTurn(handle, 'idle', tabId, sendToRenderer);
+    remoteControlClosed(handle, tabId, sendToRenderer);
     autoRecap?.forget(tabId);
     endSideChat(handle.sideChat, tabId, sendToRenderer);
     void handle.engine.close().catch(() => { /* ignore */ });
@@ -485,6 +507,26 @@ export function createSessionsService(
     };
   }
 
+  function getRemoteControl(tabId: string): RemoteControlState {
+    const handle = sessions.get(tabId);
+    return handle ? { ...handle.remoteControl } : REMOTE_CONTROL_OFF;
+  }
+
+  async function setRemoteControl(tabId: string, enabled: boolean): Promise<RemoteControlState> {
+    const handle = sessions.get(tabId);
+    if (handle?.agent !== 'claude' || handle.sessionStatus !== 'started') return getRemoteControl(tabId);
+    if (handle.sessionId && remoteControlStore) {
+      try {
+        remoteControlStore.saveSessionChoice(handle.sessionId, enabled);
+      } catch (err) {
+        console.error(`[sessions] remote control choice not saved for tab ${tabId}:`, err);
+      }
+    }
+    if (enabled) await enableRemoteControl(handle, tabId, remoteControlDeps);
+    else await disableRemoteControl(handle, tabId, remoteControlDeps);
+    return { ...handle.remoteControl };
+  }
+
   function getTurn(tabId: string): TurnState {
     const handle = sessions.get(tabId);
     return handle ? { ...handle.turn } : IDLE_TURN;
@@ -504,6 +546,8 @@ export function createSessionsService(
     getInfo,
     getHealth,
     getTurn,
+    getRemoteControl,
+    setRemoteControl,
     isActive,
     listActiveTabIds,
     listActiveSessionIds,

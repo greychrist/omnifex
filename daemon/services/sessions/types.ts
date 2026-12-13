@@ -2,6 +2,7 @@ import type { LoggingService } from '../logging';
 import type { AgentElicitationRequest, AgentEngine, AgentKind, ElicitationAction, InitData } from '../agents/types';
 import type { SideChatStore } from './side-chat';
 import type { ModNoticeTracker } from './mod-notifications';
+import type { RemoteControlState } from './remote-control';
 import type { SideChat, SideChatAskResult } from '../../../src/lib/sideChat';
 import type { TaskOutputTail } from '../../../src/lib/backgroundShells';
 
@@ -200,6 +201,8 @@ export interface SessionsService {
   interrupt(tabId: string): Promise<void>;
   setModel(tabId: string, model?: string): Promise<string | null>;
   setTitle(tabId: string, title: string): Promise<boolean>;
+  getRemoteControl(tabId: string): RemoteControlState;
+  setRemoteControl(tabId: string, enabled: boolean): Promise<RemoteControlState>;
   askSideQuestion(tabId: string, question: string): Promise<SideChatAskResult>;
   closeSideChat(tabId: string): void;
   getSideChat(tabId: string): SideChat;
@@ -275,6 +278,7 @@ export interface SessionHandle {
   sessionId: string | null;
   sessionStatus: SessionStatus;
   turn: TurnState;
+  remoteControl: RemoteControlState;
   turnObserver?: (status: TurnState['status']) => void;
   activityObserver?: () => void;
   openBackgroundTasks?: () => number;
