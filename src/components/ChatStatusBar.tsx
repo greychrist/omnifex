@@ -258,7 +258,6 @@ export interface ChatStatusBarProps {
   cacheAnchorMs: number | null;
   cacheTtlMs: number | null;
   controls?: React.ReactNode;
-  remote?: React.ReactNode;
   account?: React.ReactNode;
   session?: React.ReactNode;
   background?: BackgroundWork;
@@ -281,7 +280,6 @@ export function ChatStatusBar({
   cacheAnchorMs,
   cacheTtlMs,
   controls,
-  remote,
   account,
   session,
   background,
@@ -313,10 +311,6 @@ export function ChatStatusBar({
 
   if (link.connection !== null) {
     items.push(<DaemonStatusItem key="link" link={link} />);
-  }
-
-  if (remote) {
-    items.push(<React.Fragment key="remote">{remote}</React.Fragment>);
   }
 
   if (elapsedMs !== null) {

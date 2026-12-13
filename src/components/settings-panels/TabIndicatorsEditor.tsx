@@ -18,6 +18,7 @@ import { resolveIndicatorColor } from "@/lib/tabIndicatorStyle";
 import { IconPicker } from "@/components/settings-panels/appearance/IconPicker";
 import { TabStatusGlyph } from "@/components/TabStatusGlyph";
 import { cn } from "@/lib/utils";
+import { ColorWell } from "@/components/ui/color-well";
 
 interface TabIndicatorsEditorProps {
   indicators: TabIndicators;
@@ -37,22 +38,6 @@ const SIZES: { value: TabIndicatorSize; label: string }[] = [
   { value: "md", label: "Medium" },
   { value: "lg", label: "Large" },
 ];
-
-const ColorControl: React.FC<{
-  value: string;
-  onChange: (color: string) => void;
-}> = ({ value, onChange }) => {
-  const hex = resolveIndicatorColor(value);
-  return (
-    <input
-      type="color"
-      value={hex}
-      onChange={(e) => { onChange(e.target.value); }}
-      aria-label="Color"
-      className="h-8 w-9 cursor-pointer rounded-md border border-border bg-background p-1 focus:outline-none focus:ring-1 focus:ring-ring"
-    />
-  );
-};
 
 export const TabIndicatorsEditor: React.FC<TabIndicatorsEditorProps> = ({
   indicators,
@@ -91,8 +76,9 @@ export const TabIndicatorsEditor: React.FC<TabIndicatorsEditorProps> = ({
                 onChange={(icon) => { setState(key, { icon }); }}
               />
             </div>
-            <ColorControl
-              value={indicators[key].color}
+            <ColorWell
+              label="Color"
+              value={resolveIndicatorColor(indicators[key].color)}
               onChange={(color) => { setState(key, { color }); }}
             />
           </div>

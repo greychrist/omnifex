@@ -20,6 +20,7 @@ const { apiMock } = vi.hoisted(() => ({
     accountIdentityVerdict: vi.fn(),
     subscribeAccountIdentity: vi.fn(),
     accountLoginExpiry: vi.fn(),
+    claudeLogout: vi.fn(),
   },
 }));
 
@@ -37,6 +38,16 @@ vi.mock('@/contexts/AccountsContext', () => ({
   }),
 }));
 
+vi.mock('@/components/ClaudeSignInModal', () => ({
+  ClaudeSignInModal: (props: { open: boolean; configDir: string; onAuthenticated?: (a: unknown) => void }) =>
+    props.open ? (
+      <div data-testid="sign-in-modal">
+        {props.configDir}
+        <button type="button" onClick={() => { props.onAuthenticated?.({}); }}>Finish sign-in</button>
+      </div>
+    ) : null,
+}));
+
 vi.mock('@/components/AccountBadge', () => ({
   AccountBadge: ({ name }: { name: string }) => <span data-testid="account-badge">{name}</span>,
 }));
@@ -52,6 +63,7 @@ const SAVE_PAYLOAD = {
   color: '#ff0000',
   icon: 'user',
   sessionDefaults: {},
+  folders: ['~/Repos/personal', '~/New'],
 };
 
 vi.mock('@/components/AccountDialog', () => ({
@@ -59,12 +71,16 @@ vi.mock('@/components/AccountDialog', () => ({
     open: boolean;
     mode: 'add' | 'edit';
     onSave: (payload: typeof SAVE_PAYLOAD) => void;
+    onDelete?: () => void;
+    folders?: string[];
   }) =>
     props.open ? (
       <div role="dialog" aria-label={props.mode === 'add' ? 'Add account' : 'Edit account'}>
+        <span data-testid="dialog-folders">{(props.folders ?? []).join('|')}</span>
         <button type="button" onClick={() => { props.onSave(SAVE_PAYLOAD); }}>
           Dialog Save
         </button>
+        {props.onDelete && <button type="button" onClick={props.onDelete}>Dialog Delete</button>}
       </div>
     ) : null,
 }));
@@ -109,7 +125,7 @@ beforeEach(() => {
   apiMock.listAccounts.mockReset().mockResolvedValue([CLAUDE_ACCOUNT, CODEX_ACCOUNT]);
   apiMock.listPathRules.mockReset().mockResolvedValue([]);
   apiMock.listProjectOverrides.mockReset().mockResolvedValue([]);
-  apiMock.createAccount.mockReset().mockResolvedValue(undefined);
+  apiMock.createAccount.mockReset().mockResolvedValue({ id: 9 });
   apiMock.updateAccount.mockReset().mockResolvedValue(undefined);
   apiMock.deleteAccount.mockReset().mockResolvedValue(undefined);
   apiMock.addPathRule.mockReset().mockResolvedValue(undefined);
@@ -120,6 +136,7 @@ beforeEach(() => {
   apiMock.accountIdentityVerdict.mockReset().mockResolvedValue(null);
   apiMock.subscribeAccountIdentity.mockReset().mockReturnValue(() => {});
   apiMock.accountLoginExpiry.mockReset().mockResolvedValue(null);
+  apiMock.claudeLogout.mockReset().mockResolvedValue(undefined);
 });
 
 describe('AccountSettings sign-in expiry', () => {
@@ -127,7 +144,8 @@ describe('AccountSettings sign-in expiry', () => {
     apiMock.accountLoginExpiry.mockResolvedValue({ expiresAt: '2099-11-27T11:18:46.996Z', checkedAt: 'x' });
     render(<AccountSettings />);
     const cell = await screen.findByTestId('account-login-expiry');
-    expect(cell.textContent).toMatch(/Sign-in ends .*2099/);
+    expect(cell.textContent).toMatch(/2099/);
+    expect(cell.textContent).not.toMatch(/Sign-in ends/);
     expect(apiMock.accountLoginExpiry).toHaveBeenCalledWith('/home/test/.claude-personal', false);
     expect(apiMock.accountLoginExpiry).not.toHaveBeenCalledWith('/home/test/.codex', expect.anything());
   });
@@ -222,10 +240,169 @@ describe('AccountSettings', () => {
     render(<AccountSettings />);
     await screen.findByText('Personal');
 
-    fireEvent.click(screen.getByRole('button', { name: /delete personal/i }));
+    fireEvent.click(screen.getByRole('button', { name: /edit personal/i }));
+    fireEvent.click(screen.getByRole('button', { name: /dialog delete/i }));
 
     await waitFor(() => {
       expect(apiMock.deleteAccount).toHaveBeenCalledWith(1);
+    });
+    await waitFor(() => { expect(screen.queryByRole('dialog')).toBeNull(); });
+  });
+
+  describe('folders', () => {
+    const RULES = [
+      { id: 11, account_id: 1, account_name: 'Personal', account_engine: 'claude', path_prefix: '~/Repos/personal', priority: 0 },
+      { id: 12, account_id: 1, account_name: 'Personal', account_engine: 'claude', path_prefix: '~/Old', priority: 0 },
+      { id: 13, account_id: 2, account_name: 'Work', account_engine: 'codex', path_prefix: '~/Repos/work', priority: 0 },
+    ];
+    beforeEach(() => { apiMock.listPathRules.mockResolvedValue(RULES); });
+
+    it("shows each account's folders on its own card, with no separate rules list", async () => {
+      render(<AccountSettings />);
+      await screen.findByText('~/Repos/work');
+      const [personal, work] = screen.getAllByTestId('account-card-folders');
+      expect(personal.textContent).toContain('~/Repos/personal');
+      expect(personal.textContent).toContain('~/Old');
+      expect(personal.textContent).not.toContain('~/Repos/work');
+      expect(work.textContent).toContain('~/Repos/work');
+      expect(screen.queryByText('Path Rules')).toBeNull();
+    });
+
+    it("hands the dialog the edited account's folders", async () => {
+      render(<AccountSettings />);
+      await screen.findByText('~/Repos/work');
+      fireEvent.click(screen.getByRole('button', { name: /edit personal/i }));
+      expect(screen.getByTestId('dialog-folders').textContent).toBe('~/Repos/personal|~/Old');
+    });
+
+    it('on save, removes the rules that were dropped and adds the new ones, for that account only', async () => {
+      render(<AccountSettings />);
+      await screen.findByText('~/Repos/work');
+      fireEvent.click(screen.getByRole('button', { name: /edit personal/i }));
+      fireEvent.click(screen.getByRole('button', { name: /dialog save/i }));
+      await waitFor(() => { expect(apiMock.addPathRule).toHaveBeenCalledWith(1, '~/New'); });
+      expect(apiMock.addPathRule).toHaveBeenCalledTimes(1);
+      expect(apiMock.removePathRule).toHaveBeenCalledTimes(1);
+      expect(apiMock.removePathRule).toHaveBeenCalledWith(12);
+    });
+
+    it("gives a new account's folders to the account just created", async () => {
+      render(<AccountSettings />);
+      await screen.findByText('~/Repos/work');
+      fireEvent.click(screen.getByRole('button', { name: /add account/i }));
+      fireEvent.click(screen.getByRole('button', { name: /dialog save/i }));
+      await waitFor(() => { expect(apiMock.addPathRule).toHaveBeenCalledWith(9, '~/New'); });
+      expect(apiMock.addPathRule).toHaveBeenCalledWith(9, '~/Repos/personal');
+      expect(apiMock.removePathRule).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('sign-in from the card', () => {
+    const personal = () => screen.getAllByTestId('account-card')[0];
+    const within_ = (name: RegExp | string) => {
+      const found = Array.from(personal().querySelectorAll('button')).find((b) =>
+        typeof name === 'string' ? b.textContent === name : name.test(b.textContent ?? ''));
+      if (!found) throw new Error(`no button ${String(name)}`);
+      return found;
+    };
+
+    it('re-authenticates through the same sign-in dialog as the account popover, then re-reads the expiry', async () => {
+      render(<AccountSettings />);
+      await screen.findByText('Personal');
+      const before = apiMock.accountLoginExpiry.mock.calls.length;
+      fireEvent.click(within_('Re-authenticate'));
+      expect(screen.getByTestId('sign-in-modal').textContent).toContain('/home/test/.claude-personal');
+      fireEvent.click(screen.getByRole('button', { name: 'Finish sign-in' }));
+      await waitFor(() => { expect(apiMock.accountLoginExpiry.mock.calls.length).toBeGreaterThan(before); });
+    });
+
+    it('signs out only on a second click', async () => {
+      render(<AccountSettings />);
+      await screen.findByText('Personal');
+      fireEvent.click(within_('Sign out'));
+      expect(apiMock.claudeLogout).not.toHaveBeenCalled();
+      fireEvent.click(within_('Confirm sign out'));
+      await waitFor(() => { expect(apiMock.claudeLogout).toHaveBeenCalledWith('/home/test/.claude-personal'); });
+    });
+
+    it('shows why a sign-out failed', async () => {
+      apiMock.claudeLogout.mockRejectedValue(new Error('keychain locked'));
+      render(<AccountSettings />);
+      await screen.findByText('Personal');
+      fireEvent.click(within_('Sign out'));
+      fireEvent.click(within_('Confirm sign out'));
+      expect(await screen.findByText('keychain locked')).toBeTruthy();
+    });
+
+    it('offers Sign in, and no Sign out, for an account that is signed out', async () => {
+      apiMock.listAccounts.mockResolvedValue([makeAccount({ expected_email: 'a@b.c' })]);
+      apiMock.accountIdentityVerdict.mockResolvedValue({ status: 'signed-out', expected: 'a@b.c', detected: null });
+      render(<AccountSettings />);
+      await screen.findByText('Not signed in');
+      expect(within_('Sign in')).toBeTruthy();
+      expect(Array.from(personal().querySelectorAll('button')).some((b) => /sign out/i.test(b.textContent ?? ''))).toBe(false);
+    });
+
+    it('has no sign-in controls on a Codex card', async () => {
+      render(<AccountSettings />);
+      await screen.findByText('Work');
+      const codex = screen.getAllByTestId('account-card')[1];
+      expect(codex.textContent).not.toMatch(/Re-authenticate|Sign out/);
+    });
+  });
+
+  describe('card', () => {
+    it('sums up what new sessions start with, and whether Remote Control is on', async () => {
+      apiMock.listAccounts.mockResolvedValue([
+        makeAccount({ id: 1, name: 'Personal', session_defaults: { model: 'opus', effort: 'high', permissionMode: 'acceptEdits', remoteControl: true } }),
+        makeAccount({ id: 3, name: 'Bare' }),
+        CODEX_ACCOUNT,
+      ]);
+      render(<AccountSettings />);
+      await screen.findByText('Bare');
+      const [personal, bare, codex] = screen.getAllByTestId('account-card-defaults');
+      expect(personal.textContent).toContain('opus · high effort · acceptEdits');
+      expect(personal.textContent).toContain('Remote on');
+      expect(bare.textContent).toContain('CLI defaults');
+      expect(bare.textContent).toContain('Remote off');
+      expect(codex.textContent).not.toMatch(/Remote/);
+    });
+  });
+
+  describe('which account does a folder use', () => {
+    it('names the account and the reason', async () => {
+      apiMock.explainAccountResolution.mockResolvedValue({
+        account: { name: 'Personal', subscription_label: 'Max', config_dir: '/x', color: null },
+        match_type: 'path_rule',
+        match_detail: '~/Repos/personal',
+      });
+      render(<AccountSettings />);
+      await screen.findByText('Personal');
+      fireEvent.change(screen.getByLabelText('Project path'), { target: { value: ' ~/Repos/personal/omnifex ' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Check' }));
+      const result = await screen.findByTestId('folder-check-result');
+      expect(apiMock.explainAccountResolution).toHaveBeenCalledWith('~/Repos/personal/omnifex');
+      expect(result.textContent).toContain('Personal');
+      expect(result.textContent).toContain('inside one of its folders');
+      expect(result.textContent).toContain('~/Repos/personal');
+    });
+
+    it('says so when no account would be used', async () => {
+      render(<AccountSettings />);
+      await screen.findByText('Personal');
+      fireEvent.change(screen.getByLabelText('Project path'), { target: { value: '/nowhere' } });
+      fireEvent.keyDown(screen.getByLabelText('Project path'), { key: 'Enter' });
+      expect(await screen.findByText(/No account would be resolved/)).toBeTruthy();
+    });
+
+    it('lists pinned projects, or says there are none', async () => {
+      const first = render(<AccountSettings />);
+      await screen.findByText('Personal');
+      expect(screen.getByText('None.')).toBeTruthy();
+      first.unmount();
+      apiMock.listProjectOverrides.mockResolvedValue([{ project_path: '/p/pinned', account_id: 1, account_name: 'Personal' }]);
+      render(<AccountSettings />);
+      expect(await screen.findByText('/p/pinned')).toBeTruthy();
     });
   });
 
@@ -263,7 +440,8 @@ describe('AccountSettings', () => {
       apiMock.deleteAccount.mockRejectedValue(new Error('account has open sessions'));
       renderWithIndicator();
       await screen.findByText('Personal');
-      fireEvent.click(screen.getByRole('button', { name: /delete personal/i }));
+      fireEvent.click(screen.getByRole('button', { name: /edit personal/i }));
+      fireEvent.click(screen.getByRole('button', { name: /dialog delete/i }));
       await waitFor(() => {
         expect(screen.getByRole('status').textContent).toMatch(/account has open sessions/);
       });

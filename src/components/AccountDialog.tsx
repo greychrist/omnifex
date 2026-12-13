@@ -9,7 +9,10 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { ColorSwatchGrid } from "@/components/ui/ColorSwatchGrid";
+import { ColorWell } from "@/components/ui/color-well";
+import { Switch } from "@/components/ui/switch";
+import { buildThemedColors } from "@/components/AccountBadge";
+import { useOptionalTheme } from "@/contexts/ThemeContext";
 import { IconPicker, ICON_MAP } from "./IconPicker";
 import { SessionDefaultsRow } from "@/components/shared/SessionDefaultsRow";
 import { platform, type BrowserInfo } from "@/lib/platform";
@@ -22,7 +25,7 @@ import {
   type AccountEngine,
   type SessionDefaults,
 } from "@/lib/api";
-import { FolderOpen, LogIn, LogOut, Check } from "lucide-react";
+import { FolderOpen, LogIn, LogOut, Check, MonitorSmartphone } from "lucide-react";
 
 export interface AccountDialogSavePayload {
   name: string;
@@ -35,6 +38,8 @@ export interface AccountDialogSavePayload {
   sessionDefaults?: SessionDefaults;
   /** Expected login email. null turns the session-start check off. */
   expectedEmail: string | null;
+  /** The whole list: the page adds and removes path rules to match it. */
+  folders: string[];
 }
 
 export interface AccountDialogProps {
@@ -43,6 +48,9 @@ export interface AccountDialogProps {
   open: boolean;
   onClose: () => void;
   onSave: (payload: AccountDialogSavePayload) => void;
+  /** This account's path-rule prefixes. */
+  folders?: string[];
+  onDelete?: () => void;
 }
 
 async function pickFolder(defaultPath?: string): Promise<string | null> {
@@ -72,6 +80,8 @@ export const AccountDialog: React.FC<AccountDialogProps> = ({
   open,
   onClose,
   onSave,
+  folders: initialFolders,
+  onDelete,
 }) => {
   const [name, setName] = useState("");
   const [configDir, setConfigDir] = useState("");
@@ -84,10 +94,22 @@ export const AccountDialog: React.FC<AccountDialogProps> = ({
   const [expectedEmail, setExpectedEmail] = useState("");
   const [detecting, setDetecting] = useState(false);
   const [detectError, setDetectError] = useState<string | null>(null);
+  const [detected, setDetected] = useState<string | null>(null);
 
   const [model, setModel] = useState("");
   const [effort, setEffort] = useState(ENGINE_DEFAULTS.claude.effort);
   const [remoteControl, setRemoteControl] = useState(false);
+  const [folders, setFolders] = useState<string[]>(initialFolders ?? []);
+  const [newFolder, setNewFolder] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const addFolder = (): void => {
+    const next = newFolder.trim();
+    if (!next) return;
+    if (!folders.includes(next)) setFolders([...folders, next]);
+    setNewFolder("");
+  };
+  const theme = useOptionalTheme();
   const [permission, setPermission] = useState(ENGINE_DEFAULTS.claude.permission);
 
   const showSignInBrowser = platform.isDesktop && engine === "claude";
@@ -166,6 +188,7 @@ export const AccountDialog: React.FC<AccountDialogProps> = ({
       color,
       icon,
       expectedEmail: expectedEmail.trim() || null,
+      folders: newFolder.trim() && !folders.includes(newFolder.trim()) ? [...folders, newFolder.trim()] : folders,
       sessionDefaults: {
         model: model || undefined,
         effort: (effort || undefined) as SessionDefaults["effort"],
@@ -180,11 +203,12 @@ export const AccountDialog: React.FC<AccountDialogProps> = ({
     if (!configDir) return;
     setDetecting(true);
     setDetectError(null);
+    setDetected(null);
     void api
       .probeAccountAuthStatus(configDir)
       .then((status) => {
         if (status?.email) setExpectedEmail(status.email);
-        else setDetectError("No signed-in account found in this config dir.");
+        setDetected(status?.email ? `Signed in as ${status.email}` : "Not signed in");
       })
       .catch(() => {
         setDetectError("Couldn't reach the Claude CLI.");
@@ -200,7 +224,6 @@ export const AccountDialog: React.FC<AccountDialogProps> = ({
     });
   };
 
-  const radiosDisabled = mode === "edit";
   const showCodexRow = engine === "codex" && mode === "edit";
 
   const IconComponent = ICON_MAP[icon] || ICON_MAP.user;
@@ -212,16 +235,18 @@ export const AccountDialog: React.FC<AccountDialogProps> = ({
         if (!next) onClose();
       }}
     >
-      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{mode === "add" ? "Add account" : "Edit account"}</DialogTitle>
           <DialogDescription>
-            Configure the engine, config directory, appearance, and session
-            defaults for this account.
+            One sign-in, its config directory, how it looks, and what its new sessions start with.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-3 py-2">
+        <div className="grid gap-x-6 gap-y-4 py-2 md:grid-cols-2">
+          <section className="space-y-3">
+          <h3 className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Identity</h3>
+          {mode === "add" && (
           <fieldset className="space-y-1">
             <legend className="text-xs text-muted-foreground">Engine</legend>
             <div className="flex items-center gap-4">
@@ -231,7 +256,6 @@ export const AccountDialog: React.FC<AccountDialogProps> = ({
                   name="account-engine"
                   aria-label="Claude"
                   checked={engine === "claude"}
-                  disabled={radiosDisabled}
                   onChange={() => { setEngine("claude"); }}
                 />
                 Claude
@@ -242,14 +266,14 @@ export const AccountDialog: React.FC<AccountDialogProps> = ({
                   name="account-engine"
                   aria-label="Codex"
                   checked={engine === "codex"}
-                  disabled={radiosDisabled}
                   onChange={() => { setEngine("codex"); }}
                 />
                 Codex
               </label>
             </div>
           </fieldset>
-
+          )}
+          <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1">
             <label htmlFor="account-name" className="text-xs text-muted-foreground">
               Name
@@ -262,7 +286,19 @@ export const AccountDialog: React.FC<AccountDialogProps> = ({
               className="h-8 text-sm"
             />
           </div>
-
+          <div className="space-y-1">
+            <label htmlFor="account-subscription" className="text-xs text-muted-foreground">
+              Subscription label
+            </label>
+            <Input
+              id="account-subscription"
+              placeholder="e.g., Max, Pro, Plus"
+              value={subscriptionLabel}
+              onChange={(e) => { setSubscriptionLabel(e.target.value); }}
+              className="h-8 text-sm"
+            />
+          </div>
+          </div>
           <div className="space-y-1">
             <label htmlFor="account-config-dir" className="text-xs text-muted-foreground">
               Config directory
@@ -290,24 +326,10 @@ export const AccountDialog: React.FC<AccountDialogProps> = ({
               </Button>
             </div>
           </div>
-
-          <div className="space-y-1">
-            <label htmlFor="account-subscription" className="text-xs text-muted-foreground">
-              Subscription label
-            </label>
-            <Input
-              id="account-subscription"
-              placeholder="e.g., Max, Pro, Plus"
-              value={subscriptionLabel}
-              onChange={(e) => { setSubscriptionLabel(e.target.value); }}
-              className="h-8 text-sm"
-            />
-          </div>
-
           {engine === "claude" && (
             <div className="space-y-1">
               <label htmlFor="account-email" className="text-xs text-muted-foreground">
-                Email
+                Expected email
               </label>
               <div className="flex gap-2">
                 <Input
@@ -327,46 +349,18 @@ export const AccountDialog: React.FC<AccountDialogProps> = ({
                   onClick={handleDetect}
                   disabled={detecting || !configDir}
                 >
-                  {detecting ? "Detecting…" : "Detect"}
+                  {detecting ? "Checking…" : "Use current sign-in"}
                 </Button>
               </div>
+              {detected && (
+                <p data-testid="account-email-result" className="text-xs text-foreground/80">{detected}</p>
+              )}
               <p className="text-xs text-muted-foreground">
                 {detectError ??
                   "Sessions warn if this config dir is signed in as someone else. Leave blank to skip the check."}
               </p>
             </div>
           )}
-
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              aria-label="Has cost"
-              checked={hasCost}
-              onChange={(e) => { setHasCost(e.target.checked); }}
-            />
-            Has cost
-          </label>
-
-          <div className="space-y-2">
-            <div className="flex items-start gap-3">
-              <label className="text-xs text-muted-foreground w-14 mt-1">Color</label>
-              <ColorSwatchGrid value={color} onChange={setColor} />
-            </div>
-            <div className="flex items-center gap-3">
-              <label className="text-xs text-muted-foreground w-14">Icon</label>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => { setShowIconPicker(true); }}
-                className="h-8 px-2"
-              >
-                {IconComponent ? <IconComponent className="w-4 h-4" /> : null}
-                <span className="ml-2 text-xs">{icon}</span>
-              </Button>
-            </div>
-          </div>
-
           {showSignInBrowser && (
             <div className="space-y-1">
               <label htmlFor="account-sign-in-browser" className="text-xs text-muted-foreground">
@@ -391,7 +385,38 @@ export const AccountDialog: React.FC<AccountDialogProps> = ({
               </p>
             </div>
           )}
+          </section>
 
+          <section className="space-y-3">
+          <h3 className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Appearance</h3>
+          <div className="flex items-center gap-3">
+            <ColorWell label="Account color" value={color} onChange={setColor} />
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              aria-label={`Icon: ${icon}`}
+              onClick={() => { setShowIconPicker(true); }}
+              className="h-8 px-2"
+            >
+              {IconComponent ? <IconComponent className="w-4 h-4" /> : null}
+              <span className="ml-2 text-xs">Icon: {icon}</span>
+            </Button>
+            <span
+              data-testid="account-look-preview"
+              className="ml-auto inline-flex items-center gap-1 rounded border px-2 py-0.5 text-xs font-medium whitespace-nowrap"
+              style={buildThemedColors(color, theme)}
+            >
+              {IconComponent ? <IconComponent className="h-[15px] w-[15px]" strokeWidth={2.2} /> : null}
+              <span>{name.trim() || "Account"}</span>
+              {subscriptionLabel.trim() && <span className="opacity-70">: {subscriptionLabel.trim()}</span>}
+            </span>
+          </div>
+          <div data-testid="account-has-cost" className="flex items-center justify-between gap-3 text-sm">
+            <span>Show cost, not usage limits</span>
+            <Switch aria-label="Show cost, not usage limits" checked={hasCost} onCheckedChange={setHasCost} />
+          </div>
+          <h3 className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground pt-1">New sessions start with</h3>
           <SessionDefaultsRow
             engine={engine}
             model={model}
@@ -402,25 +427,24 @@ export const AccountDialog: React.FC<AccountDialogProps> = ({
             setPermissionMode={setPermission}
             configDir={configDir || undefined}
           />
-
           {engine === 'claude' && (
             <div className="space-y-1">
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  aria-label="Remote Control on for new sessions"
+              <div data-testid="account-remote-default" className="flex items-center justify-between gap-3 text-sm">
+                <span className="flex items-center gap-2">
+                  <MonitorSmartphone aria-hidden="true" className="h-4 w-4 text-emerald-400" />
+                  <span>Remote Control on</span>
+                </span>
+                <Switch
+                  aria-label="Remote Control on"
                   checked={remoteControl}
-                  onChange={(e) => { setRemoteControl(e.target.checked); }}
+                  onCheckedChange={setRemoteControl}
                 />
-                Remote Control on for new sessions
-              </label>
+              </div>
               <p className="text-[11px] text-muted-foreground">
-                Every new session of this account is listed on claude.ai, so it can be reached from a phone. A session
-                can still be switched off from its status bar.
+                Lists each new session on claude.ai so a phone can reach it.
               </p>
             </div>
           )}
-
           {showCodexRow && (
             <div className="space-y-2 pt-2">
               <div className="flex items-center gap-3 px-3 py-2.5 rounded-lg border border-border bg-muted/30">
@@ -461,16 +485,82 @@ export const AccountDialog: React.FC<AccountDialogProps> = ({
               </p>
             </div>
           )}
+          </section>
         </div>
 
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button onClick={handleSave}>
-            <Check className="mr-2 h-4 w-4" />
-            Save
-          </Button>
+        <section className="space-y-2 pt-3" data-testid="account-folders">
+          <div className="flex items-baseline gap-3">
+            <h3 className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Folders</h3>
+            <span className="text-[11px] text-muted-foreground">Projects inside these folders use this account.</span>
+          </div>
+          {folders.map((folder) => (
+            <div key={folder} className="flex items-center gap-2 rounded-md bg-muted/30 py-1 pl-3 pr-1">
+              <code className="min-w-0 flex-1 truncate text-xs">{folder}</code>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-7 px-2 text-xs text-muted-foreground hover:text-destructive"
+                aria-label={`Remove ${folder}`}
+                onClick={() => { setFolders(folders.filter((f) => f !== folder)); }}
+              >
+                Remove
+              </Button>
+            </div>
+          ))}
+          <div className="flex gap-1">
+            <Input
+              aria-label="Folder to add"
+              placeholder="~/path/where/repos/sit"
+              value={newFolder}
+              onChange={(e) => { setNewFolder(e.target.value); }}
+              onKeyDown={(e) => { if (e.key === "Enter") addFolder(); }}
+              className="h-8 flex-1 font-mono text-xs"
+            />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-8 px-2"
+              title="Browse..."
+              aria-label="Browse for a folder to add"
+              onClick={() => {
+                void pickFolder(newFolder || undefined).then((folder) => {
+                  if (folder) setNewFolder(folder);
+                });
+              }}
+            >
+              <FolderOpen className="w-3.5 h-3.5" />
+            </Button>
+            <Button type="button" variant="outline" size="sm" className="h-8" disabled={!newFolder.trim()} onClick={addFolder}>
+              Add
+            </Button>
+          </div>
+        </section>
+
+        <DialogFooter className="sm:justify-between">
+          {mode === "edit" && onDelete ? (
+            <Button
+              type="button"
+              variant="ghost"
+              className="text-destructive hover:text-destructive"
+              onClick={() => {
+                if (confirmDelete) onDelete();
+                else setConfirmDelete(true);
+              }}
+            >
+              {confirmDelete ? "Click again to delete" : "Delete account"}
+            </Button>
+          ) : <span />}
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button onClick={handleSave}>
+              <Check className="mr-2 h-4 w-4" />
+              Save
+            </Button>
+          </div>
         </DialogFooter>
       </DialogContent>
 

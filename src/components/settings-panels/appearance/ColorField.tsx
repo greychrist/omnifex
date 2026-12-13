@@ -3,7 +3,7 @@ import { Undo2 } from "lucide-react";
 import { isHexColor } from "@/lib/messageRenderingConfig";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
+import { ColorWell } from "@/components/ui/color-well";
 
 
 export const ColorField: React.FC<{
@@ -56,17 +56,10 @@ export const ColorField: React.FC<{
         )}
       </div>
       <div className="flex items-center gap-2">
-        <input
-          type="color"
-          // The native picker takes only #rrggbb; alpha lives in the hex field.
-          value={toPickerHex(value ?? fallback ?? "#888888")}
-          onChange={(e) => { onChange(e.target.value.toLowerCase()); }}
-          className={cn(
-            "h-9 w-12 cursor-pointer rounded-md border border-border",
-            "bg-background p-1",
-            "focus:outline-none focus:ring-1 focus:ring-ring",
-          )}
-          aria-label={`${name} color picker`}
+        <ColorWell
+          label={`${name} color picker`}
+          value={value ?? fallback ?? "#888888"}
+          onChange={onChange}
           disabled={off}
         />
         <Input
@@ -88,12 +81,4 @@ export const ColorField: React.FC<{
 
 function capitalize(s: string): string {
   return s ? s[0].toUpperCase() + s.slice(1) : s;
-}
-
-/** `#rgb` / `#rrggbbaa` → `#rrggbb`, the only form `<input type="color">` accepts. */
-function toPickerHex(hex: string): string {
-  if (hex.length === 4) {
-    return `#${hex[1]}${hex[1]}${hex[2]}${hex[2]}${hex[3]}${hex[3]}`.toLowerCase();
-  }
-  return hex.slice(0, 7).toLowerCase();
 }

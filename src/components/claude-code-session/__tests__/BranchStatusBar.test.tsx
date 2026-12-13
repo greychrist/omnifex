@@ -278,7 +278,7 @@ describe('BranchStatusBar — branch color', () => {
   it('pins a worktree branch\'s color under its repo', () => {
     bar(encompass);
     fireEvent.click(screen.getByRole('button', { name: /test\/wt-fe-1/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Select color #ef4444' }));
+    fireEvent.change(screen.getByLabelText('Branch color'), { target: { value: '#ef4444' } });
     expect(api.upsertBranchColor).toHaveBeenCalledWith({
       repoPath: '/e/encompass-platform-frontend',
       branchName: 'test/wt-fe-1',

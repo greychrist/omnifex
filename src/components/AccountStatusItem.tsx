@@ -21,6 +21,7 @@ export interface AccountStatusItemProps extends AccountDetailsInputs {
   usage: AccountUsage;
   fiveHourRateLimit?: RateLimitSnapshot | null;
   sevenDayRateLimit?: RateLimitSnapshot | null;
+  remote?: React.ReactNode;
 }
 
 export function AccountStatusItem({
@@ -28,6 +29,7 @@ export function AccountStatusItem({
   usage,
   fiveHourRateLimit = null,
   sevenDayRateLimit = null,
+  remote,
   ...detailInputs
 }: AccountStatusItemProps): React.JSX.Element {
   const { accountName, verification, sessionAuthFailure = null } = detailInputs;
@@ -96,6 +98,12 @@ export function AccountStatusItem({
         content={details.content}
       />
       {details.signInModal}
+      {remote && (
+        <>
+          <InlineDivider data-testid="account-remote-divider" />
+          {remote}
+        </>
+      )}
       <InlineDivider data-testid="account-usage-divider" />
       <UsageDetailPopover
         open={usageOpen}

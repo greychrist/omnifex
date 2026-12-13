@@ -103,15 +103,32 @@ describe('AccountDialog', () => {
     expect(screen.queryByLabelText(/thinking/i)).toBeNull();
   });
 
+  describe('look', () => {
+    it('picks the color from one well and shows the badge it makes', () => {
+      const onSave = vi.fn();
+      render(<AccountDialog mode="add" open={true} onClose={() => {}} onSave={onSave} />);
+      fireEvent.change(screen.getByLabelText(/name/i), { target: { value: 'Side' } });
+      fireEvent.change(screen.getByLabelText(/subscription/i), { target: { value: 'Pro' } });
+      fireEvent.change(screen.getByLabelText('Account color'), { target: { value: '#10b981' } });
+      const preview = screen.getByTestId('account-look-preview');
+      expect(preview.textContent).toContain('Side');
+      expect(preview.textContent).toContain('Pro');
+      expect(screen.getByLabelText<HTMLInputElement>('Account color').value).toBe('#10b981');
+      expect(screen.queryByRole('button', { name: /select color/i })).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: /^save/i }));
+      expect(onSave.mock.calls[0][0].color).toBe('#10b981');
+    });
+  });
+
   describe('Remote Control default', () => {
-    const box = () => screen.getByRole<HTMLInputElement>('checkbox', { name: /remote control on for new sessions/i });
+    const box = () => screen.getByLabelText<HTMLInputElement>('Remote Control on');
 
     it('is off for a new account and is saved only when ticked', () => {
       const onSave = vi.fn();
       render(<AccountDialog mode="add" open={true} onClose={() => {}} onSave={onSave} />);
       expect(box().checked).toBe(false);
       fireEvent.click(box());
-      fireEvent.click(screen.getByRole('button', { name: /^(save|add)/i }));
+      fireEvent.click(screen.getByRole('button', { name: /^save/i }));
       expect(onSave.mock.calls[0][0].sessionDefaults).toMatchObject({ remoteControl: true });
     });
 
@@ -128,33 +145,106 @@ describe('AccountDialog', () => {
       );
       expect(box().checked).toBe(true);
       fireEvent.click(box());
-      fireEvent.click(screen.getByRole('button', { name: /^(save|add)/i }));
+      fireEvent.click(screen.getByRole('button', { name: /^save/i }));
       expect('remoteControl' in onSave.mock.calls[0][0].sessionDefaults).toBe(false);
+    });
+
+    it('wears the same icon as the status-bar item', () => {
+      render(<AccountDialog mode="add" open={true} onClose={() => {}} onSave={() => {}} />);
+      const icon = screen.getByTestId('account-remote-default').querySelector('svg');
+      expect(icon?.getAttribute('class')).toContain('lucide-monitor-smartphone');
+      expect(icon?.getAttribute('class')).toContain('text-emerald-400');
+    });
+
+    it('is a switch that comes after its label, as is the cost setting', () => {
+      render(<AccountDialog mode="add" open={true} onClose={() => {}} onSave={() => {}} />);
+      for (const [testId, label] of [['account-remote-default', 'Remote Control on'], ['account-has-cost', 'Show cost, not usage limits']]) {
+        const row = screen.getByTestId(testId);
+        const text = Array.from(row.querySelectorAll('span')).find((el) => el.textContent === label);
+        const toggle = row.querySelector('[role="switch"]');
+        expect(text && toggle).toBeTruthy();
+        expect(text!.compareDocumentPosition(toggle!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(row.querySelector('input[type="checkbox"]:not(.sr-only)')).toBeNull();
+      }
     });
 
     it('is not offered for a codex account', () => {
       render(<AccountDialog mode="edit" account={makeAccount({ engine: 'codex' })} open={true} onClose={() => {}} onSave={() => {}} />);
-      expect(screen.queryByRole('checkbox', { name: /remote control/i })).toBeNull();
+      expect(screen.queryByLabelText(/remote control/i)).toBeNull();
     });
   });
 
-  it('edit mode with a codex account: codex radio is checked and disabled', () => {
-    render(
-      <AccountDialog
-        mode="edit"
-        account={makeAccount({ engine: 'codex' })}
-        open={true}
-        onClose={() => {}}
-        onSave={() => {}}
-      />,
-    );
+  it('offers no engine choice when editing: an account cannot change engine', () => {
+    render(<AccountDialog mode="edit" account={makeAccount({ engine: 'codex' })} open={true} onClose={() => {}} onSave={() => {}} />);
+    expect(screen.queryByRole('radio')).toBeNull();
+  });
 
-    const claudeRadio = screen.getByRole('radio', { name: /claude/i });
-    const codexRadio = screen.getByRole('radio', { name: /codex/i });
+  describe('folders', () => {
+    const open = (onSave = vi.fn()) => {
+      render(
+        <AccountDialog
+          mode="edit"
+          account={makeAccount({ engine: 'claude', config_dir: '/home/test/.claude-x' })}
+          folders={['~/Repos/personal', '~/Notes']}
+          open={true}
+          onClose={() => {}}
+          onSave={onSave}
+        />,
+      );
+      return onSave;
+    };
+    const save = () => { fireEvent.click(screen.getByRole('button', { name: /^save/i })); };
 
-    expect((codexRadio as HTMLInputElement).checked).toBe(true);
-    expect((codexRadio as HTMLInputElement).disabled).toBe(true);
-    expect((claudeRadio as HTMLInputElement).disabled).toBe(true);
+    it("lists the account's folders and saves them unchanged", () => {
+      const onSave = open();
+      const section = screen.getByTestId('account-folders');
+      expect(section.textContent).toContain('~/Repos/personal');
+      expect(section.textContent).toContain('~/Notes');
+      save();
+      expect(onSave.mock.calls[0][0].folders).toEqual(['~/Repos/personal', '~/Notes']);
+    });
+
+    it('removes one and adds another, trimmed, without duplicates', () => {
+      const onSave = open();
+      fireEvent.click(screen.getByRole('button', { name: 'Remove ~/Notes' }));
+      const input = screen.getByLabelText('Folder to add');
+      fireEvent.change(input, { target: { value: '  ~/Repos/side  ' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+      fireEvent.change(input, { target: { value: '~/Repos/side' } });
+      fireEvent.keyDown(input, { key: 'Enter' });
+      save();
+      expect(onSave.mock.calls[0][0].folders).toEqual(['~/Repos/personal', '~/Repos/side']);
+    });
+
+    it('keeps a folder that was typed but not added before Save', () => {
+      const onSave = open();
+      fireEvent.change(screen.getByLabelText('Folder to add'), { target: { value: '~/Scratch' } });
+      save();
+      expect(onSave.mock.calls[0][0].folders).toEqual(['~/Repos/personal', '~/Notes', '~/Scratch']);
+    });
+
+    it('starts empty for a new account', () => {
+      const onSave = vi.fn();
+      render(<AccountDialog mode="add" open={true} onClose={() => {}} onSave={onSave} />);
+      save();
+      expect(onSave.mock.calls[0][0].folders).toEqual([]);
+    });
+  });
+
+  describe('delete', () => {
+    it('asks for a second click before deleting', () => {
+      const onDelete = vi.fn();
+      render(<AccountDialog mode="edit" account={makeAccount({ engine: 'claude' })} open={true} onClose={() => {}} onSave={() => {}} onDelete={onDelete} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Delete account' }));
+      expect(onDelete).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Click again to delete' }));
+      expect(onDelete).toHaveBeenCalledTimes(1);
+    });
+
+    it('is not offered when adding', () => {
+      render(<AccountDialog mode="add" open={true} onClose={() => {}} onSave={() => {}} onDelete={() => {}} />);
+      expect(screen.queryByRole('button', { name: 'Delete account' })).toBeNull();
+    });
   });
 
   it('edit + codex + authenticated: shows the email and a Sign out button', () => {
@@ -194,7 +284,7 @@ describe('AccountDialog', () => {
     fireEvent.change(screen.getByLabelText(/subscription/i), {
       target: { value: 'Max' },
     });
-    fireEvent.click(screen.getByLabelText(/has cost/i));
+    fireEvent.click(screen.getByLabelText('Show cost, not usage limits'));
 
     fireEvent.click(screen.getByRole('button', { name: /save/i }));
 
@@ -224,7 +314,7 @@ describe('AccountDialog', () => {
           onSave={() => {}}
         />,
       );
-      expect(screen.getByLabelText<HTMLInputElement>(/^email$/i).value).toBe(
+      expect(screen.getByLabelText<HTMLInputElement>(/^expected email$/i).value).toBe(
         'a@example.com',
       );
     });
@@ -240,7 +330,7 @@ describe('AccountDialog', () => {
           onSave={onSave}
         />,
       );
-      fireEvent.change(screen.getByLabelText(/^email$/i), {
+      fireEvent.change(screen.getByLabelText(/^expected email$/i), {
         target: { value: 'b@example.com' },
       });
       fireEvent.click(screen.getByRole('button', { name: /save/i }));
@@ -260,7 +350,7 @@ describe('AccountDialog', () => {
           onSave={onSave}
         />,
       );
-      fireEvent.change(screen.getByLabelText(/^email$/i), { target: { value: '' } });
+      fireEvent.change(screen.getByLabelText(/^expected email$/i), { target: { value: '' } });
       fireEvent.click(screen.getByRole('button', { name: /save/i }));
       expect(onSave).toHaveBeenCalledWith(
         expect.objectContaining({ expectedEmail: null }),
@@ -278,14 +368,14 @@ describe('AccountDialog', () => {
           onSave={onSave}
         />,
       );
-      fireEvent.change(screen.getByLabelText(/^email$/i), { target: { value: '   ' } });
+      fireEvent.change(screen.getByLabelText(/^expected email$/i), { target: { value: '   ' } });
       fireEvent.click(screen.getByRole('button', { name: /save/i }));
       expect(onSave).toHaveBeenCalledWith(
         expect.objectContaining({ expectedEmail: null }),
       );
     });
 
-    it('Detect fills the field from the CLI probe', async () => {
+    it('Use current sign-in fills the field from the CLI probe and says who is signed in', async () => {
       apiMock.probeAccountAuthStatus.mockResolvedValue({
         loggedIn: true,
         email: 'detected@example.com',
@@ -303,16 +393,17 @@ describe('AccountDialog', () => {
           onSave={() => {}}
         />,
       );
-      fireEvent.click(screen.getByRole('button', { name: /detect/i }));
+      fireEvent.click(screen.getByRole('button', { name: 'Use current sign-in' }));
       await waitFor(() => {
-        expect(screen.getByLabelText<HTMLInputElement>(/^email$/i).value).toBe(
+        expect(screen.getByLabelText<HTMLInputElement>(/^expected email$/i).value).toBe(
           'detected@example.com',
         );
       });
       expect(apiMock.probeAccountAuthStatus).toHaveBeenCalledWith('/home/test/.claude');
+      expect(screen.getByTestId('account-email-result').textContent).toBe('Signed in as detected@example.com');
     });
 
-    it('Detect reports when no signed-in account is found', async () => {
+    it('Use current sign-in says so when nobody is signed in', async () => {
       apiMock.probeAccountAuthStatus.mockResolvedValue({
         loggedIn: false,
         email: null,
@@ -330,9 +421,9 @@ describe('AccountDialog', () => {
           onSave={() => {}}
         />,
       );
-      fireEvent.click(screen.getByRole('button', { name: /detect/i }));
+      fireEvent.click(screen.getByRole('button', { name: 'Use current sign-in' }));
       await waitFor(() => {
-        expect(screen.getByText(/no signed-in account/i)).toBeTruthy();
+        expect(screen.getByTestId('account-email-result').textContent).toBe('Not signed in');
       });
     });
 
@@ -346,7 +437,7 @@ describe('AccountDialog', () => {
           onSave={() => {}}
         />,
       );
-      expect(screen.queryByLabelText(/^email$/i)).toBeNull();
+      expect(screen.queryByLabelText(/^expected email$/i)).toBeNull();
     });
   });
 });

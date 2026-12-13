@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Smartphone } from 'lucide-react';
+import { MonitorSmartphone } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { CopyButton } from '@/components/ui/copy-button';
@@ -12,7 +12,7 @@ import { remoteControlLabel, remoteControlReason, type RemoteControlState } from
 import { cn } from '@/lib/utils';
 
 const STATUS_COLOR: Record<RemoteControlState['status'], string> = {
-  off: 'text-foreground/50',
+  off: 'text-red-500',
   connecting: 'text-amber-500',
   on: 'text-emerald-400',
   error: 'text-red-500',
@@ -23,7 +23,7 @@ export interface RemoteControlStatusItemProps {
   busy: boolean;
   /** False without a live session: the request rides its control channel. */
   canToggle: boolean;
-  onToggle: (enabled: boolean) => void;
+  onToggle: (enabled: boolean) => void | Promise<void>;
 }
 
 export function RemoteControlStatusItem({ state, busy, canToggle, onToggle }: RemoteControlStatusItemProps): React.JSX.Element {
@@ -45,9 +45,9 @@ export function RemoteControlStatusItem({ state, busy, canToggle, onToggle }: Re
           aria-label={`remote control: ${label}`}
           aria-expanded={open}
           title="Reach this session from claude.ai"
-          className="flex items-center gap-1 rounded hover:bg-muted/60"
+          className="flex items-center gap-1 rounded text-emerald-400 hover:bg-muted/60"
         >
-          <Smartphone className="h-3.5 w-3.5" />
+          <MonitorSmartphone className="h-3.5 w-3.5" />
           <ReadoutLabel>remote</ReadoutLabel>
           <span
             data-testid="remote-item-status"
@@ -70,7 +70,7 @@ export function RemoteControlStatusItem({ state, busy, canToggle, onToggle }: Re
               aria-label="Remote Control"
               checked={state.wanted}
               disabled={busy || !canToggle}
-              onCheckedChange={onToggle}
+              onCheckedChange={(enabled) => { void onToggle(enabled); }}
             />
           </div>
 

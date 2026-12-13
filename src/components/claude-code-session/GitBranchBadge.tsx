@@ -6,7 +6,7 @@ import type { GitStatusCounts } from '@/lib/api';
 import { GitChangeCounts } from '@/components/shared/GitChangeCounts';
 import { Popover } from '@/components/ui/popover';
 import { ReadoutLabel } from '@/components/ui/readout-label';
-import { ColorSwatchGrid } from '@/components/ui/ColorSwatchGrid';
+import { ColorWell } from '@/components/ui/color-well';
 
 export interface GitBranchBadgeProps {
   name: string;
@@ -167,7 +167,7 @@ export const GitBranchBadge: React.FC<GitBranchBadgeProps> = ({
                 <Palette className="w-3 h-3" />
                 Color
               </div>
-              <ColorSwatchGrid value={color ?? '#000000'} onChange={onColorChange} />
+              <ColorWell label="Branch color" value={color ?? '#888888'} onCommit={onColorChange} />
               {pinned && (
                 <button
                   type="button"

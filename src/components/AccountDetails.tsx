@@ -39,6 +39,76 @@ function matchLabelFor(matchType: string): string {
     : matchType;
 }
 
+export function AccountAuthButtons({
+  configDir,
+  signedIn,
+  signInLabel,
+  onSignIn,
+  onSignedOut,
+}: {
+  configDir: string;
+  signedIn: boolean;
+  signInLabel: string;
+  onSignIn: () => void;
+  onSignedOut?: () => void;
+}): React.JSX.Element {
+  // Two clicks: signing out cuts off every session on this account.
+  const [signOutArmed, setSignOutArmed] = React.useState(false);
+  const [signingOut, setSigningOut] = React.useState(false);
+  const [authError, setAuthError] = React.useState<string | null>(null);
+
+  const handleSignOut = async (): Promise<void> => {
+    if (!signOutArmed) {
+      setSignOutArmed(true);
+      return;
+    }
+    setSigningOut(true);
+    setAuthError(null);
+    try {
+      await api.claudeLogout(configDir);
+      setSignOutArmed(false);
+      onSignedOut?.();
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSigningOut(false);
+    }
+  };
+
+  return (
+    <>
+      <div className="flex items-center gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-6 px-2 text-[11px]"
+          onClick={onSignIn}
+          title="Sign this account in to Claude — opens in the browser set for it."
+        >
+          <LogIn className="w-3 h-3 mr-1" />
+          {signInLabel}
+        </Button>
+        {signedIn && (
+          <Button
+            variant={signOutArmed ? "destructive" : "outline"}
+            size="sm"
+            className="h-6 px-2 text-[11px]"
+            onClick={() => { void handleSignOut(); }}
+            disabled={signingOut}
+            title="Run `claude auth logout` for this account. Every session on this account loses its credentials."
+          >
+            <LogOut className="w-3 h-3 mr-1" />
+            {signingOut ? "Signing out…" : signOutArmed ? "Confirm sign out" : "Sign out"}
+          </Button>
+        )}
+      </div>
+      {authError && (
+        <div className="text-[11px] text-red-500 break-words">{authError}</div>
+      )}
+    </>
+  );
+}
+
 // Mounted only while open, so an armed Sign out and its error reset on close.
 function AccountDetails({
   verification,
@@ -59,29 +129,6 @@ function AccountDetails({
   onSignIn: () => void;
   loginExpiry: LoginExpiryState | null;
 }): React.JSX.Element {
-  // Two clicks: signing out cuts off every session on this account.
-  const [signOutArmed, setSignOutArmed] = React.useState(false);
-  const [signingOut, setSigningOut] = React.useState(false);
-  const [authError, setAuthError] = React.useState<string | null>(null);
-
-  const handleSignOut = async (): Promise<void> => {
-    if (!signOutArmed) {
-      setSignOutArmed(true);
-      return;
-    }
-    setSigningOut(true);
-    setAuthError(null);
-    try {
-      await api.claudeLogout(configDir);
-      setSignOutArmed(false);
-      onRecheck?.();
-    } catch (err) {
-      setAuthError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setSigningOut(false);
-    }
-  };
-
   const sdkMismatch =
     sdkAccount?.apiProvider !== undefined &&
     sdkAccount.apiProvider !== 'firstParty';
@@ -213,34 +260,13 @@ function AccountDetails({
         </div>
       )}
       {canManageAuth && (
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-6 px-2 text-[11px]"
-            onClick={onSignIn}
-            title="Sign this account in to Claude — opens in the browser set for it."
-          >
-            <LogIn className="w-3 h-3 mr-1" />
-            {signedInEmail === null || sessionAuthFailure ? "Sign in" : "Re-authenticate"}
-          </Button>
-          {signedInEmail !== null && (
-            <Button
-              variant={signOutArmed ? "destructive" : "outline"}
-              size="sm"
-              className="h-6 px-2 text-[11px]"
-              onClick={() => { void handleSignOut(); }}
-              disabled={signingOut}
-              title="Run `claude auth logout` for this account. Every session on this account loses its credentials."
-            >
-              <LogOut className="w-3 h-3 mr-1" />
-              {signingOut ? "Signing out…" : signOutArmed ? "Confirm sign out" : "Sign out"}
-            </Button>
-          )}
-        </div>
-      )}
-      {authError && (
-        <div className="text-[11px] text-red-500 break-words">{authError}</div>
+        <AccountAuthButtons
+          configDir={configDir}
+          signedIn={signedInEmail !== null}
+          signInLabel={signedInEmail === null || sessionAuthFailure ? "Sign in" : "Re-authenticate"}
+          onSignIn={onSignIn}
+          onSignedOut={onRecheck}
+        />
       )}
       {sdkAccount && (
         <div>

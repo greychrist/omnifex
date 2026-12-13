@@ -147,6 +147,26 @@ describe('AccountStatusItem', () => {
       expect(screen.queryByRole('img')).toBeNull();
     });
 
+    it('seats the remote item after the account and before usage, with a divider on each side', () => {
+      const { container } = render(
+        <AccountStatusItem {...base} fiveHourRateLimit={fiveHour(42)} remote={<span data-testid="remote">remote off</span>} />,
+      );
+      const remote = screen.getByTestId('remote');
+      const before = container.querySelector('[data-testid="account-remote-divider"]');
+      const after = container.querySelector('[data-testid="account-usage-divider"]');
+      expect(before && after).toBeTruthy();
+      const follows = (a: Node, b: Node) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+      expect(follows(accountButton(), before!)).toBe(true);
+      expect(follows(before!, remote)).toBe(true);
+      expect(follows(remote, after!)).toBe(true);
+      expect(follows(after!, usageButton())).toBe(true);
+    });
+
+    it('has no remote divider without a remote item', () => {
+      const { container } = render(<AccountStatusItem {...base} />);
+      expect(container.querySelector('[data-testid="account-remote-divider"]')).toBeNull();
+    });
+
     it('separates account and usage with a divider and labels the usage', () => {
       const { container } = render(<AccountStatusItem {...base} fiveHourRateLimit={fiveHour(42)} />);
       const divider = container.querySelector('[data-testid="account-usage-divider"]');

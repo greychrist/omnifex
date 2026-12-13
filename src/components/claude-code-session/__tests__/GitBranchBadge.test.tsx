@@ -206,15 +206,26 @@ describe('GitBranchBadge — color', () => {
   it('offers no color choice without a handler', () => {
     render(<GitBranchBadge {...base} />);
     openPopover();
-    expect(screen.queryByRole('button', { name: /select color/i })).toBeNull();
+    expect(screen.queryByLabelText('Branch color')).toBeNull();
   });
 
-  it('reports the picked swatch', () => {
+  it('reports the picked color once, when the picker settles, not while it is dragged', () => {
     const onColorChange = vi.fn();
     render(<GitBranchBadge {...base} onColorChange={onColorChange} />);
     openPopover();
-    fireEvent.click(screen.getByRole('button', { name: 'Select color #ef4444' }));
+    const well = screen.getByLabelText('Branch color');
+    fireEvent.input(well, { target: { value: '#ef4444' } });
+    expect(onColorChange).not.toHaveBeenCalled();
+    fireEvent.change(well, { target: { value: '#ef4444' } });
+    expect(onColorChange).toHaveBeenCalledTimes(1);
     expect(onColorChange).toHaveBeenCalledWith('#ef4444');
+  });
+
+  it('is a single well, with no row of preset swatches', () => {
+    render(<GitBranchBadge {...base} onColorChange={() => {}} />);
+    openPopover();
+    expect(screen.getAllByLabelText('Branch color')).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: /select color/i })).toBeNull();
   });
 
   it('offers a reset only for a pinned color, and reports it as null', () => {

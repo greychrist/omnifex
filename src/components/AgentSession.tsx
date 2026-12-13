@@ -2032,16 +2032,6 @@ export const AgentSession: React.FC<AgentSessionProps> = ({
       onRename={handleRenameSession}
       onSuggest={handleSuggestTitle}
       background={backgroundWithCost}
-      remote={
-        agent !== 'codex' ? (
-          <RemoteControlStatusItem
-            state={remoteControl.state}
-            busy={remoteControl.busy}
-            canToggle={isSessionActive}
-            onToggle={(enabled) => { void remoteControl.toggle(enabled); }}
-          />
-        ) : undefined
-      }
       account={
         accountResolution ? (
           <AccountStatusItem
@@ -2061,6 +2051,16 @@ export const AgentSession: React.FC<AgentSessionProps> = ({
             usage={accountUsage}
             fiveHourRateLimit={rateLimitSnapshots.five_hour ?? null}
             sevenDayRateLimit={rateLimitSnapshots.seven_day ?? null}
+            remote={
+              agent !== 'codex' ? (
+                <RemoteControlStatusItem
+                  state={remoteControl.state}
+                  busy={remoteControl.busy}
+                  canToggle={isSessionActive}
+                  onToggle={remoteControl.toggle}
+                />
+              ) : undefined
+            }
           />
         ) : undefined
       }

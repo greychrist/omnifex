@@ -8,11 +8,14 @@ import {
   type PathRule,
 } from "@/lib/api";
 import { AccountBadge } from "@/components/AccountBadge";
+import { AccountAuthButtons } from "@/components/AccountDetails";
+import { ClaudeSignInModal } from "@/components/ClaudeSignInModal";
+import { announceAccountSignedIn } from "@/lib/accountSignIn";
 import { useAccounts } from "@/contexts/AccountsContext";
 import { useAccountVerdict } from "@/hooks/useAccountVerdict";
 import { useLoginExpiry } from "@/hooks/useLoginExpiry";
 import { formatLoginExpiryDate, loginExpiryColor } from "@/lib/loginExpiry";
-import { Trash2, Plus, Pencil, FolderOpen, ShieldCheck, ShieldAlert, ShieldQuestion } from "lucide-react";
+import { Plus, ShieldCheck, ShieldAlert, ShieldQuestion, MonitorSmartphone } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { fireAndLog, logAndForget } from "@/lib/fireAndLog";
 import { useSaveStatus } from "@/components/settings-panels/saveStatus";
@@ -20,50 +23,11 @@ import {
   AccountDialog,
   type AccountDialogSavePayload,
 } from "@/components/AccountDialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
-async function pickFolder(defaultPath?: string): Promise<string | null> {
-  try {
-    const paths = await window.electronAPI.showOpenDialog({
-      properties: ['openDirectory'],
-      title: "Select Folder",
-      defaultPath: defaultPath || (await api.getHomeDirectory()),
-    }) as string[] | null;
-    return paths?.[0] ?? null;
-  } catch {
-    return null;
-  }
-}
-
-interface DirInputProps {
-  value: string;
-  onChange: (v: string) => void;
-  placeholder: string;
-}
-
-const DirInput: React.FC<DirInputProps> = ({ value, onChange, placeholder }) => {
-  return (
-    <div className="flex gap-1">
-      <Input
-        placeholder={placeholder}
-        value={value}
-        onChange={(e) => { onChange(e.target.value); }}
-        className="h-8 text-sm flex-1"
-      />
-      <Button
-        variant="outline"
-        size="sm"
-        className="h-8 px-2"
-        onClick={fireAndLog('account-settings:click', async () => {
-          const folder = await pickFolder(value || undefined);
-          if (folder) onChange(folder);
-        })}
-        title="Browse..."
-      >
-        <FolderOpen className="w-3.5 h-3.5" />
-      </Button>
-    </div>
-  );
+const MATCH_REASON: Record<string, string> = {
+  override: 'because this project is pinned to it',
+  path_rule: 'because the project is inside one of its folders',
+  on_disk: 'because its config directory already holds this project\'s history',
 };
 
 const EnginePill: React.FC<{ engine: AccountEngine }> = ({ engine }) => (
@@ -79,11 +43,13 @@ const EnginePill: React.FC<{ engine: AccountEngine }> = ({ engine }) => (
   </span>
 );
 
-const AccountListRow: React.FC<{
+const ROW_LABEL = "text-[10px] font-semibold uppercase tracking-wider text-muted-foreground pt-0.5";
+
+const AccountCard: React.FC<{
   account: Account;
+  folders: string[];
   onEdit: (account: Account) => void;
-  onDelete: (id: number) => Promise<void> | void;
-}> = ({ account, onEdit, onDelete }) => {
+}> = ({ account, folders, onEdit }) => {
   // The verdict is computed in main (`classifyIdentity`); this row only renders it.
   const { verdict, loaded, error, recheck } = useAccountVerdict(
     account.expected_email ? account.config_dir : null,
@@ -91,7 +57,12 @@ const AccountListRow: React.FC<{
   const expected = account.expected_email;
   const detected = verdict?.detected ?? null;
   // Codex keeps its own sign-in; `claude auth status` knows nothing of it.
-  const { state: expiry } = useLoginExpiry(account.engine === 'codex' ? null : account.config_dir);
+  const { state: expiry, refresh: refreshExpiry } = useLoginExpiry(account.engine === 'codex' ? null : account.config_dir);
+  const [signInOpen, setSignInOpen] = useState(false);
+  const recheckSignIn = (): void => {
+    recheck();
+    refreshExpiry();
+  };
 
   // Render the passing case too, so "verified" and "never ran" differ. A failed read is not `signed-out`.
   const status: 'verified' | 'mismatch' | 'signed-out' | 'error' | null = !expected
@@ -108,19 +79,36 @@ const AccountListRow: React.FC<{
               ? 'signed-out'
               : 'error';
 
+  const defaults = account.session_defaults ?? {};
+  const summary = [defaults.model, defaults.effort && `${defaults.effort} effort`, defaults.permissionMode].filter(Boolean);
+  const isClaude = account.engine !== 'codex';
+
   return (
-    <div className="flex items-center gap-3 px-3 py-2.5 rounded-lg border border-border bg-muted/30">
-      <AccountBadge name={account.name} color={account.color} />
-      <EnginePill engine={account.engine} />
-      <span className="text-[10px] font-medium text-muted-foreground uppercase tracking-wide">
-        {account.subscription_label}
-      </span>
-      {!account.has_cost && (
-        <span className="text-[10px] font-medium text-muted-foreground/70 uppercase tracking-wide">
-          no cost
+    <section
+      data-testid="account-card"
+      aria-label={`${account.name} account`}
+      className="flex flex-col rounded-lg border border-border bg-muted/30"
+    >
+      <div className="flex items-center gap-3 px-4 py-3">
+        <AccountBadge name={account.name} color={account.color} size="sm" />
+        <EnginePill engine={account.engine} />
+        <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+          {account.has_cost ? 'cost shown' : 'no cost shown'}
         </span>
-      )}
-      {status !== null && (
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-7 px-3 text-xs"
+          onClick={() => { onEdit(account); }}
+          aria-label={`Edit ${account.name}`}
+        >
+          Edit
+        </Button>
+      </div>
+      <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-3 gap-y-2.5 px-4 pb-4 pt-1">
+        <span className={ROW_LABEL}>Signed in</span>
+        <span className="min-w-0">
+        {status !== null ? (
         // Text color, not a border: unlayered `* { border-color }` in
         // styles.css overrides Tailwind border-color utilities app-wide.
         <button
@@ -128,7 +116,7 @@ const AccountListRow: React.FC<{
           onClick={recheck}
           aria-label={`Re-check account identity for ${account.name}`}
           className={cn(
-            "text-[10px] font-medium whitespace-nowrap flex items-center gap-1",
+            "text-xs font-medium flex items-center gap-1 text-left",
             "hover:underline focus:outline-none focus-visible:ring-1 focus-visible:ring-ring rounded",
             status === "verified"
               ? "text-emerald-500"
@@ -169,45 +157,79 @@ const AccountListRow: React.FC<{
             </>
           )}
         </button>
-      )}
-      {expiry && (
+      ) : (
+          <span className="text-xs text-muted-foreground">Not checked</span>
+        )}
+        </span>
+        {isClaude && (
+          <>
+            <span className={ROW_LABEL}>Sign-in ends</span>
+            <span className="flex min-w-0 flex-col items-start gap-1.5">
+        {expiry ? (
         <span
           data-testid="account-login-expiry"
           className={cn(
-            "text-[10px] font-medium whitespace-nowrap",
+            "text-xs font-medium",
             expiry.level === "ok" ? "text-muted-foreground" : loginExpiryColor(expiry.level),
           )}
-          title="When the stored claude.ai sign-in ends, per `claude auth status`. Re-authenticate from the account popover to extend it."
+          title="When the stored claude.ai sign-in ends, per `claude auth status`. Re-authenticate to extend it."
         >
           {expiry.level === "expired"
-            ? `Sign-in ended ${formatLoginExpiryDate(expiry.expiresAt)}`
-            : `Sign-in ends ${formatLoginExpiryDate(expiry.expiresAt)} (${expiry.relative})`}
+            ? `Ended ${formatLoginExpiryDate(expiry.expiresAt)}`
+            : `${formatLoginExpiryDate(expiry.expiresAt)} (${expiry.relative})`}
         </span>
+      ) : (
+          <span className="text-xs text-muted-foreground">—</span>
+        )}
+              <AccountAuthButtons
+                configDir={account.config_dir}
+                signedIn={status !== 'signed-out'}
+                signInLabel={status === 'signed-out' || expiry?.level === 'expired' ? 'Sign in' : 'Re-authenticate'}
+                onSignIn={() => { setSignInOpen(true); }}
+                onSignedOut={recheckSignIn}
+              />
+            </span>
+          </>
+        )}
+        <span className={ROW_LABEL}>Config folder</span>
+        <code className="min-w-0 break-all text-xs text-foreground/90">{account.config_dir}</code>
+        <span className={ROW_LABEL}>Folders</span>
+        <span data-testid="account-card-folders" className="flex min-w-0 flex-wrap items-center gap-1.5">
+          {folders.map((folder) => (
+            <code key={folder} className="rounded bg-background px-1.5 py-0.5 text-xs">{folder}</code>
+          ))}
+          <button
+            type="button"
+            onClick={() => { onEdit(account); }}
+            className="text-xs text-primary hover:underline"
+          >
+            {folders.length === 0 ? 'Add a folder' : 'Change'}
+          </button>
+        </span>
+        <span className={ROW_LABEL}>New sessions</span>
+        <span data-testid="account-card-defaults" className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-xs">
+          <span>{summary.length > 0 ? summary.join(' · ') : 'CLI defaults'}</span>
+          {isClaude && (
+            <span className={cn('inline-flex items-center gap-1', defaults.remoteControl ? 'text-emerald-400' : 'text-red-500')}>
+              · <MonitorSmartphone aria-hidden="true" className="h-3.5 w-3.5 text-emerald-400" />
+              {defaults.remoteControl ? 'Remote on' : 'Remote off'}
+            </span>
+          )}
+        </span>
+      </div>
+      {isClaude && (
+        <ClaudeSignInModal
+          open={signInOpen}
+          onClose={() => { setSignInOpen(false); }}
+          configDir={account.config_dir}
+          accountName={account.name}
+          onAuthenticated={() => {
+            recheckSignIn();
+            announceAccountSignedIn(account.config_dir);
+          }}
+        />
       )}
-      <span className="text-xs text-muted-foreground flex-1 truncate">
-        {account.config_dir}
-      </span>
-      <Button
-        variant="ghost"
-        size="sm"
-        className="h-6 px-2 text-xs text-muted-foreground"
-        onClick={() => { onEdit(account); }}
-        title="Edit"
-        aria-label={`Edit ${account.name}`}
-      >
-        <Pencil className="w-3 h-3" />
-      </Button>
-      <Button
-        variant="ghost"
-        size="sm"
-        className="h-6 px-2 text-xs text-muted-foreground hover:text-destructive"
-        onClick={fireAndLog('account-settings:click', () => onDelete(account.id))}
-        title="Delete"
-        aria-label={`Delete ${account.name}`}
-      >
-        <Trash2 className="w-3 h-3" />
-      </Button>
-    </div>
+    </section>
   );
 };
 
@@ -229,10 +251,6 @@ export const AccountSettings: React.FC = () => {
 
   const [dialogMode, setDialogMode] = useState<'add' | 'edit' | null>(null);
   const [dialogAccount, setDialogAccount] = useState<Account | undefined>(undefined);
-
-  const [showAddRule, setShowAddRule] = useState(false);
-  const [newRulePrefix, setNewRulePrefix] = useState("");
-  const [newRuleAccountId, setNewRuleAccountId] = useState<number | null>(null);
 
   const loadData = useCallback(async () => {
     try {
@@ -278,6 +296,26 @@ export const AccountSettings: React.FC = () => {
     }
   };
 
+  const handleScan = async () => {
+    setScanStatus(null);
+    try {
+      const created = await api.scanForNewAccounts();
+      if (created.length === 0) {
+        setScanStatus({ kind: 'info', message: 'No new config directories found.' });
+      } else {
+        const names = created.map((a) => a.name).join(', ');
+        setScanStatus({
+          kind: 'success',
+          message: `Added ${created.length} account${created.length === 1 ? '' : 's'}: ${names}`,
+        });
+        await loadData();
+      }
+    } catch (err) {
+      console.error('scanForNewAccounts failed:', err);
+      setScanStatus({ kind: 'error', message: 'Scan failed. See console for details.' });
+    }
+  };
+
   const openAdd = () => {
     setDialogAccount(undefined);
     setDialogMode('add');
@@ -294,234 +332,108 @@ export const AccountSettings: React.FC = () => {
   };
 
   const handleDialogSave = async (payload: AccountDialogSavePayload) => {
-    const write = dialogMode === 'edit' && dialogAccount
-      ? api.updateAccount(dialogAccount.id, {
-          name: payload.name,
-          configDir: payload.configDir,
-          subscriptionLabel: payload.subscriptionLabel,
-          hasCost: payload.hasCost,
-          color: payload.color,
-          icon: payload.icon,
-          sessionDefaults: payload.sessionDefaults ?? null,
-          expectedEmail: payload.expectedEmail,
-        })
-      : api.createAccount({
-          name: payload.name,
-          configDir: payload.configDir,
-          engine: payload.engine,
-          subscriptionLabel: payload.subscriptionLabel,
-          hasCost: payload.hasCost,
-          color: payload.color,
-          icon: payload.icon,
-          sessionDefaults: payload.sessionDefaults,
-          expectedEmail: payload.expectedEmail,
-        });
-    if (!(await track(write))) return;
+    const editing = dialogMode === 'edit' && dialogAccount ? dialogAccount : null;
+    const fields = {
+      name: payload.name,
+      configDir: payload.configDir,
+      subscriptionLabel: payload.subscriptionLabel,
+      hasCost: payload.hasCost,
+      color: payload.color,
+      icon: payload.icon,
+      expectedEmail: payload.expectedEmail,
+    };
+    const write = async (): Promise<void> => {
+      const accountId = editing
+        ? (await api.updateAccount(editing.id, { ...fields, sessionDefaults: payload.sessionDefaults ?? null }), editing.id)
+        : (await api.createAccount({ ...fields, engine: payload.engine, sessionDefaults: payload.sessionDefaults })).id;
+      const existing = pathRules.filter((r) => r.account_id === accountId);
+      const wanted = new Set(payload.folders);
+      for (const rule of existing) {
+        if (!wanted.has(rule.path_prefix)) await api.removePathRule(rule.id);
+      }
+      const have = new Set(existing.map((r) => r.path_prefix));
+      for (const folder of payload.folders) {
+        if (!have.has(folder)) await api.addPathRule(accountId, folder);
+      }
+    };
+    if (!(await track(write()))) return;
     closeDialog();
     await loadData();
   };
 
   const handleDelete = async (id: number) => {
-    if (await track(api.deleteAccount(id))) await loadData();
-  };
-
-  const handleAddRule = async () => {
-    if (!newRulePrefix.trim() || newRuleAccountId === null) return;
-    if (!(await track(api.addPathRule(newRuleAccountId, newRulePrefix.trim())))) return;
-    setNewRulePrefix("");
-    setNewRuleAccountId(null);
-    setShowAddRule(false);
+    if (!(await track(api.deleteAccount(id)))) return;
+    closeDialog();
     await loadData();
   };
 
-  const handleRemoveRule = async (ruleId: number) => {
-    if (await track(api.removePathRule(ruleId))) await loadData();
-  };
+  const foldersOf = (accountId: number): string[] =>
+    pathRules.filter((r) => r.account_id === accountId).map((r) => r.path_prefix);
 
   return (
     <div className="space-y-6">
-      <div>
-        <h3 className="text-sm font-semibold mb-3">Accounts</h3>
-        <div className="space-y-2">
-          {accounts.map((account) => (
-            <AccountListRow
-              key={account.id}
-              account={account}
-              onEdit={openEdit}
-              onDelete={handleDelete}
-            />
-          ))}
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="max-w-xl space-y-1">
+          <h3 className="text-sm font-semibold">Accounts</h3>
+          <p className="text-xs text-muted-foreground">
+            An account is one sign-in with its own config directory. A project uses the account whose folders contain it.
+          </p>
         </div>
-
-        <div className="mt-2 flex items-center gap-3">
+        <div className="flex gap-2">
           <Button
-            variant="link"
+            variant="outline"
             size="sm"
-            className="h-6 px-0 text-xs"
-            onClick={openAdd}
-          >
-            <Plus className="w-3 h-3 mr-1" />
-            Add account
-          </Button>
-          <Button
-            variant="link"
-            size="sm"
-            className="h-6 px-0 text-xs"
-            onClick={fireAndLog('account-settings:click', async () => {
-              setScanStatus(null);
-              try {
-                const created = await api.scanForNewAccounts();
-                if (created.length === 0) {
-                  setScanStatus({
-                    kind: 'info',
-                    message: 'No new config directories found.',
-                  });
-                } else {
-                  const names = created.map((a) => a.name).join(', ');
-                  setScanStatus({
-                    kind: 'success',
-                    message: `Added ${created.length} account${created.length === 1 ? '' : 's'}: ${names}`,
-                  });
-                  await loadData();
-                }
-              } catch (err) {
-                console.error('scanForNewAccounts failed:', err);
-                setScanStatus({ kind: 'error', message: 'Scan failed. See console for details.' });
-              }
-            })}
+            className="h-8 text-xs"
+            onClick={fireAndLog('account-settings:click', handleScan)}
           >
             Scan for accounts
           </Button>
+          <Button size="sm" className="h-8 text-xs" onClick={openAdd}>
+            <Plus className="w-3 h-3 mr-1" />
+            Add account
+          </Button>
         </div>
-        {scanStatus && (
-          <p
-            className={cn(
-              'mt-2 text-xs',
-              scanStatus.kind === 'success' && 'text-emerald-600 dark:text-emerald-400',
-              scanStatus.kind === 'error' && 'text-destructive',
-              scanStatus.kind === 'info' && 'text-muted-foreground',
-            )}
-          >
-            {scanStatus.message}
-          </p>
-        )}
+      </div>
+
+      {scanStatus && (
+        <p
+          className={cn(
+            'text-xs',
+            scanStatus.kind === 'success' && 'text-emerald-600 dark:text-emerald-400',
+            scanStatus.kind === 'error' && 'text-destructive',
+            scanStatus.kind === 'info' && 'text-muted-foreground',
+          )}
+        >
+          {scanStatus.message}
+        </p>
+      )}
+
+      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(22rem,1fr))]">
+        {accounts.map((account) => (
+          <AccountCard key={account.id} account={account} folders={foldersOf(account.id)} onEdit={openEdit} />
+        ))}
       </div>
 
       {dialogMode !== null && (
         <AccountDialog
           mode={dialogMode}
           account={dialogMode === 'edit' ? dialogAccount : undefined}
+          folders={dialogMode === 'edit' && dialogAccount ? foldersOf(dialogAccount.id) : []}
           open={true}
           onClose={closeDialog}
           onSave={fireAndLog('account-settings:account-save', handleDialogSave)}
+          onDelete={dialogAccount ? fireAndLog('account-settings:account-delete', () => handleDelete(dialogAccount.id)) : undefined}
         />
       )}
 
-      <div>
-        <h3 className="text-sm font-semibold mb-3">Path Rules</h3>
-        <p className="text-xs text-muted-foreground mb-3">
-          Projects under these paths are automatically assigned to the matching account.
-        </p>
-        <div className="space-y-2">
-          {pathRules.map((rule) => (
-            <div
-              key={rule.id}
-              className="flex items-center gap-3 px-3 py-2.5 rounded-lg border border-border bg-muted/30"
-            >
-              <code className="text-xs flex-1 text-foreground">{rule.path_prefix}</code>
-              <span className="text-muted-foreground text-xs">&rarr;</span>
-              <EnginePill engine={rule.account_engine} />
-              <AccountBadge name={rule.account_name} color={accounts.find(a => a.id === rule.account_id)?.color} />
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-6 px-2 text-xs text-muted-foreground hover:text-destructive"
-                onClick={fireAndLog('account-settings:click', () => handleRemoveRule(rule.id))}
-              >
-                <Trash2 className="w-3 h-3" />
-              </Button>
-            </div>
-          ))}
+      <section className="space-y-3 rounded-lg border border-border bg-muted/30 p-4">
+        <div className="space-y-1">
+          <h3 className="text-sm font-semibold">Which account does a folder use?</h3>
+          <p className="text-xs text-muted-foreground">Type a project path to see the account it gets and the reason.</p>
         </div>
-
-        {showAddRule ? (
-          <div className="mt-3 space-y-2 p-3 rounded-lg border border-dashed border-border">
-            <DirInput
-              value={newRulePrefix}
-              onChange={setNewRulePrefix}
-              placeholder="Path prefix (e.g., ~/Repos/personal/)"
-            />
-            <Select
-              value={newRuleAccountId != null ? String(newRuleAccountId) : undefined}
-              onValueChange={(v) => { setNewRuleAccountId(v ? Number(v) : null); }}
-            >
-              <SelectTrigger className="w-full h-8 text-sm">
-                <SelectValue placeholder="Select account..." />
-              </SelectTrigger>
-              <SelectContent>
-                {accounts.map((a) => (
-                  <SelectItem key={a.id} value={String(a.id)}>
-                    <span className="flex items-center gap-2">
-                      <EnginePill engine={a.engine} />
-                      {a.name}
-                    </span>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <div className="flex gap-2">
-              <Button size="sm" onClick={fireAndLog('account-settings:add-rule', handleAddRule)} className="h-7 text-xs" disabled={!newRulePrefix.trim() || newRuleAccountId === null}>
-                Add
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => { setShowAddRule(false); }}
-                className="h-7 text-xs"
-              >
-                Cancel
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <Button
-            variant="link"
-            size="sm"
-            className="mt-2 h-6 px-0 text-xs"
-            onClick={() => { setShowAddRule(true); }}
-          >
-            <Plus className="w-3 h-3 mr-1" />
-            Add rule
-          </Button>
-        )}
-      </div>
-
-      <div className="mt-6">
-        <h3 className="text-sm font-medium mb-2">Project Overrides</h3>
-        <p className="text-xs text-foreground/50 mb-2">
-          Projects explicitly assigned to specific accounts.
-        </p>
-        {overrides.length === 0 ? (
-          <p className="text-xs text-foreground/40 italic">No project overrides set.</p>
-        ) : (
-          <div className="space-y-1">
-            {overrides.map((override) => (
-              <div key={override.project_path} className="flex items-center justify-between text-sm py-1.5 px-2 rounded hover:bg-foreground/5">
-                <span className="font-mono text-xs truncate max-w-[300px]">{override.project_path}</span>
-                <AccountBadge name={override.account_name} color={accounts.find(a => a.id === override.account_id)?.color} />
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      <div className="mt-6">
-        <h3 className="text-sm font-medium mb-2">Test Account Resolution</h3>
-        <p className="text-xs text-foreground/50 mb-2">
-          Enter any path to see which account would be used and why.
-        </p>
         <div className="flex gap-2">
           <Input
+            aria-label="Project path"
             value={testPath}
             onChange={(e: React.ChangeEvent<HTMLInputElement>) => { setTestPath(e.target.value); }}
             onKeyDown={fireAndLog('account-settings:key-down', async (e: React.KeyboardEvent) => { if (e.key === "Enter") await handleTestResolution(); })}
@@ -529,29 +441,42 @@ export const AccountSettings: React.FC = () => {
             className="font-mono text-sm"
           />
           <Button onClick={fireAndLog('account-settings:click', handleTestResolution)} size="sm" variant="outline">
-            Test
+            Check
           </Button>
         </div>
         {testResult && (
-          <div className="mt-2 p-3 rounded border border-green-500/30 bg-green-500/5 text-sm">
-            <div className="flex items-center gap-2">
-              <AccountBadge name={testResult.account.name} color={testResult.account.color} />
-              <span className="text-foreground/50">({testResult.account.subscription_label})</span>
-            </div>
-            <div className="text-xs text-foreground/50 mt-1">
-              Matched by: <strong>{testResult.match_type}</strong> — {testResult.match_detail}
-            </div>
-            <div className="text-xs font-mono text-foreground/40 mt-1">
-              Config: {testResult.account.config_dir}
-            </div>
+          <div data-testid="folder-check-result" className="flex flex-wrap items-center gap-2 rounded bg-green-500/10 p-3 text-sm">
+            <AccountBadge name={testResult.account.name} color={testResult.account.color} />
+            <span className="text-xs text-foreground/80">
+              {MATCH_REASON[testResult.match_type] ?? testResult.match_type}
+              {testResult.match_detail && <> (<code className="text-xs">{testResult.match_detail}</code>)</>}
+            </span>
           </div>
         )}
         {testError && (
-          <div className="mt-2 p-3 rounded border border-red-500/30 bg-red-500/5 text-sm text-red-400">
+          <div className="rounded bg-red-500/10 p-3 text-sm text-red-400">
             {testError}
           </div>
         )}
-      </div>
+
+        <div className="space-y-1 pt-2">
+          <h4 className="text-xs font-semibold">
+            Pinned projects <span className="font-normal text-muted-foreground">· a pinned project ignores its folder and always uses one account</span>
+          </h4>
+          {overrides.length === 0 ? (
+            <p className="text-xs text-muted-foreground">None.</p>
+          ) : (
+            <div className="space-y-1">
+              {overrides.map((override) => (
+                <div key={override.project_path} className="flex items-center justify-between gap-3 rounded px-2 py-1.5 text-sm hover:bg-foreground/5">
+                  <code className="min-w-0 truncate text-xs">{override.project_path}</code>
+                  <AccountBadge name={override.account_name} color={accounts.find(a => a.id === override.account_id)?.color} />
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
     </div>
   );
 };

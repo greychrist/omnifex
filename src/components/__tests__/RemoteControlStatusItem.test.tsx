@@ -38,6 +38,21 @@ describe('RemoteControlStatusItem', () => {
     expect(screen.getByTestId('remote-item-status').textContent).toBe('failed');
   });
 
+  it("wears the daemon's green, with off in red and on in the same green", () => {
+    show(REMOTE_CONTROL_OFF);
+    const trigger = () => screen.getByRole('button', { name: /remote control/i });
+    expect(trigger().className).toContain('text-emerald-400');
+    expect(trigger().querySelector('svg')?.getAttribute('class')).toContain('lucide-monitor-smartphone');
+    expect(screen.getByTestId('remote-item-status').className).toContain('text-red-500');
+    cleanup();
+    show(ON);
+    expect(trigger().className).toContain('text-emerald-400');
+    expect(screen.getByTestId('remote-item-status').className).toContain('text-emerald-400');
+    cleanup();
+    show({ ...ON, status: 'connecting' });
+    expect(screen.getByTestId('remote-item-status').className).toContain('text-amber-500');
+  });
+
   it('the switch asks to turn it on, and off again', () => {
     const { onToggle } = show(REMOTE_CONTROL_OFF);
     open();

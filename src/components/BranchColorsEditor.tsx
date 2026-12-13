@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { ColorSwatchGrid, SWATCHES } from '@/components/ui/ColorSwatchGrid';
+import { ColorWell } from '@/components/ui/color-well';
 import { GitBranchBadge } from '@/components/claude-code-session/GitBranchBadge';
 import { resolveBranchColors } from '@/lib/branchColors';
 import { NO_GIT_CHANGES } from '@/lib/gitStatusStyle';
@@ -14,6 +14,7 @@ interface BranchColorsEditorProps {
 }
 
 const TRUNK_CANDIDATES = ['main', 'master', 'develop'];
+const DEFAULT_BRANCH_COLOR = '#3b82f6';
 
 export const BranchColorsEditor: React.FC<BranchColorsEditorProps> = ({ repoPath }) => {
   const [availableBranches, setAvailableBranches] = React.useState<string[]>([]);
@@ -37,7 +38,7 @@ export const BranchColorsEditor: React.FC<BranchColorsEditorProps> = ({ repoPath
   const startAdd = () => {
     const taken = new Set(rows.map((r) => r.branch_name));
     const firstFree = availableBranches.find((b) => !taken.has(b)) ?? '';
-    setEditing({ id: null, branch: firstFree, color: SWATCHES[5] });
+    setEditing({ id: null, branch: firstFree, color: DEFAULT_BRANCH_COLOR });
   };
 
   const startEdit = (row: BranchColor) => {
@@ -164,7 +165,16 @@ const EditorRow: React.FC<EditorRowProps> = ({ editing, setEditing, availableBra
       ) : (
         <p className="text-xs text-muted-foreground">No branches detected — open a git repo first.</p>
       )}
-      <ColorSwatchGrid value={editing.color} onChange={(color) => { setEditing({ ...editing, color }); }} />
+      <div className="flex items-center gap-2">
+        <ColorWell
+          label="Branch color"
+          value={editing.color}
+          onChange={(color) => { setEditing({ ...editing, color }); }}
+        />
+        <span className="font-mono text-xs truncate" style={{ color: editing.color }}>
+          {editing.branch || 'branch'}
+        </span>
+      </div>
       <div className="flex gap-1 justify-end">
         <Button size="sm" variant="outline" onClick={onCancel} className="h-7 px-2 gap-1 text-xs">
           <X className="h-3.5 w-3.5" /> Cancel

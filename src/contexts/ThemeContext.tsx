@@ -84,6 +84,8 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   );
 };
 
+export const useOptionalTheme = (): ThemeMode => useContext(ThemeContext)?.theme ?? 'gray';
+
 export const useThemeContext = () => {
   const context = useContext(ThemeContext);
   if (!context) {
