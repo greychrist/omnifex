@@ -5,6 +5,15 @@ All notable changes to OmniFex (formerly GreyChrist) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.82] — 2026-12-13
+
+### Added
+- **Remote Control from the status bar.** A Claude session has a `remote` readout beside the daemon glyph; its popover turns on Claude Code's Remote Control for that session and shows the claude.ai link to open or copy. The session can then be read, prompted, stopped and have its permission prompts answered from the Claude app on a phone or from claude.ai/code, with no tailnet. A permission prompt shows on both sides and the first answer wins.
+- The choice is remembered per session and turns back on after a restart or resume, at the same claude.ai link.
+- **Remote Control on for new sessions**, per Claude account, in the account's dialog under Settings → Accounts.
+- A turn started from claude.ai shows the session as working in OmniFex.
+- When Remote Control cannot be turned on, the popover says why: signed out of claude.ai, turned off by the organization's policy, ended elsewhere, or not available for the account.
+
 ## [0.5.81] — 2026-12-12
 
 ### Changed
