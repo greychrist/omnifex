@@ -5,6 +5,22 @@ All notable changes to OmniFex (formerly GreyChrist) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.83] — 2026-12-13
+
+### Added
+- **Sign in from Settings.** Each Claude account's card in Settings → Accounts has Re-authenticate and Sign out under its sign-in end date, the same controls as the account popover in a session.
+- The edit-account dialog shows the badge the chosen color, icon, name and plan label make, as you change them.
+- **Use current sign-in** (was Detect) now says what it found: "Signed in as …" or "Not signed in".
+
+### Changed
+- **Settings → Accounts is one card per account.** A card lists who is signed in, when the sign-in ends, the config directory, the account's folders and what its new sessions start with, including Remote Control. The crowded one-line rows are gone.
+- **Path rules live inside the account.** The separate Path Rules list is removed; an account's folders are edited in its dialog and saved with it, so Cancel discards them.
+- **The edit-account dialog is two columns** and about half as tall: identity on the left, appearance and new-session defaults on the right, folders along the bottom. "Email" is now "Expected email", and the cost and Remote Control settings are switches.
+- Deleting an account moved from the row's trash icon into the dialog's footer, and asks for a second click.
+- "Test Account Resolution" and "Project Overrides" are one box, **Which account does a folder use?**, which answers in a sentence and lists pinned projects.
+- **One color picker everywhere.** Account color, branch color (in the status bar's branch popover and in the Repos dialog), tab status indicators and the Appearance colors all use the same single well that opens the system picker. The rows of preset swatches are gone. A branch color picked from the popover is saved once, when the picker settles.
+- The `remote` readout moved to the first line of the status bar, between the account and usage, with a monitor-and-phone icon in the daemon's green; `off` reads red and `on` green.
+
 ## [0.5.82] — 2026-12-13
 
 ### Added
