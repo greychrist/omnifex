@@ -5,6 +5,14 @@ All notable changes to OmniFex (formerly GreyChrist) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.84] — 2026-12-14
+
+### Added
+- Prompts sent from claude.ai through Remote Control are marked in the Modern transcript with the Remote Control icon in a small tinted circle beside the prompt, in both card and line styles. The mark survives a reload.
+
+### Changed
+- Line-style user prompts now mirror the answer line: the bar and the User prompt chip sit on the left of the block, the text reads left-aligned, and the whole block stays on the right of the transcript.
+
 ## [0.5.83] — 2026-12-13
 
 ### Added
