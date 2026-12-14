@@ -129,15 +129,25 @@ html {
   border-left-color: var(--color-border);
 }
 .modern-format .modern-prompt-line {
-  border-right: 2px solid var(--modern-prompt-tint, oklch(0.45 0.15 255));
+  border-left: 2px solid var(--modern-prompt-tint, oklch(0.45 0.15 255));
 }
 .modern-format .modern-prompt-line.modern-card-plain {
-  border-right-color: var(--color-border);
+  border-left-color: var(--color-border);
 }
 .modern-format .modern-prompt-chip {
   background-color: var(--modern-prompt-tint, oklch(0.45 0.15 255));
 }
 .modern-format .modern-prompt-chip.modern-card-plain {
+  background-color: var(--color-muted-foreground);
+}
+.modern-format .modern-remote-mark {
+  background-color: var(--modern-prompt-tint, oklch(0.45 0.15 255));
+  color: white;
+}
+.theme-light .modern-format .modern-remote-mark {
+  color: black;
+}
+.modern-format .modern-remote-mark.modern-card-plain {
   background-color: var(--color-muted-foreground);
 }
 .modern-format .modern-card-shadow {

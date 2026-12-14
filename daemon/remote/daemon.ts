@@ -768,6 +768,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
       setTitle: (id, title) => sessionsService.setTitle(id, title),
       getRemoteControl: (id) => sessionsService.getRemoteControl(id),
       setRemoteControl: (id, enabled) => sessionsService.setRemoteControl(id, enabled),
+      getRemotePrompts: (id) => sessionsService.getRemotePrompts(id),
       askSideQuestion: (id, question) => sessionsService.askSideQuestion(id, question),
       closeSideChat: (id) => { sessionsService.closeSideChat(id); },
       getSideChat: (id) => sessionsService.getSideChat(id),

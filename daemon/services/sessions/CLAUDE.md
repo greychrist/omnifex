@@ -43,6 +43,7 @@ claude.ai Remote Control, asked for with the `remote_control` control request. T
 - A reply is stale when `sessions.get(tabId) !== handle`. The engine object is reused across a restart, so never compare engines.
 - A conversation reset changes the CLI session id: an explicit choice is carried to the new id.
 - `system/bridge_state` is consumed here and not forwarded to the transcript.
+- A prompt from claude.ai is known only by its `command_lifecycle` `started` frame: its `command_uuid` is the transcript record's uuid, which carries no remote marker. The uuid is saved per CLI session (`remote_control.prompts.<sessionId>`), announced on `session-remote-prompt:<tabId>`, read with `session_get_remote_prompts`. Peer messages carry a `command_uuid` too; the renderer marks prompt rows only.
 
 ## Account identity
 

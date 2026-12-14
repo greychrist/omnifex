@@ -203,6 +203,7 @@ export interface SessionsService {
   setTitle(tabId: string, title: string): Promise<boolean>;
   getRemoteControl(tabId: string): RemoteControlState;
   setRemoteControl(tabId: string, enabled: boolean): Promise<RemoteControlState>;
+  getRemotePrompts(sessionId: string): string[];
   askSideQuestion(tabId: string, question: string): Promise<SideChatAskResult>;
   closeSideChat(tabId: string): void;
   getSideChat(tabId: string): SideChat;

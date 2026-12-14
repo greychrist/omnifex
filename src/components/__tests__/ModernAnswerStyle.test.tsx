@@ -14,6 +14,7 @@ vi.mock('@/hooks', () => ({
 import { ModernTranscriptItem, type ModernRowContext } from '@/components/transcript-modern/ModernTranscriptItem';
 import { MessageRenderingPreviewProvider } from '@/contexts/MessageRenderingContext';
 import { createDefaultConfig } from '@/lib/messageRenderingConfig';
+import { useRemotePromptsStore } from '@/stores/remotePromptsStore';
 
 afterEach(() => { cleanup(); });
 
@@ -75,14 +76,26 @@ describe('Modern user prompt style', () => {
     expect(container.querySelector('.modern-prompt-line')).toBeNull();
   });
 
-  it('draws a bar on the right in line style, mirrored from the answer, with no fill or shadow', () => {
+  it('draws the answer line in line style, bar and text on the left, with no fill or shadow', () => {
     const { container } = renderPrompt('line');
     const line = screen.getByText('Fix the login bug.').closest('.modern-prompt-line');
     expect(line).not.toBeNull();
     expect(container.querySelector('.modern-prompt')).toBeNull();
     expect(line).not.toHaveClass('modern-card-shadow');
-    expect(line).toHaveClass('pr-4');
-    expect(line).toHaveClass('text-right');
+    expect(line).toHaveClass('pl-4');
+    expect(line).not.toHaveClass('pr-4');
+    expect(line).not.toHaveClass('text-right');
+  });
+
+  it('sets the chip over the start of the line, and the pair at the right of the row', () => {
+    const { container } = renderPrompt('line');
+    const line = container.querySelector('.modern-prompt-line') as HTMLElement;
+    const chip = container.querySelector('[data-prompt-chip]') as HTMLElement;
+    const block = chip.parentElement as HTMLElement;
+    expect(block.contains(line)).toBe(true);
+    expect(block).toHaveClass('items-start');
+    expect(block).toHaveClass('max-w-[80%]');
+    expect(block.parentElement).toHaveClass('items-end');
   });
 
   it('heads the line with a User prompt chip in the User prompt icon', () => {
@@ -102,5 +115,55 @@ describe('Modern user prompt style', () => {
   it('has no chip in card style', () => {
     const { container } = renderPrompt('card');
     expect(container.querySelector('[data-prompt-chip]')).toBeNull();
+  });
+});
+
+describe('Modern prompt sent from claude.ai', () => {
+  const remoteNode = { kind: 'user', raw: { type: 'user', uuid: 'r1', message: { content: 'From my phone.' } } } as unknown as JsonlNode;
+  const remote = { kind: 'prompt', key: 'r', node: remoteNode, text: 'From my phone.' } as ModernItem;
+  const local = { kind: 'prompt', key: 'l', node: { ...remoteNode, raw: { type: 'user', uuid: 'l1', message: { content: 'Typed here.' } } }, text: 'Typed here.' } as ModernItem;
+
+  afterEach(() => { useRemotePromptsStore.setState({ uuids: {} }); });
+
+  function renderPrompt(promptStyle: 'card' | 'line', item: ModernItem) {
+    useRemotePromptsStore.setState({ uuids: { r1: true } });
+    const config = createDefaultConfig();
+    config.modern = { ...config.modern, promptStyle };
+    return render(
+      <MessageRenderingPreviewProvider config={config}>
+        <ModernTranscriptItem item={item} live={false} ctx={ctx} />
+      </MessageRenderingPreviewProvider>,
+    );
+  }
+
+  it('marks the card with the Remote Control icon beside it', () => {
+    const { container } = renderPrompt('card', remote);
+    const mark = container.querySelector('[data-remote-prompt]') as HTMLElement;
+    expect(mark).toHaveClass('modern-remote-mark');
+    expect(mark).toHaveAttribute('title', 'Sent from claude.ai');
+    expect(mark).toHaveClass('rounded-full', 'size-6');
+    expect(mark.querySelector('svg.lucide-monitor-smartphone')).toHaveClass('size-3.5');
+    expect(mark.closest('.modern-prompt')).toBeNull();
+  });
+
+  it('hangs the same icon beside the line in line style, outside the chip and the bar', () => {
+    const { container } = renderPrompt('line', remote);
+    const marks = container.querySelectorAll('[data-remote-prompt]');
+    expect(marks).toHaveLength(1);
+    const mark = marks[0] as HTMLElement;
+    expect(mark).toHaveClass('modern-remote-mark');
+    expect(mark).toHaveClass('absolute');
+    expect(mark).toHaveClass('right-full');
+    expect(mark).toHaveClass('rounded-full', 'size-6');
+    expect(mark.querySelector('svg.lucide-monitor-smartphone')).toHaveClass('size-3.5');
+    expect(mark.closest('[data-prompt-chip]')).toBeNull();
+    expect(mark.closest('.modern-prompt-line')).toBeNull();
+    expect(mark.parentElement?.querySelector(':scope > .modern-prompt-line')).not.toBeNull();
+  });
+
+  it('leaves a prompt typed here unmarked in either style', () => {
+    expect(renderPrompt('card', local).container.querySelector('[data-remote-prompt]')).toBeNull();
+    cleanup();
+    expect(renderPrompt('line', local).container.querySelector('[data-remote-prompt]')).toBeNull();
   });
 });

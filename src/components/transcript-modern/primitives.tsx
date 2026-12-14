@@ -27,27 +27,36 @@ export function Message({ from, children, ...props }: Omit<React.ComponentProps<
   );
 }
 
-export function UserBubble({ children }: { children: React.ReactNode }) {
+export function UserBubble({ children, chip, remoteMark }: { children: React.ReactNode; chip?: React.ReactNode; remoteMark?: React.ReactNode }) {
   const { config } = useMessageRenderingConfig();
   if (config.modern.promptStyle === 'line') {
     return (
-      <div className={cn('modern-prompt-line max-w-[80%] py-1 pr-4 text-right text-sm leading-relaxed break-words text-foreground', !config.modern.promptColorEnabled && 'modern-card-plain')}>
-        {children}
+      <div className="flex max-w-[80%] flex-col items-start gap-1.5">
+        {chip}
+        <div className="relative">
+          {remoteMark}
+          <div className={cn('modern-prompt-line py-1 pl-4 text-sm leading-relaxed break-words text-foreground', !config.modern.promptColorEnabled && 'modern-card-plain')}>
+            {children}
+          </div>
+        </div>
       </div>
     );
   }
   return (
-    // Tint and border live in `.modern-prompt` (styles.css): the unlayered `* { border-color }` reset beats border-color utilities.
-    <div
-      className={cn(
-        'modern-prompt max-w-[80%] px-3 py-2.5 text-sm leading-relaxed break-words text-foreground',
-        config.modern.promptColorEnabled
-          ? config.modern.promptShadow && 'modern-card-shadow'
-          : 'modern-card-plain',
-      )}
-      style={cardRadiusStyle(config)}
-    >
-      {children}
+    <div className="flex w-full items-start justify-end gap-2">
+      {remoteMark}
+      {/* Tint and border live in `.modern-prompt` (styles.css): the unlayered `* { border-color }` reset beats border-color utilities. */}
+      <div
+        className={cn(
+          'modern-prompt max-w-[80%] px-3 py-2.5 text-sm leading-relaxed break-words text-foreground',
+          config.modern.promptColorEnabled
+            ? config.modern.promptShadow && 'modern-card-shadow'
+            : 'modern-card-plain',
+        )}
+        style={cardRadiusStyle(config)}
+      >
+        {children}
+      </div>
     </div>
   );
 }

@@ -62,12 +62,16 @@ beforeEach(() => {
 });
 afterEach(() => { fs.rmSync(tmpConfig, { recursive: true, force: true }); });
 
-function makeStore(over: Partial<RemoteControlStore> = {}): RemoteControlStore & { saved: Map<string, boolean> } {
+function makeStore(over: Partial<RemoteControlStore> = {}): RemoteControlStore & { saved: Map<string, boolean>; prompts: Map<string, string[]> } {
   const saved = new Map<string, boolean>();
+  const prompts = new Map<string, string[]>();
   return {
     saved,
+    prompts,
     sessionChoice: (id) => saved.get(id) ?? null,
     saveSessionChoice: (id, enabled) => { saved.set(id, enabled); },
+    remotePrompts: (id) => prompts.get(id) ?? [],
+    saveRemotePrompt: (id, uuid) => { prompts.set(id, [...(prompts.get(id) ?? []), uuid]); },
     accountDefault: () => false,
     sessionName: () => 'My tab',
     ...over,
@@ -331,6 +335,35 @@ describe('sessions — Remote Control', () => {
       await settle();
       emit({ type: 'command_lifecycle', command_uuid: 'u1', state: 'started' });
       expect(sessions.getTurn('t1').status).toBe('idle');
+    });
+  });
+
+  describe('prompts typed on claude.ai', () => {
+    it('records the command uuid, which is the prompt record uuid, and announces it', async () => {
+      const store = makeStore({ accountDefault: () => true });
+      const { sessions, sent, start } = setup(store);
+      await start('s-remote');
+      await settle();
+      emit({ type: 'command_lifecycle', command_uuid: 'u1', state: 'queued' });
+      emit({ type: 'command_lifecycle', command_uuid: 'u1', state: 'started' });
+      emit({ type: 'command_lifecycle', command_uuid: 'u1', state: 'completed' });
+      expect(store.prompts.get('s-remote')).toEqual(['u1']);
+      expect(sent.filter((s) => s.channel === 'session-remote-prompt:t1').map((s) => s.payload)).toEqual([{ uuid: 'u1' }]);
+      expect(sessions.getRemotePrompts('s-remote')).toEqual(['u1']);
+    });
+
+    it('records nothing while Remote Control is off', async () => {
+      const store = makeStore();
+      const { sent, start } = setup(store);
+      await start('s-local');
+      await settle();
+      emit({ type: 'command_lifecycle', command_uuid: 'u1', state: 'started' });
+      expect(store.prompts.size).toBe(0);
+      expect(sent.some((s) => s.channel === 'session-remote-prompt:t1')).toBe(false);
+    });
+
+    it('lists none without a store', () => {
+      expect(setup(null).sessions.getRemotePrompts('s1')).toEqual([]);
     });
   });
 });

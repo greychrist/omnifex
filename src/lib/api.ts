@@ -1439,6 +1439,10 @@ export const api = {
     return apiCall("session_set_remote_control", { tabId, enabled });
   },
 
+  async sessionGetRemotePrompts(sessionId: string): Promise<string[]> {
+    return apiCall("session_get_remote_prompts", { sessionId });
+  },
+
   async sessionSetTitle(tabId: string, title: string): Promise<boolean> {
     return apiCall("session_set_title", { tabId, title });
   },

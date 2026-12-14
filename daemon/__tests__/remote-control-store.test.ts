@@ -42,4 +42,22 @@ describe('remote control store', () => {
     expect(store.sessionName('t1')).toBe('Fix the parser');
     expect(store.sessionName('t2')).toBeNull();
   });
+
+  it('remembers which prompts of a session came from claude.ai, once each', () => {
+    const { store } = setup();
+    expect(store.remotePrompts('s1')).toEqual([]);
+    store.saveRemotePrompt('s1', 'u1');
+    store.saveRemotePrompt('s1', 'u2');
+    store.saveRemotePrompt('s1', 'u1');
+    expect(store.remotePrompts('s1')).toEqual(['u1', 'u2']);
+    expect(store.remotePrompts('s2')).toEqual([]);
+  });
+
+  it('reads a corrupt remote-prompt list as empty', () => {
+    const { db, store } = setup();
+    db.saveSetting('remote_control.prompts.s1', 'not json');
+    expect(store.remotePrompts('s1')).toEqual([]);
+    store.saveRemotePrompt('s1', 'u1');
+    expect(store.remotePrompts('s1')).toEqual(['u1']);
+  });
 });

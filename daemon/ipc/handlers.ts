@@ -70,6 +70,7 @@ export interface Services {
     setTitle(sessionId: string, title: string): unknown;
     getRemoteControl(sessionId: string): unknown;
     setRemoteControl(sessionId: string, enabled: boolean): unknown;
+    getRemotePrompts(sessionId: string): unknown;
     askSideQuestion(sessionId: string, question: string): unknown;
     closeSideChat(sessionId: string): unknown;
     getSideChat(sessionId: string): unknown;
@@ -487,6 +488,7 @@ export function getHandlerMap(services: Services = {}): Record<string, HandlerFn
     session_set_model: wrapWith((p: Record<string, unknown>) => sessions?.setModel((p?.tabId ?? p?.session_id) as string, p?.model as string | undefined) ?? null),
     session_get_remote_control: wrapWith((p: Record<string, unknown>) => sessions?.getRemoteControl((p?.tabId ?? p?.session_id) as string) ?? null),
     session_set_remote_control: wrapWith((p: Record<string, unknown>) => sessions?.setRemoteControl((p?.tabId ?? p?.session_id) as string, p?.enabled === true) ?? null),
+    session_get_remote_prompts: wrapWith((p: Record<string, unknown>) => sessions?.getRemotePrompts((p?.sessionId ?? p?.session_id) as string) ?? []),
     session_set_title: wrapWith((p: Record<string, unknown>) => sessions?.setTitle((p?.tabId ?? p?.session_id) as string, (p?.title ?? '') as string) ?? null),
     session_side_chat_ask: wrapWith((p: Record<string, unknown>) => sessions?.askSideQuestion((p?.tabId ?? p?.tab_id) as string, (p?.question ?? '') as string) ?? { ok: false, error: 'No live session' }),
     session_side_chat_close: wrapWith((p: Record<string, unknown>) => sessions?.closeSideChat((p?.tabId ?? p?.tab_id) as string) ?? null),

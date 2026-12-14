@@ -4,7 +4,7 @@ import type { ModernItem } from '@/lib/modernGrouping';
 import type { ModernLine } from '@/lib/modernLines';
 import { CopyButton } from '@/components/ui/copy-button';
 import { Stamp, rawOfNodes } from './HoverActionsRow';
-import { CheckCircle2, RotateCcw } from 'lucide-react';
+import { CheckCircle2, MonitorSmartphone, RotateCcw } from 'lucide-react';
 import { extractResendPayload } from '@/lib/extractResendPayload';
 import { NoticeLine } from './NoticeLine';
 import { CompactionLine } from './CompactionLine';
@@ -25,6 +25,8 @@ import { cn } from '@/lib/utils';
 import { IconRenderer } from '@/components/settings-panels/appearance/iconMap';
 import { resolveKind } from '@/lib/messageRenderingConfig';
 import { useRenderProfile } from '@/hooks/useRenderProfile';
+import { useIsRemotePrompt } from '@/stores/remotePromptsStore';
+import { uuidOf } from '@/lib/promptReconciliation';
 
 export interface ModernRowContext {
   tabId: string;
@@ -58,8 +60,7 @@ export const ModernTranscriptItem = React.memo(function ModernTranscriptItem({
     case 'prompt':
       return (
         <Message from="user">
-          <PromptChip />
-          <UserBubble>
+          <UserBubble chip={<PromptChip />} remoteMark={<PromptRemoteMark uuid={uuidOf(item.node)} />}>
             {item.images && (
               <div className="mb-2 flex flex-wrap gap-2">
                 {item.images.map((img, i) => (
@@ -200,6 +201,29 @@ function FinalAnswerCard({ children }: { children: React.ReactNode }) {
     >
       {children}
     </div>
+  );
+}
+
+// Centered on the first line of text: a card's starts 10px down, a line's 4px.
+function PromptRemoteMark({ uuid }: { uuid: string | null }) {
+  const { config } = useMessageRenderingConfig();
+  const remote = useIsRemotePrompt(uuid);
+  if (!remote) return null;
+  const line = config.modern.promptStyle === 'line';
+  return (
+    <span
+      data-remote-prompt
+      role="img"
+      aria-label="Sent from claude.ai"
+      title="Sent from claude.ai"
+      className={cn(
+        'modern-remote-mark inline-flex size-6 shrink-0 items-center justify-center rounded-full',
+        line ? 'absolute right-full top-[3px] mr-2' : 'mt-[9px]',
+        !config.modern.promptColorEnabled && 'modern-card-plain',
+      )}
+    >
+      <MonitorSmartphone className="size-3.5" />
+    </span>
   );
 }
 

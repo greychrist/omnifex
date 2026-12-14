@@ -527,6 +527,16 @@ export function createSessionsService(
     return { ...handle.remoteControl };
   }
 
+  function getRemotePrompts(sessionId: string): string[] {
+    if (!remoteControlStore) return [];
+    try {
+      return remoteControlStore.remotePrompts(sessionId);
+    } catch (err) {
+      console.error(`[sessions] remote prompts not read for session ${sessionId}:`, err);
+      return [];
+    }
+  }
+
   function getTurn(tabId: string): TurnState {
     const handle = sessions.get(tabId);
     return handle ? { ...handle.turn } : IDLE_TURN;
@@ -548,6 +558,7 @@ export function createSessionsService(
     getTurn,
     getRemoteControl,
     setRemoteControl,
+    getRemotePrompts,
     isActive,
     listActiveTabIds,
     listActiveSessionIds,

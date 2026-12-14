@@ -27,6 +27,7 @@ import {
   applyBridgeState,
   carrySessionChoice,
   enableIfWanted,
+  recordRemotePrompt,
   remoteControlClosed,
   remoteControlEnded,
   type RemoteControlStore,
@@ -223,7 +224,10 @@ export function listenToMessages(
         case 'commandLifecycle':
           // A prompt from claude.ai never passes sendMessage, so its turn opens here.
           if (handle.remoteControl.status === 'off') break;
-          if (event.state === 'started') setTurn(handle, 'running', tabId, sendToRenderer);
+          if (event.state === 'started') {
+            setTurn(handle, 'running', tabId, sendToRenderer);
+            if (event.commandUuid) recordRemotePrompt(handle, tabId, event.commandUuid, deps.remoteControlStore, sendToRenderer);
+          }
           else if (event.state === 'cancelled' && event.idle) setTurn(handle, 'idle', tabId, sendToRenderer);
           break;
       }

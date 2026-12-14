@@ -24,7 +24,7 @@ export type RuntimeEvent =
   | { kind: 'modNotify' }
   | { kind: 'modNotifyCancel' }
   | { kind: 'bridgeState'; state: string }
-  | { kind: 'commandLifecycle'; state: string; idle: boolean }
+  | { kind: 'commandLifecycle'; state: string; idle: boolean; commandUuid: string | null }
   | { kind: 'turn' };
 
 const HOOK_LIFECYCLE_SUBTYPES: ReadonlySet<string> = new Set([
@@ -110,7 +110,12 @@ export function classifyRuntimeEvent(raw: unknown): RuntimeEvent {
   }
 
   if (m.type === 'command_lifecycle') {
-    return { kind: 'commandLifecycle', state: typeof m.state === 'string' ? m.state : '', idle: m.idle === true };
+    return {
+      kind: 'commandLifecycle',
+      state: typeof m.state === 'string' ? m.state : '',
+      idle: m.idle === true,
+      commandUuid: typeof m.command_uuid === 'string' && m.command_uuid !== '' ? m.command_uuid : null,
+    };
   }
 
   if (m.type === 'stream_event') {

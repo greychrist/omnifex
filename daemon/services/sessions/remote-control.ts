@@ -9,6 +9,8 @@ export { REMOTE_CONTROL_OFF, type RemoteControlState };
 export interface RemoteControlStore {
   sessionChoice(sessionId: string): boolean | null;
   saveSessionChoice(sessionId: string, enabled: boolean): void;
+  remotePrompts(sessionId: string): string[];
+  saveRemotePrompt(sessionId: string, uuid: string): void;
   accountDefault(configDir: string): boolean;
   sessionName(tabId: string): string | null;
 }
@@ -120,6 +122,24 @@ export function announceRemoteControl(handle: SessionHandle, tabId: string, send
 
 export function remoteControlClosed(handle: SessionHandle, tabId: string, sendToRenderer: SendToRenderer): void {
   update(handle, tabId, { ...REMOTE_CONTROL_OFF }, sendToRenderer);
+}
+
+// The CLI writes the prompt's transcript record with the command's uuid, and marks it nowhere else.
+export function recordRemotePrompt(
+  handle: SessionHandle,
+  tabId: string,
+  uuid: string,
+  store: RemoteControlStore | null | undefined,
+  sendToRenderer: SendToRenderer,
+): void {
+  if (store && handle.sessionId) {
+    try {
+      store.saveRemotePrompt(handle.sessionId, uuid);
+    } catch (err) {
+      console.error(`[sessions] remote prompt not saved for tab ${tabId}:`, err);
+    }
+  }
+  sendToRenderer(`session-remote-prompt:${tabId}`, { uuid });
 }
 
 export function carrySessionChoice(store: RemoteControlStore | null | undefined, from: string | null, to: string): void {

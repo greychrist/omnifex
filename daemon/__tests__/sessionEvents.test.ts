@@ -11,9 +11,9 @@ describe('classifyRuntimeEvent', () => {
 
   it('classifies command_lifecycle with its state and idle flag', () => {
     expect(classifyRuntimeEvent({ type: 'command_lifecycle', command_uuid: 'u', state: 'started' }))
-      .toEqual({ kind: 'commandLifecycle', state: 'started', idle: false });
+      .toEqual({ kind: 'commandLifecycle', state: 'started', idle: false, commandUuid: 'u' });
     expect(classifyRuntimeEvent({ type: 'command_lifecycle', command_uuid: 'u', state: 'cancelled', idle: true }))
-      .toEqual({ kind: 'commandLifecycle', state: 'cancelled', idle: true });
+      .toEqual({ kind: 'commandLifecycle', state: 'cancelled', idle: true, commandUuid: 'u' });
   });
 
   it('classifies system:init and extracts session id', () => {

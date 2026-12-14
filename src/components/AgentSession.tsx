@@ -103,6 +103,7 @@ import { SessionSidePanels, type SessionSidePanelKey } from "./SessionSidePanels
 import { SideChatPanel } from "./SideChatPanel";
 import { useSideChat } from "@/hooks/useSideChat";
 import { useRemoteControl } from "@/hooks/useRemoteControl";
+import { useRemotePrompts } from "@/hooks/useRemotePrompts";
 import { useGitWatchVisibility } from "@/hooks/useGitWatchVisibility";
 import { GitDiffOverlay } from '@/components/git-diff/GitDiffOverlay';
 import { ContextLedgerPanel } from "./ContextLedgerPanel";
@@ -607,6 +608,7 @@ export const AgentSession: React.FC<AgentSessionProps> = ({
   const openInspector = useCallback(() => { setSidePanel('inspector'); }, []);
   const sideChat = useSideChat(tabId || 'default');
   const remoteControl = useRemoteControl(tabId || 'default');
+  useRemotePrompts(tabId || 'default', claudeSessionId ?? null);
   const [sideChatOpen, setSideChatOpen] = useState(false);
   const [sideChatFocus, setSideChatFocus] = useState(0);
   const sideChatVisible = agent !== 'codex' && (sideChatOpen || sideChat.sideChat.exchanges.length > 0);
