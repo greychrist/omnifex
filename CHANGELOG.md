@@ -5,6 +5,16 @@ All notable changes to OmniFex (formerly GreyChrist) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.85] — 2026-12-14
+
+### Fixed
+- A subagent that waits on its own background work, or on agents it started, now stays running instead of showing as finished, and its row keeps updating when it picks up again.
+- A finished subagent's row now shows its actual report instead of a note that the report was delivered elsewhere.
+- An orange "Unrecognized record" card no longer appears while Claude idles on background work.
+
+### Changed
+- Reviewed Claude Code 2.1.347 against OmniFex; the review's stdout probe now keeps its subagent working in the foreground.
+
 ## [0.5.84] — 2026-12-14
 
 ### Added
