@@ -32,6 +32,9 @@ interface CliTaskNotificationMessage {
   summary?: string;
   usage?: { total_tokens?: number; tool_uses?: number; duration_ms?: number };
   waiting_on_agents?: boolean;
+  summary_ends_in_waiting_note?: boolean;
+  /** Since SubagentHandback, `summary` only points at this report. */
+  handback_report?: { text?: unknown };
   [k: string]: unknown;
 }
 interface CliTaskUpdatedMessage {
@@ -142,6 +145,17 @@ export type SubagentEvent =
     };
 
 // Only JSONL replay / the JSONL tail carry these envelopes; the live stream does not.
+function isWaitingNoticeCarrier(m: Record<string, unknown>): boolean {
+  if (m.summary_ends_in_waiting_note === true) return true;
+  const att = m.attachment as { summary_ends_in_waiting_note?: unknown } | undefined;
+  return att?.summary_ends_in_waiting_note === true;
+}
+
+function handbackReportText(n: CliTaskNotificationMessage): string | undefined {
+  const text = n.handback_report?.text;
+  return typeof text === 'string' && text.trim() ? text : undefined;
+}
+
 function extractTaskNotificationXml(m: unknown): string | null {
   if (!m || typeof m !== 'object') return null;
   const any = m as Record<string, unknown>;
@@ -499,13 +513,16 @@ export function messagesToEvents(messages: JsonlNode[]): SubagentEvent[] {
         });
       } else {
         const tlmNotif = tlm;
-        // Its `summary` is not the result; the subagent resumes at its next task_started.
-        if (tlmNotif.waiting_on_agents === true) continue;
+        // Not the end: the task_updated before it closed the run, and the agent restarts under the same task_id.
+        if (tlmNotif.waiting_on_agents === true || tlmNotif.summary_ends_in_waiting_note === true) {
+          if (tlmNotif.task_id) events.push({ kind: 'AgentResumed', taskId: tlmNotif.task_id, messageIdx: i });
+          continue;
+        }
         events.push({
           kind: 'TaskNotification',
           toolUseId: id,
           status: tlmNotif.status === 'completed' ? 'completed' : tlmNotif.status === 'stopped' ? 'stopped' : 'failed',
-          summary: tlmNotif.summary,
+          summary: handbackReportText(tlmNotif) ?? tlmNotif.summary,
           taskId: tlmNotif.task_id,
           totalTokens: tlmNotif.usage?.total_tokens,
           toolUses: tlmNotif.usage?.tool_uses,
@@ -516,7 +533,7 @@ export function messagesToEvents(messages: JsonlNode[]): SubagentEvent[] {
     }
 
     const xml = extractTaskNotificationXml(raw);
-    if (xml) {
+    if (xml && !isWaitingNoticeCarrier(raw)) {
       const parsed = parseTaskNotificationXml(xml);
       if (parsed) {
         events.push({

@@ -98,6 +98,135 @@ import { probeBinaryVersion } from './util/exec-text';
  *    record), so the link survives a restart. Remote Control changelog entries are therefore
  *    in reach from now on: read them.
  *
+ * Last review: 2.1.346 -> 2.1.347 on 2026-12-14. Findings: one live bug
+ * fixed (keep_alive card); two pre-existing subagent-row bugs found and
+ * fixed. Both versions installed; compiled-binary mode.
+ *
+ *  - Pool presence: nothing 2.1.346 had is missing. /usage anchors
+ *    unchanged (Current session 1, Current week 2, What's contributing
+ *    to your usage 1, Estimated cost: 1).
+ *  - SDK typings 0.3.346 -> 0.3.347: requests 62, no change; HOOK_EVENTS
+ *    no change. Real lines:
+ *    - get_task_output reply gains `task_id` ("drop a reply whose task_id
+ *      differs: another client shares the request_id"). We send it
+ *      (session_get_task_output); our request_ids are our own UUIDs.
+ *      Not taken; take it if Remote Control replies ever cross.
+ *    - rewind_files `skippedForFailedBackup`: we send no rewind. Inert.
+ *    - credential-end describe: now the Enterprise Admin Console
+ *      sign-in's end when earlier. login-expiry.ts reads auth status
+ *      `loginExpiresAt`, which the changelog says carries it. (a).
+ *    - stdout "every message must end with a newline": SDK-side. Inert.
+ *    - inferenceIdpOidc managed setting; feedbackDrafts deprecated;
+ *      updatedToolOutput classifier note ("send what a person typed as
+ *      origin {kind:'human'}" — we already stamp it). Inert.
+ *    - Noise: Windows registry-policy fingerprint docs removed, plan
+ *      footer wording, plugin-entry wording.
+ *  - Transcripts by 2.1.347 (1 file): nothing Unrecognized; no new
+ *    top-level key or attachment type. Coverage all clean.
+ *  - Stdout probe (two runs, ~$0.10): run 1 printed `keep_alive` and
+ *    the subagent waiting path; run 2 (new prompt) neither.
+ *    1. BUG, FIXED: `{type:"keep_alive"}` (an idle heartbeat while a
+ *       subagent waited on a background shell) classified `unknown` and
+ *       drew an orange Unrecognized card in a live tab.
+ *       stream-forward.ts now drops it (CONTENTLESS_STREAM_TYPES);
+ *       baselined in UNDRAWN_STREAM_TYPES. The string was in 2.1.346's
+ *       pool too: first printed, not new.
+ *    2. BUG, FIXED (pre-existing, both fields in 2.1.346's pool): a
+ *       subagent that backgrounds its own work hands back early.
+ *       task_updated {completed} + task_notification {status:"completed",
+ *       summary:"This agent has not reported yet…",
+ *       summary_ends_in_waiting_note:true}, background_tasks_changed
+ *       `waiting_task_ids`, then task_started again for the SAME task_id
+ *       with a new run_id. subagentEvents.ts skips only
+ *       `waiting_on_agents`, so the row read completed with that note
+ *       and ignored the rerun's progress (isTerminal). The 2.1.333
+ *       waiting_on_agents fix was blind too: its skip left the row closed
+ *       by the task_updated before it. Both flags now emit AgentResumed
+ *       (reopens the row); a transcript carrier with the flag on the row
+ *       or its attachment closes nothing. Logged (c) at 2.1.33x, then
+ *       dropped from OPEN ITEMS.
+ *    3. BUG, FIXED (pre-existing since SubagentHandback): a
+ *       handback agent's closing summary is boilerplate ("This agent's
+ *       report was delivered to you as a message…"); the report is in
+ *       `handback_report.text`, which nothing reads.
+ *       BackgroundWorkRows.tsx showed the boilerplate as the result; the
+ *       stdout notice now takes `handback_report.text`. A reloaded tab
+ *       still closes from the transcript's XML, whose report location is
+ *       unverified (no real handback on disk yet).
+ *    - agentProgressSummaries: 0 summaries in both runs (0/7, 0/2). In
+ *      2.1.346 the one summary came at ~30 s after 6 tool uses; run 2's
+ *      subagent made 1 tool use and sat in a 40 s foreground command.
+ *      Likely the summarizer skips an agent with nothing new. Inconclusive.
+ *    - New keys: background_tasks_changed.waiting_task_ids,
+ *      task_notification.summary_ends_in_waiting_note (see 2).
+ *
+ *  Changelog coverage: 2.1.347 (~100 entries, ~30 [VSCode]/web/runner).
+ *  - Changelog, checked:
+ *    - BREAKING CLAUDE_CONFIG_DIR: ~/.claude instructions stop loading
+ *      when it is set. Every OmniFex spawn sets it; claude.ts reads
+ *      CLAUDE.md from the account's configDir, never ~/.claude. In our
+ *      favor (no cross-account leak).
+ *    - BREAKING Agent SDK apps: read-only Bash with shell syntax ($,
+ *      brackets) now needs the host's permission; `xargs` no longer
+ *      covered by Bash(cmd *). Expect more can_use_tool asks. The card
+ *      takes them; buildDefaultRule invents no Bash rule. (a).
+ *    - /compact no longer tells Claude to carry on and ask nothing: the
+ *      post-compact mod (~/.claude-all-accounts) now sole directive. Inert.
+ *    - Mods keep routine load/reload lines out of the transcript: fewer
+ *      ui_log rows (MOD_LINE_SUBTYPES). In our favor.
+ *    - $N is one digit in skills/commands: OmniFex substitutes none
+ *      (slash-commands.ts passes text through). Inert.
+ *    - 403 from firewall/proxy/policy no longer says /login: our expiry
+ *      detection keys on `error === 'authentication_failed'`. Watch.
+ *    - Enterprise Admin Console sign-in 7-day warning: login-expiry.ts
+ *      via auth status. (a).
+ *    - claude.ai plugins now load in short `claude -p` runs: our
+ *      summary/Brain -p runs may load them. Watch internal spend.
+ *    - Remote Control: Stop before start now honored; RC sessions no
+ *      longer idle while an auto-mode prompt waits; `/remote-control
+ *      <message>` is a TUI slash. Our remote_control request unchanged.
+ *    - Auto-mode "allow the blocked action" prompt and cross-account
+ *      continue prompt: TUI/VS Code; no new control request, pool strings
+ *      unchanged. Open items below still stand.
+ *  - Changelog, inert: /eval-builder, rm-home check, /desktop, IdP OIDC,
+ *    cloud MCP skills, MCP tasks, OTel, Artifact search, marketplace/
+ *    logout warnings, auto mode user intent, WebFetch via subagent, MCP
+ *    reauth/tool lists, channels, --continue in worktree, /rewind,
+ *    memory overwrites, notebooks, subagent stop/report-file/images,
+ *    enabledPlugins, sideload flags, SessionStart CLAUDE_ENV_FILE,
+ *    hooks watchPaths, fullscreen, gateway effort/LiteLLM, ultrareview
+ *    Esc, /cost advisor, auto-update line, -p plan mode, claude purge,
+ *    git hooksPath, tmux teammates, @ paths, narrow windows, screen
+ *    reader, /design-sync, inodes, certs, TLS CA, sandbox network
+ *    drives, seccomp, plan mode asks more, /code-review labels, gateway
+ *    400 retry/betas/timeouts, file modes, Bazel PATH, gateway headers,
+ *    Windows (all), self-hosted runner (all), [VSCode] (all), web (all).
+ *
+ *  Script + prompt: keep_alive baselined; the probe's subagent prompt
+ *  ran `sleep 40 && echo`, which the CLI refuses in the foreground, so
+ *  the subagent backgrounded it (2.1.346 too). It now runs a 40 s node
+ *  timer in the foreground. The prompt's subagent bullet now says to
+ *  read every task_notification key (gaps 2 and 3 were in 2.1.346's
+ *  frames and nobody read them).
+ *
+ *  OPEN ITEMS (carry forward; re-check each review):
+ *   - Waiting / handback fixes (2, 3) built from one probe: check the
+ *     first real occurrence, and where a reloaded tab finds the report.
+ *   - agentProgressSummaries: 0 seen on 2.1.347; confirm on a busy
+ *     subagent in a real session.
+ *   - non_blocking can_use_tool (2.1.345): unread; no real one seen.
+ *   - Cross-account stop in -p (2.1.341, rolling out): no detection or
+ *     --allow-account-switch offer yet; first real occurrence.
+ *   - Stdout-only frames: probe covers a plain turn, a tool ask, a
+ *     subagent. Peer messages, workflows, auto-mode asks, elicitation and
+ *     mods' ui_* frames stay unprobed.
+ *   - lockedEffortLevel / maxEffortLevel: per-model caps and project
+ *     settings not read.
+ *   - Team/Enterprise login-expiry stop (2.1.340): first real occurrence.
+ *   - auto_mode_unchecked card (built blind): first real one.
+ *   - 403 / blocked-IP refusal vs authentication_failed: watch.
+ *   - claude.ai plugins in our -p runs (2.1.347): watch internal spend.
+ *
  * Last review: 2.1.345 -> 2.1.346 on 2026-12-11. Findings: none broken;
  * nothing taken. Both versions installed; compiled-binary mode.
  *
@@ -7235,7 +7364,7 @@ import { probeBinaryVersion } from './util/exec-text';
  * `~/.claude.json` fix (we read-modify-write that file, never replace it), and
  * the VSCode screen-reader work.
  */
-export const REVIEWED_CLI_VERSION = '2.1.346';
+export const REVIEWED_CLI_VERSION = '2.1.347';
 
 // Mirrored in src/lib/api.ts; the renderer can't import from daemon/.
 export const CLI_REVIEW_REPO_DIR_SETTING_KEY = 'cli_review_repo_dir';

@@ -11,6 +11,10 @@ describe('shouldForwardStreamMessage', () => {
     expect(shouldForwardStreamMessage({ type: 'system', subtype: 'bridge_state', state: 'ready' })).toBe(false);
   });
 
+  it('drops the idle keep_alive heartbeat, which would draw as an Unrecognized record', () => {
+    expect(shouldForwardStreamMessage({ type: 'keep_alive' })).toBe(false);
+  });
+
   describe('drops what the JSONL already carries', () => {
     it('drops committed transcript rows', () => {
       expect(shouldForwardStreamMessage({ type: 'assistant', message: {} })).toBe(false);

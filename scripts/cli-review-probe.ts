@@ -13,7 +13,7 @@ export type ProbeFrame = Record<string, unknown> & { type?: unknown; subtype?: u
 
 export const PROBE_PROMPTS = [
   'Run the shell command `echo omnifex-probe` with the Bash tool, then reply with one word: done.',
-  'Use the Agent tool to start one general-purpose subagent whose only task is to run `sleep 40 && echo omnifex-subagent` with Bash and report the output. Then reply with one word: done.',
+  'Use the Agent tool to start one general-purpose subagent whose only task is to run `node -e "setTimeout(() => console.log(\'omnifex-subagent\'), 40000)"` with Bash in the foreground (not in the background) and report the output. Then reply with one word: done.',
 ] as const;
 
 export const PROBE_BUDGET_USD = '1';

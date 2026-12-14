@@ -497,6 +497,45 @@ describe('deriveSubagents', () => {
     expect(subs[0].latest?.description).toBe('merging helper reports');
   });
 
+  // Probed on 2.1.347: task_updated closes the run first, then the notice says it is only waiting.
+  it('reopens a subagent whose notice ends in the waiting note, and keeps its rerun live', () => {
+    const waiting = taskNotification(TOOL_USE_ID, 'completed', 'This agent has not reported yet: it is waiting on its own background work.\n');
+    ((waiting as unknown as { raw: Record<string, unknown> }).raw).summary_ends_in_waiting_note = true;
+    const subs = deriveSubagents([
+      agentToolUse(TOOL_USE_ID),
+      taskStarted(TOOL_USE_ID),
+      taskUpdated('task_1', { status: 'completed', end_time: 1797283729610 }),
+      waiting,
+      taskStarted(TOOL_USE_ID),
+      taskProgress(TOOL_USE_ID, 'reading the shell output'),
+    ]);
+    expect(subs[0].status).toBe('running');
+    expect(subs[0].summary).toBeUndefined();
+    expect(subs[0].endedAt).toBeUndefined();
+    expect(subs[0].latest?.description).toBe('reading the shell output');
+  });
+
+  it('reopens a subagent through a waiting_on_agents notice that follows task_updated', () => {
+    const waiting = taskNotification(TOOL_USE_ID, 'completed', 'Started two helpers');
+    ((waiting as unknown as { raw: Record<string, unknown> }).raw).waiting_on_agents = true;
+    const subs = deriveSubagents([
+      agentToolUse(TOOL_USE_ID),
+      taskStarted(TOOL_USE_ID),
+      taskUpdated('task_1', { status: 'completed' }),
+      waiting,
+    ]);
+    expect(subs[0].status).toBe('running');
+  });
+
+  it('shows the handback report, not the CLI\'s pointer to it, as the result', () => {
+    const done = taskNotification(TOOL_USE_ID, 'completed', 'This agent\'s report was delivered to you as a message from "task_1" (its SubagentHandback call). Read it there; it is not repeated here.\n');
+    ((done as unknown as { raw: Record<string, unknown> }).raw).handback_report = { text: 'omnifex-subagent printed, exit 0', toolUseId: 'toolu_h' };
+    const subs = deriveSubagents([agentToolUse(TOOL_USE_ID), taskStarted(TOOL_USE_ID), done]);
+    expect(subs[0].status).toBe('completed');
+    expect(subs[0].summary).toBe('omnifex-subagent printed, exit 0');
+    expect(subs[0].latest?.description).toBe('omnifex-subagent printed, exit 0');
+  });
+
   it('marks failed on task_notification(status=failed)', () => {
     const subs = deriveSubagents([
       agentToolUse(TOOL_USE_ID),
@@ -990,6 +1029,18 @@ describe('XML task-notification (queue-operation / attachment)', () => {
       },
     } as unknown as JsonlNode;
   }
+
+  it('does not close a row on a transcript notice the CLI marks as only waiting', () => {
+    const waitingOp = queueOp(TOOL_USE_ID, 'completed', 'not reported yet');
+    ((waitingOp as unknown as { raw: Record<string, unknown> }).raw).summary_ends_in_waiting_note = true;
+    const waitingAtt = attachmentQueued(TOOL_USE_ID, 'completed', 'not reported yet');
+    ((waitingAtt as unknown as { raw: { attachment: Record<string, unknown> } }).raw.attachment).summary_ends_in_waiting_note = true;
+    for (const carrier of [waitingOp, waitingAtt]) {
+      const subs = deriveSubagents([bashBg(TOOL_USE_ID, 'verify gate'), bgAck(TOOL_USE_ID), carrier]);
+      expect(subs[0].status).toBe('running');
+      expect(subs[0].summary).toBeUndefined();
+    }
+  });
 
   it('queue-operation enqueue with <task-notification> closes out the matching bg dispatch', () => {
     const subs = deriveSubagents([

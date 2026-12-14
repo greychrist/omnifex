@@ -236,6 +236,8 @@ export const UNDRAWN_STREAM_TYPES: Readonly<Record<string, string>> = {
   prompt_suggestion: 'sdk opt-in',
   // Only when the spawn env sets CLAUDE_CODE_EMIT_TOOL_USE_SUMMARIES, which OmniFex never does.
   tool_use_summary: 'env opt-in',
+  // An idle heartbeat (seen 2.1.347 while a subagent waited on a background task); stream-forward.ts drops it.
+  keep_alive: 'dropped by the daemon',
 };
 
 /** Flags only the Claude CLI takes — a file holding one of these spawns `claude`. */

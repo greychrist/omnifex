@@ -54,8 +54,13 @@ describe('probeArgs', () => {
     expect(PROBE_PROMPTS[0]).toContain('`echo omnifex-probe`');
   });
 
-  it('keeps its subagent running past the ~30 s before the CLI writes a progress summary', () => {
-    expect(PROBE_PROMPTS[1]).toContain('`sleep 40 && echo omnifex-subagent`');
+  it('keeps its subagent running in the foreground past the ~30 s before the CLI writes a progress summary', () => {
+    expect(PROBE_PROMPTS[1]).toContain("setTimeout(() => console.log('omnifex-subagent'), 40000)");
+    expect(PROBE_PROMPTS[1]).toContain('in the foreground');
+  });
+
+  it('never chains a sleep, which the CLI refuses in the foreground (so the subagent backgrounded it)', () => {
+    expect(PROBE_PROMPTS[1]).not.toContain('sleep');
   });
 });
 

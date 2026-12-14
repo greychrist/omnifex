@@ -212,7 +212,11 @@ grep, a file read or a transcript behind it.
      \`src/lib/subagentEvents.ts\` (\`progressSummary\`) reads each
      \`task_progress\` frame's \`summary\` for the agent rows. Check the
      option and the field still exist, and how often the CLI writes one.
-     Their model calls are priced only through \`result.modelUsage\`
+     The closing \`task_notification\` decides the row's end state and
+     text: read every key it carries in the probe's raw frames, not just
+     \`status\` and \`summary\` (\`handback_report\` holds the real report
+     since SubagentHandback; \`summary_ends_in_waiting_note\` means the
+     agent is still waiting, not done). Their model calls are priced only through \`result.modelUsage\`
      (\`daemon/services/cost/unlogged-spend.ts\`).
    - **The Brain's MCP server**: \`daemon/brain-mcp.ts\`,
      \`daemon/services/brain/instructions.ts\`,

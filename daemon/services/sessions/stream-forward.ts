@@ -37,6 +37,8 @@ export const JSONL_CARRIED_SYSTEM_SUBTYPES: ReadonlySet<string> = new Set([
 // Not on disk either: the daemon turns these into state of its own.
 export const HOST_CONSUMED_SYSTEM_SUBTYPES: ReadonlySet<string> = new Set(['bridge_state']);
 
+const CONTENTLESS_STREAM_TYPES: ReadonlySet<string> = new Set(['keep_alive']);
+
 // A deny-list on purpose: an unknown shape forwards, so a new stream-only subtype doubles a row visibly instead of vanishing.
 export function shouldForwardStreamMessage(raw: unknown): boolean {
   if (!raw || typeof raw !== 'object') return true;
@@ -54,5 +56,5 @@ export function shouldForwardStreamMessage(raw: unknown): boolean {
     return !JSONL_CARRIED_SYSTEM_SUBTYPES.has(m.subtype) && !HOST_CONSUMED_SYSTEM_SUBTYPES.has(m.subtype);
   }
 
-  return !JSONL_CARRIED_TYPES.has(m.type);
+  return !JSONL_CARRIED_TYPES.has(m.type) && !CONTENTLESS_STREAM_TYPES.has(m.type);
 }
