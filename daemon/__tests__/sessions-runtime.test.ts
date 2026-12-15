@@ -760,3 +760,71 @@ describe('runtime.listenToMessages — mod notifications', () => {
     expect(handle.modNotices?.back()).toEqual(['mod:sess-1:reminder@inline:k']);
   });
 });
+
+describe('runtime.listenToMessages — turn-end banner', () => {
+  let tmpDir: string;
+  let jsonlPath: string;
+
+  beforeEach(() => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'omnifex-rt-banner-'));
+    const projectDir = path.join(tmpDir, 'projects', encodeProjectId('/p'));
+    fs.mkdirSync(projectDir, { recursive: true });
+    jsonlPath = path.join(projectDir, 'sess-1.jsonl');
+    fs.writeFileSync(jsonlPath, '');
+  });
+
+  afterEach(() => {
+    try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch { /* ignore */ }
+  });
+
+  function setup() {
+    const engine = makeFakeEngine();
+    const handle = makeHandle(engine);
+    handle.configDir = tmpDir;
+    handle.startParams.configDir = tmpDir;
+    const sendToRenderer: SendToRenderer = vi.fn();
+    void listenToMessages('tab-1', handle, {
+      sendToRenderer,
+      rateLimitHook: null,
+      sessions: new Map<string, SessionHandle>([['tab-1', handle]]),
+    });
+    const banners = () =>
+      vi.mocked(sendToRenderer).mock.calls
+        .filter((c) => c[0] === 'claude-notification')
+        .map((c) => c[1] as { title: string; subtitle: string; body: string });
+    return { engine, handle, banners, sent: sendToRenderer };
+  }
+
+  it('subtitles the banner with the session title the transcript carries', async () => {
+    const { engine, sent, banners } = setup();
+    fs.appendFileSync(jsonlPath, JSON.stringify({ type: 'ai-title', aiTitle: 'Seed catalog sorting', sessionId: 'sess-1' }) + '\n');
+    await waitUntil(() => vi.mocked(sent).mock.calls.some((c) => (c[1] as { type?: string } | undefined)?.type === 'ai-title'));
+
+    engine._emitMessage({ type: 'result', subtype: 'success', result: 'Done. Seed packets now sort by planting month.' });
+
+    expect(banners()).toEqual([expect.objectContaining({
+      title: 'OmniFex — p',
+      subtitle: 'Seed catalog sorting',
+      body: 'Done. Seed packets now sort by planting month.',
+    })]);
+  });
+
+  it('says Untitled Session before the CLI has named it', () => {
+    const { engine, banners } = setup();
+    engine._emitMessage({ type: 'result', subtype: 'success', result: 'Hi.' });
+    expect(banners()[0]).toMatchObject({ subtitle: 'Untitled Session', body: 'Hi.' });
+  });
+
+  it('reports a compaction in the turn, then forgets it for the next turn', () => {
+    const { engine, handle, banners } = setup();
+    handle.turn = { status: 'running', since: 'x' };
+    handle.turnNotes = { command: 'compact' };
+    engine._emitMessage({ type: 'system', subtype: 'compact_boundary', compact_metadata: { trigger: 'manual', pre_tokens: 182_345 } });
+    engine._emitMessage({ type: 'result', subtype: 'success', result: '' });
+    expect(banners()[0]).toMatchObject({ body: 'Compacted · 182k tokens → summary' });
+
+    handle.turn = { status: 'running', since: 'y' };
+    engine._emitMessage({ type: 'result', subtype: 'success', result: '' });
+    expect(banners()[1]).toMatchObject({ body: 'Turn finished' });
+  });
+});

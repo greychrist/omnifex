@@ -15,6 +15,7 @@ import {
   dispatchResultNotification,
 } from './notifications';
 import { createModNoticeTracker } from './mod-notifications';
+import { noteCompaction } from './turn-end-notification';
 import { createBackgroundTaskTracker } from './background-tasks';
 import { createJsonlTail, isClosureCarrier, type JsonlTailHandle } from './jsonl-tail';
 import { shouldForwardStreamMessage } from './stream-forward';
@@ -77,6 +78,7 @@ function ensureJsonlTail(
     // EnterWorktree moves the transcript mid-session; projectPath never changes.
     locate: () => findSessionJsonlInAccount(handle.configDir, sessionId, handle.projectPath),
     onMessage: (msg) => {
+      noteTitle(handle, msg);
       if (isClosureCarrier(msg)) {
         sendToRenderer(`claude-output-extra:${tabId}`, msg);
         return;
@@ -87,6 +89,12 @@ function ensureJsonlTail(
       console.warn('[sessions] jsonl-tail error:', err);
     },
   });
+}
+
+function noteTitle(handle: SessionHandle, msg: unknown): void {
+  const m = msg as { type?: unknown; aiTitle?: unknown; customTitle?: unknown } | null;
+  if (m?.type === 'ai-title' && typeof m.aiTitle === 'string') handle.titles = { ...handle.titles, aiTitle: m.aiTitle };
+  else if (m?.type === 'custom-title' && typeof m.customTitle === 'string') handle.titles = { ...handle.titles, customTitle: m.customTitle };
 }
 
 function teardownJsonlTail(state: JsonlTailState): void {
@@ -180,6 +188,8 @@ export function listenToMessages(
           }
           break;
         case 'compact':
+          noteCompaction(handle, { trigger: event.trigger, preTokens: event.preTokens });
+          break;
         case 'turn':
           break;
         case 'streamEvent':
@@ -198,6 +208,7 @@ export function listenToMessages(
               projectPath: handle.projectPath,
               description: agent.description,
               event,
+              titles: handle.titles,
               sendToRenderer,
             });
           }
@@ -243,8 +254,11 @@ export function listenToMessages(
           tabId,
           projectPath: handle.projectPath,
           event,
+          titles: handle.titles,
+          notes: handle.turnNotes,
           sendToRenderer,
         });
+        handle.turnNotes = {};
         setTurn(handle, 'idle', tabId, sendToRenderer);
       } else {
         handle.activityObserver?.();

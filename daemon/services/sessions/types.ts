@@ -1,3 +1,4 @@
+import type { SessionTitles, TurnNotes } from './turn-end-notification';
 import type { LoggingService } from '../logging';
 import type { AgentElicitationRequest, AgentEngine, AgentKind, ElicitationAction, InitData } from '../agents/types';
 import type { SideChatStore } from './side-chat';
@@ -294,6 +295,8 @@ export interface SessionHandle {
   projectPath: string;
   configDir: string;
   autoTitleAttempted: boolean;
+  titles?: SessionTitles;
+  turnNotes?: TurnNotes;
 }
 
 export type PersistPermissionRuleFn = (params: {

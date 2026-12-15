@@ -8,7 +8,7 @@ export interface RateLimitInfo {
 
 export type RuntimeEvent =
   | { kind: 'init'; sessionId: string | null }
-  | { kind: 'result'; isError: boolean; body: string }
+  | { kind: 'result'; isError: boolean; body: string; answer: string | null }
   | { kind: 'rateLimit'; info: RateLimitInfo }
   | { kind: 'compact'; trigger: 'manual' | 'auto' | null; preTokens: number | null }
   | { kind: 'streamEvent' }
@@ -137,7 +137,7 @@ export function classifyRuntimeEvent(raw: unknown): RuntimeEvent {
     const body = clip(
       result ?? error ?? firstError ?? defaultBodyForResultSubtype(subtype, isError),
     );
-    return { kind: 'result', isError, body };
+    return { kind: 'result', isError, body, answer: isError ? null : result };
   }
 
   if (m.type === 'rate_limit_event') {

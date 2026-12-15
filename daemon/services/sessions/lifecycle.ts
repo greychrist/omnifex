@@ -1,3 +1,4 @@
+import { noteTurnPrompt } from './turn-end-notification';
 import type {
   SessionHandle,
   SessionStartParams,
@@ -329,6 +330,7 @@ export function createSessionsService(
 
     ensureLiveEngine(tabId, handle);
 
+    noteTurnPrompt(handle, prompt);
     // Open the turn before the write, so a racing result row cannot be missed.
     setTurn(handle, 'running', tabId, sendToRenderer);
     void handle.engine.send(prompt).catch((err: unknown) => {
@@ -350,6 +352,7 @@ export function createSessionsService(
 
     autoRecap?.noteUserSend(tabId);
     personReturned(handle);
+    noteTurnPrompt(handle, autoTitleDescription(content));
     setTurn(handle, 'running', tabId, sendToRenderer);
     void handle.engine.sendStructured(content).catch((err: unknown) => {
       console.error(`[sessions] engine.sendStructured failed for tab ${tabId}:`, err);

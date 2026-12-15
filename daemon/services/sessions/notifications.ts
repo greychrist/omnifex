@@ -2,23 +2,26 @@ import path from 'node:path';
 import type { SendToRenderer } from './types';
 import type { RuntimeEvent } from './events';
 import type { ModNotice } from './mod-notifications';
+import { sessionSubtitle, turnEndBody, type SessionTitles, type TurnNotes } from './turn-end-notification';
 
 export interface DispatchArgs {
   tabId: string;
   projectPath: string;
   event: Extract<RuntimeEvent, { kind: 'result' }>;
+  titles?: SessionTitles;
+  notes?: TurnNotes;
   sendToRenderer: SendToRenderer;
 }
 
 export function dispatchResultNotification(args: DispatchArgs): void {
-  const { tabId, projectPath, event, sendToRenderer } = args;
+  const { tabId, projectPath, event, titles, notes = {}, sendToRenderer } = args;
   const projectName = path.basename(projectPath) || 'OmniFex';
-  const title = `OmniFex — ${projectName}`;
 
   sendToRenderer('claude-notification', {
     tab_id: tabId,
-    title,
-    body: event.body,
+    title: `OmniFex — ${projectName}`,
+    subtitle: sessionSubtitle(titles),
+    body: turnEndBody({ isError: event.isError, body: event.body, answer: event.answer, notes }),
     is_error: event.isError,
   });
 }
@@ -28,6 +31,7 @@ export interface DispatchAgentArgs {
   projectPath: string;
   description: string;
   event: Extract<RuntimeEvent, { kind: 'taskNotification' }>;
+  titles?: SessionTitles;
   sendToRenderer: SendToRenderer;
 }
 
@@ -40,7 +44,7 @@ function formatDuration(ms: number | null): string {
 }
 
 export function dispatchAgentNotification(args: DispatchAgentArgs): void {
-  const { tabId, projectPath, description, event, sendToRenderer } = args;
+  const { tabId, projectPath, description, event, titles, sendToRenderer } = args;
   const projectName = path.basename(projectPath) || 'OmniFex';
   const title = `OmniFex — ${projectName}`;
   const isError = event.status !== 'completed';
@@ -55,6 +59,7 @@ export function dispatchAgentNotification(args: DispatchAgentArgs): void {
   sendToRenderer('claude-notification', {
     tab_id: tabId,
     title,
+    subtitle: sessionSubtitle(titles),
     body,
     is_error: isError,
   });

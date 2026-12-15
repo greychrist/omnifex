@@ -5,18 +5,21 @@ const banner = (sendToRenderer: ReturnType<typeof vi.fn>) =>
   sendToRenderer.mock.calls.filter(([ch]) => ch === 'claude-notification').map(([, p]) => p);
 
 describe('dispatchResultNotification', () => {
-  it('emits claude-notification for the tab', () => {
+  it('titles the banner with the project, subtitles it with the session, and says what the turn did', () => {
     const sendToRenderer = vi.fn();
     dispatchResultNotification({
       tabId: 'tab-1',
       projectPath: '/Users/test/proj',
-      event: { kind: 'result', isError: false, body: 'Task complete' },
+      event: { kind: 'result', isError: false, body: 'Task complete', answer: '## Done\n\nThe tests pass.' },
+      titles: { aiTitle: 'Fix the tests' },
+      notes: {},
       sendToRenderer,
     });
     expect(banner(sendToRenderer)).toEqual([{
       tab_id: 'tab-1',
       title: 'OmniFex — proj',
-      body: 'Task complete',
+      subtitle: 'Fix the tests',
+      body: 'The tests pass.',
       is_error: false,
     }]);
   });
@@ -26,10 +29,10 @@ describe('dispatchResultNotification', () => {
     dispatchResultNotification({
       tabId: 'tab-2',
       projectPath: '/p',
-      event: { kind: 'result', isError: true, body: 'Task failed' },
+      event: { kind: 'result', isError: true, body: 'Task failed', answer: null },
       sendToRenderer,
     });
-    expect(banner(sendToRenderer)).toEqual([expect.objectContaining({ is_error: true, body: 'Task failed' })]);
+    expect(banner(sendToRenderer)).toEqual([expect.objectContaining({ is_error: true, subtitle: 'Untitled Session', body: 'Turn failed' })]);
   });
 });
 
@@ -46,6 +49,7 @@ describe('dispatchAgentNotification', () => {
     expect(banner(sendToRenderer)).toEqual([{
       tab_id: 'tab-1',
       title: 'OmniFex — pi-tuitive',
+      subtitle: 'Untitled Session',
       body: 'Agent finished: Adversarial pre-push review · 45s',
       is_error: false,
     }]);
