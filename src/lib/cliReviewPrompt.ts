@@ -252,6 +252,11 @@ grep, a file read or a transcript behind it.
      noise, so the next reviewer doesn't re-derive them. It also lists every
      open item still standing, so step 1 of the next review finds them in
      one place.
+   - An open item stays only if it would fail silently: wrong spend, lost
+     data, a feature quietly gone. One that would show itself (an
+     Unrecognized card, a failed run, a wrong-looking row) is dropped and
+     fixed when it appears. So is one a script output already reports
+     every run. Prune the carried list by this rule each review.
    - Do this even when the answer is "nothing to change". A clean pass is a
      result.
    - This needs no separate go-ahead. The source watermark is what the next

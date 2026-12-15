@@ -86,6 +86,10 @@ describe('CLI_REVIEW_PROMPT pointers', () => {
     expect(CLI_REVIEW_PROMPT).toContain('src/lib/cliReviewPrompt.ts');
     expect(CLI_REVIEW_PROMPT).toMatch(/ANCHOR NOT FOUND/);
   });
+
+  it('keeps only silent failures as open items', () => {
+    expect(CLI_REVIEW_PROMPT).toMatch(/open item stays only if it would fail silently/);
+  });
 });
 
 describe('renderCliReviewPrompt', () => {

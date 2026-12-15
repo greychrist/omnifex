@@ -98,6 +98,103 @@ import { probeBinaryVersion } from './util/exec-text';
  *    record), so the link survives a restart. Remote Control changelog entries are therefore
  *    in reach from now on: read them.
  *
+ * Last review: 2.1.347 -> 2.1.348 on 2026-12-15. Findings: none broken;
+ * nothing to change. Both versions installed; compiled-binary mode.
+ *
+ *  - Pool presence: nothing 2.1.347 had is missing. /usage anchors
+ *    unchanged (Current session 1, Current week 2, What's contributing
+ *    to your usage 1, Estimated cost: 1).
+ *  - SDK typings 0.3.347 -> 0.3.348: requests 62, no change; HOOK_EVENTS
+ *    no change. Real lines:
+ *    - api_retry gains `usage_limit {rate_limit_type?, resets_at}`: a
+ *      retry may wait up to six hours for a usage-limit reset. api_retry
+ *      is `sdk opt-in` (UNDRAWN_SYSTEM_SUBTYPES), never on our stdout, so
+ *      nothing draws or breaks. A main session waiting on it would show
+ *      only a running spinner. Open (watch), see below.
+ *    - UserPromptSubmit hook input gains `attachments[]` ({type, media_type?,
+ *      file_path?}). HooksEditor edits config, not inputs. Inert.
+ *    - Capability `rewind_replaces_restart_v2` (rewind also ends background
+ *      commands the cut started). We send no rewind_conversation. Inert.
+ *    - workingDirectoriesAsGiven: trailing white space now trimmed rather
+ *      than the entry ignored. We send neither it nor blockReadsExemptPaths.
+ *      Inert.
+ *    - canUseTool note: a tool standing in for Bash is checked as Bash in
+ *      auto mode; PermissionRequest hooks can't change the mode. Our
+ *      decider answers can_use_tool, sets no mode from hooks. Inert.
+ *    - settingSources warning ('project'/'local' run hooks unasked): SDK
+ *      option; we spawn the binary directly. Inert.
+ *  - Transcripts by 2.1.348 (1 file): nothing Unrecognized; no new
+ *    top-level key or attachment type. Coverage all clean.
+ *  - Stdout probe (170 frames, 17 kinds, $0.02): no Unrecognized frame,
+ *    no unhandled CLI -> host request, no new kind or key vs 2.1.347.
+ *    - The handback agent's task_notification carried `handback` +
+ *      `handback_report` again (stdout fix 3 has its input); the shell
+ *      task's carried `owned_by_subagent`. No waiting note this run.
+ *    - agentProgressSummaries: 0 of 2 task_progress frames had a summary
+ *      (third run in a row with none; 2.1.346 printed one).
+ *
+ *  Changelog coverage: 2.1.348 (~95 entries, ~25 [VSCode]/web/runner/Tag).
+ *  - Changelog, checked (in our favor, no change):
+ *    - Session rename / auto title reverting: we send rename_session
+ *      (queries.ts) and read custom-title / ai-title. Fixed upstream.
+ *    - Messages typed during /compact or `!` sent as separate turns: our
+ *      queued prompts behave better. Fixed upstream.
+ *    - Stopped background command/agent/MCP call restarting on reopen:
+ *      helps our --resume after a daemon restart.
+ *    - "Waiting indefinitely" for a background subagent: fixed upstream;
+ *      relevant to the waiting / handback open item.
+ *    - -p and dontAsk: programs allowed but not via xargs now run
+ *      directly; fewer stalls in our -p runs.
+ *    - -p stops before a Claude plan continues on a Console API key;
+ *      `--allow-account-switch` / `--fork-session` to go on. Same family
+ *      as the 2.1.341 cross-account open item; our -p runs pass neither.
+ *    - -p: `!` lines in skills with piped args left for Claude. Our -p
+ *      runs (summary-query.ts) invoke no skills. Inert.
+ *    - MEMORY.md no longer presented as must-follow instructions:
+ *      behavioral, no host code. Put strict rules in CLAUDE.md.
+ *    - CLAUDE_CODE_RESTORE_CONFIG_FROM_BACKUP (new, pool has it): -p could
+ *      self-heal a damaged ~/.claude.json. Not taken.
+ *  - Changelog, inert: fullscreen keys/mouse, screen reader (all),
+ *    Windows (all), managed-hook stderr warning, rm-home check, HTTP MCP
+ *    tool loss, gateway 403 beta/400 retries/thinking, usage-limit
+ *    message repeat, auto-memory secrets, auto mode plan steps /
+ *    package.json / Bash removals, slow commit backgrounding, compaction
+ *    file backups, cloud/RC rewinds, notebook overwrite, gh sign-out,
+ *    scrollback tables, undo/↑/stash, image paste space, marketplace
+ *    trash, plugin auto-update/git-subdir, ~/.claude agents reload,
+ *    "No transcript found for agent ID", workflows parallel(), /cd
+ *    CLAUDE.md, Bash cwd from .bash_profile, sandbox symlinks, PID reuse
+ *    on stop, connector tools, MCP forms, Foundry, Bedrock profile id,
+ *    OTel (gRPC, plugin names), Read UTF-16, /code-review, /permissions
+ *    write failure, claude purge worktrees, Chrome on macOS 27, Fedora
+ *    gettext, Linux pkill/.claude.json, `claude remote-control` CLI fixes
+ *    (we drive the control request, not the command), contrast, auto
+ *    mode prompt, plugin skill startup, RC branch status, container
+ *    sign-out, git-filter diffs, Artifact 23 MiB, mods ui.offer
+ *    (post-compact mod has no ui.offer), self-hosted runner (all),
+ *    [VSCode] (all), web (all), [Remote Control] phone unread, Claude Tag.
+ *
+ *  Script + prompt: nothing stale; no pointer led nowhere.
+ *
+ *  Open items pruned 2026-12-15 by the rule now in step 8 of the review
+ *  prompt: an item stays only if it would fail silently. Dropped as
+ *  self-announcing or already reported by the script every run: the
+ *  waiting/handback fixes, agentProgressSummaries (the probe counts
+ *  them), non_blocking can_use_tool, cross-account stop in -p,
+ *  unprobed stdout frames (a standing limit of the probe, not an item),
+ *  lockedEffortLevel / maxEffortLevel, the Team/Enterprise login-expiry
+ *  stop, the auto_mode_unchecked card, 403 vs authentication_failed.
+ *  Closed after checking: claude.ai plugins in our -p runs. Per-run
+ *  context tokens from session_cost_daily (internal_kind), Dec 5-13 vs
+ *  Dec 14-15 (2.1.347 installed Dec 14 16:28): brain-index ~35-49k vs
+ *  ~35-38k, brain-curation ~7.6-13.7k vs ~11.7-12.5k, summarization flat.
+ *  No rise, so the plugins add no cost.
+ *
+ *  OPEN ITEMS (carry forward; re-check each review):
+ *   - api_retry usage-limit wait (2.1.348 doc): up to 6 h retrying with
+ *     no frame we read, so an at-limit session shows only a spinner.
+ *     Check the first real at-limit session's tab.
+ *
  * Last review: 2.1.346 -> 2.1.347 on 2026-12-14. Findings: one live bug
  * fixed (keep_alive card); two pre-existing subagent-row bugs found and
  * fixed. Both versions installed; compiled-binary mode.
@@ -7364,7 +7461,7 @@ import { probeBinaryVersion } from './util/exec-text';
  * `~/.claude.json` fix (we read-modify-write that file, never replace it), and
  * the VSCode screen-reader work.
  */
-export const REVIEWED_CLI_VERSION = '2.1.347';
+export const REVIEWED_CLI_VERSION = '2.1.348';
 
 // Mirrored in src/lib/api.ts; the renderer can't import from daemon/.
 export const CLI_REVIEW_REPO_DIR_SETTING_KEY = 'cli_review_repo_dir';
