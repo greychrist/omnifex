@@ -5,6 +5,15 @@ All notable changes to OmniFex (formerly GreyChrist) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.86] — 2026-12-15
+
+### Added
+- Lima containers have a collapsible "What's inside" panel: the image's description, source link, license and version, the OS, build date and start command, and the running processes grouped by name with a count. It loads when opened and has a refresh button. When a piece can't be read (a stopped container, an image with no OS info), the panel says why instead of leaving it blank.
+
+### Changed
+- Lima container ports are easier to read: one published mapping per row (`host → container`), IPv4/IPv6 duplicates merged, ports bound on all interfaces flagged, and exposed-but-unpublished ports grouped on one line.
+- Web links in a session's transcript open in the browser chosen for that session's account, the same one sign-in links use.
+
 ## [0.5.85] — 2026-12-14
 
 ### Fixed
