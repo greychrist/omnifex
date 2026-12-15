@@ -68,4 +68,10 @@ describe('LimaViewer container tiles', () => {
     await waitFor(() => expect(within(tile).getAllByText('—').length).toBeGreaterThan(0));
     expect(within(tile).queryByTestId('published-port')).toBeNull();
   });
+
+  it('lets each tile keep its own height, so opening one does not stretch its row', async () => {
+    render(<LimaViewer isActive />);
+    const list = (await screen.findByText('pituitive-proxy')).closest('ul')!;
+    expect(list.className.split(/\s+/)).toContain('items-start');
+  });
 });

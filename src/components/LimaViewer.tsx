@@ -442,7 +442,7 @@ export const LimaViewer: React.FC<LimaViewerProps> = ({ isActive }) => {
                   No containers running in this VM.
                 </div>
               ) : (
-                <ul className="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 gap-2 p-3">
+                <ul className="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 items-start gap-2 p-3">
                   {containers.map((c) => {
                     const cAction = pendingContainerAction[c.id];
                     const cState = c.state.toLowerCase();
