@@ -4,6 +4,7 @@ import { createContext, useContext } from 'react';
 export interface SessionActions {
   projectPath: string;
   homeDir: string;
+  configDir: string | null;
   permissionMode: string;
   turnRunning: boolean;
   /** Queues at the head, and a prompt already in a held queue is taken out and sent now. */

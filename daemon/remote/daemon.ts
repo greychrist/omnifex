@@ -907,6 +907,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
       stopVm: (vm) => limaService.stopVm(vm),
       startContainer: (vm, id) => limaService.startContainer(vm, id),
       stopContainer: (vm, id) => limaService.stopContainer(vm, id),
+      inspectContainer: (vm, id) => limaService.inspectContainer(vm, id),
       runningStartedVms: () => limaService.runningStartedVms(),
     },
     filesystem: filesystemService,

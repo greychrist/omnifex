@@ -2,6 +2,16 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 import { execFileOnPath } from './util/spawn';
+import {
+  aboutFromLabels,
+  groupProcesses,
+  parseDockerTop,
+  parseOsRelease,
+  startCommand,
+  type ContainerInsight,
+} from './container-inspect';
+
+export type { ContainerInsight } from './container-inspect';
 
 export interface LimaVm {
   name: string;
@@ -90,6 +100,7 @@ export interface LimaService {
   stopVm(vmName: string): Promise<void>;
   startContainer(vmName: string, containerId: string): Promise<void>;
   stopContainer(vmName: string, containerId: string): Promise<void>;
+  inspectContainer(vmName: string, containerId: string): Promise<ContainerInsight>;
   stopStartedVms(): Promise<void>;
   runningStartedVms(): Promise<string[]>;
 }
@@ -157,6 +168,20 @@ interface RawDockerPsJson {
   State?: string;
   Status?: string;
   Ports?: string;
+}
+
+interface RawContainerInspect {
+  Image?: string;
+  State?: { Running?: boolean };
+  Config?: { Entrypoint?: string[] | null; Cmd?: string[] | null };
+}
+
+interface RawImageInspect {
+  Created?: string;
+  Os?: string;
+  Architecture?: string;
+  Variant?: string;
+  Config?: { Labels?: Record<string, string> | null };
 }
 
 function parseNdjson<T>(stdout: string): T[] {
@@ -302,7 +327,61 @@ export function createLimaService(deps: LimaDeps = {}): LimaService {
     }
   }
 
-  return { isInstalled, listVms, listContainers, startVm, stopVm, startContainer, stopContainer, stopStartedVms, runningStartedVms };
+  async function docker(vmName: string, args: string[]): Promise<LimaExecResult | null> {
+    try {
+      return await exec(['shell', vmName, '--', 'docker', ...args]);
+    } catch {
+      return null;
+    }
+  }
+
+  async function inspectImage(vmName: string, imageId: string | undefined): Promise<RawImageInspect | null> {
+    if (!imageId) return null;
+    const result = await docker(vmName, ['image', 'inspect', '--format={{json .}}', imageId]);
+    if (result?.code !== 0) return null;
+    return parseNdjson<RawImageInspect>(result.stdout)[0] ?? null;
+  }
+
+  async function inspectContainer(vmName: string, containerId: string): Promise<ContainerInsight> {
+    const result = await exec(['shell', vmName, '--', 'docker', 'inspect', '--format={{json .}}', containerId]);
+    const container = result.code === 0 ? parseNdjson<RawContainerInspect>(result.stdout)[0] : undefined;
+    if (!container) {
+      throw new Error(result.stderr.trim() || result.stdout.trim() || `docker inspect exited with code ${result.code}`);
+    }
+    const running = container.State?.Running === true;
+    const [image, top, osRelease] = await Promise.all([
+      inspectImage(vmName, container.Image),
+      running ? docker(vmName, ['top', containerId, '-o', 'pid,args']) : null,
+      running ? docker(vmName, ['exec', containerId, 'cat', '/etc/os-release']) : null,
+    ]);
+    const os = osRelease?.code === 0 ? parseOsRelease(osRelease.stdout) : null;
+    const platform = image?.Os && image.Architecture
+      ? [image.Os, image.Architecture, image.Variant].filter(Boolean).join('/')
+      : null;
+    return {
+      running,
+      about: aboutFromLabels(image?.Config?.Labels),
+      platform,
+      built: image?.Created ?? null,
+      starts: startCommand(container.Config?.Entrypoint, container.Config?.Cmd),
+      os,
+      osUnavailable: os ? null : running ? 'unreadable' : 'not-running',
+      processes: running && top?.code === 0 ? groupProcesses(parseDockerTop(top.stdout)) : null,
+    };
+  }
+
+  return {
+    isInstalled,
+    listVms,
+    listContainers,
+    startVm,
+    stopVm,
+    startContainer,
+    stopContainer,
+    inspectContainer,
+    stopStartedVms,
+    runningStartedVms,
+  };
 }
 
 // Under `stop`'s 5s, which the app waits out on quit.

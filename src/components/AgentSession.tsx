@@ -1497,6 +1497,7 @@ export const AgentSession: React.FC<AgentSessionProps> = ({
   const sessionActions = useMemo<SessionActions>(() => ({
     projectPath,
     homeDir,
+    configDir: accountConfigDir ?? null,
     permissionMode,
     turnRunning: isLoading,
     sendPrompt: (text) => {
@@ -1515,7 +1516,7 @@ export const AgentSession: React.FC<AgentSessionProps> = ({
       rule,
     }),
     setPermissionMode: (mode) => sessionActionRefs.current.changePermissionMode(mode),
-  }), [projectPath, homeDir, permissionMode, isLoading, queuedPromptsRef, setQueuedPrompts]);
+  }), [projectPath, homeDir, accountConfigDir, permissionMode, isLoading, queuedPromptsRef, setQueuedPrompts]);
 
   // Ref-captured: the auto-start promise resolves later and needs the current send path.
   const initialPromptRef = useRef(initialPrompt);

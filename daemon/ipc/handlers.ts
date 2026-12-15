@@ -246,6 +246,7 @@ export interface Services {
     stopVm(vmName: string): Promise<void>;
     startContainer(vmName: string, containerId: string): Promise<void>;
     stopContainer(vmName: string, containerId: string): Promise<void>;
+    inspectContainer(vmName: string, containerId: string): Promise<unknown>;
     runningStartedVms(): Promise<string[]>;
   };
   filesystem?: {
@@ -992,6 +993,12 @@ export function getHandlerMap(services: Services = {}): Record<string, HandlerFn
       if (!vmName || !containerId || !lima) return null;
       await lima.stopContainer(vmName, containerId);
       return null;
+    }),
+    lima_inspect_container: wrapWith(async (p: Record<string, unknown>) => {
+      const vmName = (p?.vmName ?? p?.vm_name) as string;
+      const containerId = (p?.containerId ?? p?.container_id) as string;
+      if (!vmName || !containerId || !lima) return null;
+      return lima.inspectContainer(vmName, containerId);
     }),
 
     list_directory_contents: wrapWith((p: Record<string, unknown>) => {

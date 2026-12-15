@@ -284,6 +284,18 @@ export interface LimaDockerContainer {
   ports: string;
 }
 
+/** Mirrors `ContainerInsight` in daemon/services/container-inspect.ts. */
+export interface LimaContainerInsight {
+  running: boolean;
+  about: { description: string | null; source: string | null; license: string | null; version: string | null };
+  platform: string | null;
+  built: string | null;
+  starts: string | null;
+  os: string | null;
+  osUnavailable: 'not-running' | 'unreadable' | null;
+  processes: { name: string; count: number; args: string; command: string }[] | null;
+}
+
 /** Mirrors `CliReviewStatus` in daemon/services/claude-cli-review.ts. */
 export interface CliReviewStatus {
   installed_version: string | null;
@@ -2130,6 +2142,10 @@ export const api = {
 
   async limaStopContainer(vmName: string, containerId: string): Promise<void> {
     await apiCall("lima_stop_container", { vmName, containerId });
+  },
+
+  async limaInspectContainer(vmName: string, containerId: string): Promise<LimaContainerInsight> {
+    return apiCall<LimaContainerInsight>("lima_inspect_container", { vmName, containerId });
   },
 
   async storageListTables(): Promise<any[]> {

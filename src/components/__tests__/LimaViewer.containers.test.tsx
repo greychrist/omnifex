@@ -38,7 +38,34 @@ describe('LimaViewer container tiles', () => {
     const tile = (await screen.findByText('pituitive-proxy')).closest('li')!;
     await waitFor(() => expect(within(tile).getByText('pituitive-proxy:dev')).toBeTruthy());
     expect(within(tile).getByText('Up 14 hours')).toBeTruthy();
-    expect(within(tile).getByText('0.0.0.0:4000->80/tcp')).toBeTruthy();
     for (const label of ['Image', 'Status', 'Ports']) expect(within(tile).getByText(label)).toBeTruthy();
+  });
+
+  it('lists each published port on its own row, host port first, and the exposed-only ports apart', async () => {
+    api.limaListContainers.mockResolvedValue([
+      {
+        id: 'c2', name: 'k3d-mango-dev-serverlb', image: 'ghcr.io/k3d-io/k3d-proxy:5.9.0', state: 'running', status: 'Up 5 hours',
+        ports: '80/tcp, 127.0.0.1:8443->443/tcp, 0.0.0.0:4000->80/tcp, [::]:4000->80/tcp, 127.0.0.1:5353->53/udp',
+      },
+    ]);
+    render(<LimaViewer isActive />);
+    const tile = (await screen.findByText('k3d-mango-dev-serverlb')).closest('li')!;
+    const rows = await within(tile).findAllByTestId('published-port');
+    expect(rows.map((r) => r.textContent)).toEqual([
+      '4000→80all interfaces',
+      '5353→53udp',
+      '8443→443',
+    ]);
+    expect(within(tile).getByTestId('exposed-ports').textContent).toBe('80 not published');
+  });
+
+  it('shows a dash when the container has no ports', async () => {
+    api.limaListContainers.mockResolvedValue([
+      { id: 'c3', name: 'quiet', image: 'x', state: 'running', status: 'Up', ports: '' },
+    ]);
+    render(<LimaViewer isActive />);
+    const tile = (await screen.findByText('quiet')).closest('li')!;
+    await waitFor(() => expect(within(tile).getAllByText('—').length).toBeGreaterThan(0));
+    expect(within(tile).queryByTestId('published-port')).toBeNull();
   });
 });

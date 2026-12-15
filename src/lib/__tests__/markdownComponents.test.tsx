@@ -20,6 +20,8 @@ const { openExternal, openPath } = vi.hoisted(() => ({
   openPath: vi.fn(async () => {}),
 }));
 vi.mock("@/lib/platform", () => ({ platform: { isDesktop: true, openExternal, openPath } }));
+const { openSignInLink } = vi.hoisted(() => ({ openSignInLink: vi.fn(async () => {}) }));
+vi.mock("@/lib/signInBrowser", () => ({ openSignInLink }));
 
 import { buildMarkdownComponents } from "../markdownComponents";
 import { SessionActionsProvider, type SessionActions } from "@/contexts/SessionActionsContext";
@@ -209,9 +211,9 @@ describe("buildMarkdownComponents — copy buttons", () => {
 });
 
 describe("buildMarkdownComponents — links", () => {
-  beforeEach(() => { openExternal.mockClear(); openPath.mockClear(); });
+  beforeEach(() => { openExternal.mockClear(); openPath.mockClear(); openSignInLink.mockClear(); });
 
-  const session = { projectPath: "/Users/me/Repos/work/management", homeDir: "/Users/me" } as SessionActions;
+  const session = { projectPath: "/Users/me/Repos/work/management", homeDir: "/Users/me", configDir: "/Users/me/.claude-work" } as SessionActions;
   const renderMd = (md: string, actions: SessionActions | null = session) =>
     render(
       <SessionActionsProvider value={actions}>
@@ -221,13 +223,19 @@ describe("buildMarkdownComponents — links", () => {
       </SessionActionsProvider>,
     );
 
-  it("opens a web link in the browser, not in the app window", () => {
+  it("opens a web link in the session account's browser, not in the app window", () => {
     renderMd("[docs](https://example.com/x)");
     const link = screen.getByText("docs");
     const click = fireEvent.click(link);
     expect(click).toBe(false); // default navigation prevented
-    expect(openExternal).toHaveBeenCalledWith("https://example.com/x");
+    expect(openSignInLink).toHaveBeenCalledWith("https://example.com/x", "/Users/me/.claude-work");
     expect(openPath).not.toHaveBeenCalled();
+  });
+
+  it("opens a web link outside a session with no account", () => {
+    renderMd("[docs](https://example.com/x)", null);
+    fireEvent.click(screen.getByText("docs"));
+    expect(openSignInLink).toHaveBeenCalledWith("https://example.com/x", null);
   });
 
   it("opens an absolute file link in its default app", () => {
@@ -238,7 +246,7 @@ describe("buildMarkdownComponents — links", () => {
       "/Users/me/Repos/work/management/reports/draft.md",
       "/Users/me/Repos/work/management",
     );
-    expect(openExternal).not.toHaveBeenCalled();
+    expect(openSignInLink).not.toHaveBeenCalled();
   });
 
   it("hands a relative file link the session's project directory", () => {
@@ -264,6 +272,6 @@ describe("buildMarkdownComponents — links", () => {
     const click = fireEvent.click(screen.getByText("top"));
     expect(click).toBe(true);
     expect(openPath).not.toHaveBeenCalled();
-    expect(openExternal).not.toHaveBeenCalled();
+    expect(openSignInLink).not.toHaveBeenCalled();
   });
 });

@@ -10,6 +10,7 @@ import { CopyButton } from "@/components/ui/copy-button";
 import { FileText } from "lucide-react";
 import { platform } from "@/lib/platform";
 import { useSessionActions } from "@/contexts/SessionActionsContext";
+import { openSignInLink } from "@/lib/signInBrowser";
 
 type SyntaxTheme = Record<string, CSSProperties>;
 type CodeComponentProps = ComponentProps<"code"> & ExtraProps;
@@ -50,7 +51,7 @@ function MarkdownLink({ node: _node, href, children, ...props }: ComponentProps<
   if (kind === "other" || !href) return <a href={href} {...props}>{children}</a>;
   const onClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
     e.preventDefault();
-    const opened = kind === "web" ? platform.openExternal(href) : platform.openPath(href, session?.projectPath);
+    const opened = kind === "web" ? openSignInLink(href, session?.configDir ?? null) : platform.openPath(href, session?.projectPath);
     opened.catch(logOpenFailure);
   };
   return (

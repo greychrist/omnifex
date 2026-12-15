@@ -1377,6 +1377,7 @@ describe('lima handlers', () => {
       stopVm: vi.fn().mockResolvedValue(undefined),
       startContainer: vi.fn().mockResolvedValue(undefined),
       stopContainer: vi.fn().mockResolvedValue(undefined),
+      inspectContainer: vi.fn().mockResolvedValue({ running: true }),
       runningStartedVms: vi.fn().mockResolvedValue(['dev']),
     };
   }
@@ -1500,6 +1501,20 @@ describe('lima handlers', () => {
     await expect(
       invoke(handlers, 'lima_stop_container', { vmName: 'vm1', containerId: 'c1' }),
     ).resolves.toBeNull();
+  });
+
+  it('lima_inspect_container forwards vmName and containerId', async () => {
+    const lima = makeLima();
+    const handlers = getHandlerMap({ lima: lima });
+    await expect(
+      invoke(handlers, 'lima_inspect_container', { vm_name: 'vm1', container_id: 'c1' }),
+    ).resolves.toEqual({ running: true });
+    expect(lima.inspectContainer).toHaveBeenCalledWith('vm1', 'c1');
+  });
+
+  it('lima_inspect_container returns null without a container or the service', async () => {
+    await expect(invoke(getHandlerMap({ lima: makeLima() }), 'lima_inspect_container', { vmName: 'vm1' })).resolves.toBeNull();
+    await expect(invoke(getHandlerMap({}), 'lima_inspect_container', { vmName: 'vm1', containerId: 'c1' })).resolves.toBeNull();
   });
 });
 

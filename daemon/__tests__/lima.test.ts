@@ -473,3 +473,75 @@ describe('limactlSearchPath', () => {
     expect(limactlSearchPath(undefined).split(':')).toEqual(['/opt/homebrew/bin', '/usr/local/bin']);
   });
 });
+
+describe('inspectContainer', () => {
+  const IMAGE_ID = 'sha256:1cf6';
+  const containerJson = (running: boolean) => JSON.stringify({
+    Image: IMAGE_ID,
+    State: { Running: running },
+    Config: { Entrypoint: ['/bin/sh', '-c', 'nginx-proxy'], Cmd: null, Labels: { 'k3d.cluster.token': 'secret' } },
+  });
+  const imageJson = JSON.stringify({
+    Created: '2026-06-02T14:31:44.980860739Z',
+    Os: 'linux',
+    Architecture: 'arm64',
+    Config: { Labels: { 'org.opencontainers.image.description': 'Little helper', 'org.opencontainers.image.source': 'https://github.com/k3d-io/k3d' } },
+  });
+  const base = (running: boolean) => ({
+    'shell k3d -- docker inspect --format={{json .}} lb': { stdout: containerJson(running) + '\n' },
+    [`shell k3d -- docker image inspect --format={{json .}} ${IMAGE_ID}`]: { stdout: imageJson + '\n' },
+  });
+
+  it('reads a running container: image facts, OS and grouped processes', async () => {
+    const exec = makeFakeExec({
+      ...base(true),
+      'shell k3d -- docker top lb -o pid,args': { stdout: 'PID COMMAND\n1 nginx: master process nginx\n2 nginx: worker process\n' },
+      'shell k3d -- docker exec lb cat /etc/os-release': { stdout: 'NAME="Alpine Linux"\nVERSION_ID=3.22.2\n' },
+    });
+    const info = await createLimaService({ execLimactl: exec }).inspectContainer('k3d', 'lb');
+    expect(info).toEqual({
+      running: true,
+      about: { description: 'Little helper', source: 'https://github.com/k3d-io/k3d', license: null, version: null },
+      platform: 'linux/arm64',
+      built: '2026-06-02T14:31:44.980860739Z',
+      starts: 'nginx-proxy',
+      os: 'Alpine Linux 3.22.2',
+      osUnavailable: null,
+      processes: [{ name: 'nginx', count: 2, args: 'master process nginx', command: 'nginx: master process nginx' }],
+    });
+    expect(JSON.stringify(info)).not.toContain('secret');
+  });
+
+  it('says why the OS is unknown when the image cannot show it', async () => {
+    const exec = makeFakeExec({
+      ...base(true),
+      'shell k3d -- docker top lb -o pid,args': { stdout: 'PID COMMAND\n1 /app/server\n' },
+      'shell k3d -- docker exec lb cat /etc/os-release': { stdout: '', stderr: 'executable file not found', code: 127 },
+    });
+    const info = await createLimaService({ execLimactl: exec }).inspectContainer('k3d', 'lb');
+    expect(info).toMatchObject({ os: null, osUnavailable: 'unreadable' });
+  });
+
+  it('asks nothing of a stopped container but its image', async () => {
+    const exec = makeFakeExec(base(false));
+    const info = await createLimaService({ execLimactl: exec }).inspectContainer('k3d', 'lb');
+    expect(info).toMatchObject({ running: false, os: null, osUnavailable: 'not-running', processes: null, starts: 'nginx-proxy' });
+    expect(exec).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the container facts when the image cannot be read', async () => {
+    const exec = makeFakeExec({
+      'shell k3d -- docker inspect --format={{json .}} lb': { stdout: containerJson(false) },
+      [`shell k3d -- docker image inspect --format={{json .}} ${IMAGE_ID}`]: { stdout: '', code: 1 },
+    });
+    const info = await createLimaService({ execLimactl: exec }).inspectContainer('k3d', 'lb');
+    expect(info).toMatchObject({ platform: null, built: null, about: { description: null }, starts: 'nginx-proxy' });
+  });
+
+  it('throws when the container cannot be inspected', async () => {
+    const exec = makeFakeExec({
+      'shell k3d -- docker inspect --format={{json .}} gone': { stdout: '', stderr: 'No such object: gone', code: 1 },
+    });
+    await expect(createLimaService({ execLimactl: exec }).inspectContainer('k3d', 'gone')).rejects.toThrow('No such object: gone');
+  });
+});

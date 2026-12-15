@@ -7,6 +7,8 @@ import { HeaderLabel } from './HeaderLabel';
 import { SURFACE_BODY_BG, SURFACE_HEADER, SURFACE_RING } from '@/lib/surfaceStyles';
 import { fireAndLog } from "@/lib/fireAndLog";
 import { useSurfaceVisible } from '@/hooks/useSurfaceVisible';
+import { parseDockerPorts } from '@/lib/dockerPorts';
+import { LimaContainerInside } from './LimaContainerInside';
 
 // Each poll spawns `limactl` in the daemon: stop while hidden, and containers poll slowest.
 const VM_POLL_INTERVAL_MS = 5000;
@@ -54,6 +56,42 @@ interface LimaViewerProps {
   isActive: boolean;
 }
 
+const LOOPBACK = new Set(['127.0.0.1', '[::1]', 'localhost']);
+
+const ContainerPorts: React.FC<{ raw: string }> = ({ raw }) => {
+  const { published, exposed } = parseDockerPorts(raw);
+  if (published.length === 0 && exposed.length === 0) {
+    return <span className="font-mono min-w-0">—</span>;
+  }
+  return (
+    <div className="min-w-0 flex flex-col gap-0.5 font-mono" title={raw}>
+      {published.map((p) => (
+        <div
+          key={`${p.hostIp}|${p.hostPort}|${p.containerPort}|${p.protocol}`}
+          data-testid="published-port"
+          className="flex items-baseline gap-1.5 min-w-0"
+        >
+          <span className="tabular-nums">{p.hostPort}</span>
+          <span className="text-muted-foreground" aria-label="maps to">→</span>
+          <span className="tabular-nums text-muted-foreground">{p.containerPort}</span>
+          {p.protocol !== 'tcp' && <span className="text-muted-foreground">{p.protocol}</span>}
+          {p.hostIp === '0.0.0.0' ? (
+            <span className="font-sans text-[10px] text-amber-500">all interfaces</span>
+          ) : !LOOPBACK.has(p.hostIp) ? (
+            <span className="text-muted-foreground truncate">{p.hostIp}</span>
+          ) : null}
+        </div>
+      ))}
+      {exposed.length > 0 && (
+        <div data-testid="exposed-ports" className="text-muted-foreground">
+          {exposed.map((e) => (e.protocol && e.protocol !== 'tcp' ? `${e.port}/${e.protocol}` : e.port)).join(', ')}
+          <span className="font-sans"> not published</span>
+        </div>
+      )}
+    </div>
+  );
+};
+
 export const LimaViewer: React.FC<LimaViewerProps> = ({ isActive }) => {
   const visible = useSurfaceVisible(isActive);
   const [installed, setInstalled] = useState<boolean | null>(null);
@@ -66,6 +104,14 @@ export const LimaViewer: React.FC<LimaViewerProps> = ({ isActive }) => {
   const [pendingAction, setPendingAction] = useState<Record<string, 'starting' | 'stopping'>>({});
   const [pendingContainerAction, setPendingContainerAction] = useState<Record<string, 'starting' | 'stopping'>>({});
   const [actionError, setActionError] = useState<string | null>(null);
+  const [insideOpen, setInsideOpen] = useState<ReadonlySet<string>>(() => new Set());
+  const toggleInside = useCallback((key: string) => {
+    setInsideOpen((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
+  }, []);
 
   const loadVms = useCallback(async () => {
     const check = await api.limaCheckInstalled();
@@ -464,8 +510,15 @@ export const LimaViewer: React.FC<LimaViewerProps> = ({ isActive }) => {
                           <HeaderLabel>Status</HeaderLabel>
                           <span className="font-mono truncate min-w-0" title={c.status}>{c.status || '—'}</span>
                           <HeaderLabel>Ports</HeaderLabel>
-                          <span className="font-mono break-all min-w-0" title={c.ports}>{c.ports || '—'}</span>
+                          <ContainerPorts raw={c.ports} />
                         </div>
+                        <LimaContainerInside
+                          vmName={selectedVmObj.name}
+                          containerId={c.id}
+                          state={c.state}
+                          open={insideOpen.has(`${selectedVmObj.name}/${c.id}`)}
+                          onToggle={() => toggleInside(`${selectedVmObj.name}/${c.id}`)}
+                        />
                       </li>
                     );
                   })}
