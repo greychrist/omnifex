@@ -69,7 +69,7 @@ describe('startCommand', () => {
 });
 
 describe('aboutFromLabels', () => {
-  it('reads the OCI description, source, licence and version', () => {
+  it('reads the OCI description, source, license and version', () => {
     expect(aboutFromLabels({
       'org.opencontainers.image.description': "Little helper to run CNCF's k3s in Docker",
       'org.opencontainers.image.source': 'https://github.com/k3d-io/k3d',
