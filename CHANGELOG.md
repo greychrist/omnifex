@@ -5,6 +5,14 @@ All notable changes to OmniFex (formerly GreyChrist) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.89] — 2026-12-16
+
+### Fixed
+- Sessions on Claude Code 2.1.349 no longer show an "Unrecognized record" card for every tool call: the CLI's new `call-started` bookkeeping record is now skipped.
+
+### Changed
+- Reviewed Claude Code 2.1.349 against OmniFex.
+
 ## [0.5.88] — 2026-12-15
 
 ### Changed
