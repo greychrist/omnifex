@@ -98,6 +98,32 @@ import { probeBinaryVersion } from './util/exec-text';
  *    record), so the link survives a restart. Remote Control changelog entries are therefore
  *    in reach from now on: read them.
  *
+ * Last review: 2.1.349 -> 2.1.350 on 2026-12-16. Findings: none broken;
+ * nothing to change. Both versions installed; compiled-binary mode.
+ *
+ *  - Changelog: one entry, "Bug fixes and reliability improvements".
+ *  - Pool presence: nothing 2.1.349 had is missing. /usage anchors
+ *    unchanged (Current session 1, Current week 2, What's contributing
+ *    to your usage 1, Estimated cost: 1).
+ *  - SDK typings 0.3.349 -> 0.3.350: requests +0 -0 (64), sdk.d.ts
+ *    +0 -0 lines.
+ *  - Transcripts by 2.1.350 (1 file): nothing Unrecognized, no new
+ *    top-level key, no new attachment type.
+ *  - Stdout probe (127 frames, 17 kinds, $0.02): no Unrecognized frame,
+ *    no unhandled CLI -> host request, no new kind, no new key.
+ *    agentProgressSummaries: 0 of 2 task_progress with a summary (fifth
+ *    run in a row).
+ *  - Installed vs OmniFex: hook events, control subtypes, flags, SDK
+ *    catalog all clean.
+ *
+ *  Script + prompt: nothing stale.
+ *
+ *  OPEN ITEMS (carry forward; re-check each review):
+ *   - api_retry usage-limit wait (2.1.348 doc): up to 6 h retrying with
+ *     no frame we read, so an at-limit session shows only a spinner.
+ *     Check the first real at-limit session's tab. Still none: no
+ *     isApiErrorMessage record in either account since 2026-12-15.
+ *
  * Last review: 2.1.348 -> 2.1.349 on 2026-12-16. Findings: one live bug
  * fixed (call-started drew as Unrecognized). Both versions installed;
  * compiled-binary mode.
@@ -7549,7 +7575,7 @@ import { probeBinaryVersion } from './util/exec-text';
  * `~/.claude.json` fix (we read-modify-write that file, never replace it), and
  * the VSCode screen-reader work.
  */
-export const REVIEWED_CLI_VERSION = '2.1.349';
+export const REVIEWED_CLI_VERSION = '2.1.350';
 
 // Mirrored in src/lib/api.ts; the renderer can't import from daemon/.
 export const CLI_REVIEW_REPO_DIR_SETTING_KEY = 'cli_review_repo_dir';
