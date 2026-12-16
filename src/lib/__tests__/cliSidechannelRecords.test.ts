@@ -120,6 +120,23 @@ describe('isCliSidechannelRecord', () => {
     ).toBe(true);
   });
 
+  // CLI 2.1.349: `call-started`, one per tool call before it runs, so a resume
+  // after a crash can tell Claude the call may have run already.
+  it('recognises the 2.1.349 call-started record', () => {
+    expect(
+      isCliSidechannelRecord({
+        type: 'call-started',
+        sessionId: 's',
+        timestamp: '2026-12-16T18:36:23.090Z',
+        toolUseId: 'toolu_1',
+        name: 'Bash',
+        input: { command: 'ls' },
+        promptUuid: 'p',
+        lastRowUuid: 'p',
+      }),
+    ).toBe(true);
+  });
+
   // CLI 2.1.329: `hybrid-organization`, written with the session metadata and
   // into subagent files; `last-wins`.
   it('recognises the 2.1.329 hybrid-organization record', () => {

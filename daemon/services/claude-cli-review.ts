@@ -98,6 +98,94 @@ import { probeBinaryVersion } from './util/exec-text';
  *    record), so the link survives a restart. Remote Control changelog entries are therefore
  *    in reach from now on: read them.
  *
+ * Last review: 2.1.348 -> 2.1.349 on 2026-12-16. Findings: one live bug
+ * fixed (call-started drew as Unrecognized). Both versions installed;
+ * compiled-binary mode.
+ *
+ *  - Pool presence: nothing 2.1.348 had is missing. /usage anchors
+ *    unchanged (Current session 1, Current week 2, What's contributing
+ *    to your usage 1, Estimated cost: 1).
+ *  - Transcripts by 2.1.349: one new record, `call-started`
+ *    {sessionId, timestamp, toolUseId, name, input, promptUuid,
+ *    lastRowUuid}, one per tool call before it runs (backs the changelog's
+ *    "resumed session ran a command again after a crash: Claude is now
+ *    told it may have run already"). Not in 2.1.348's pool. Drew an orange
+ *    Unrecognized card per tool call; now in CLI_SIDECHANNEL_RECORD_TYPES.
+ *  - SDK typings 0.3.348 -> 0.3.349: requests 62 -> 64.
+ *    - ask_remote_control {mcp_server_name, message, mode, url?,
+ *      requested_schema?, elicitation_request_id}: host -> CLI, puts an
+ *      SDK host's MCP elicitation in front of the Remote Control user.
+ *      Catalog: declined (we answer elicitations ourselves).
+ *    - report_under_notice: untyped. Catalog: declined.
+ *    - crossSessionInbound: unset in an SDK session with CLAUDE_CONFIG_DIR
+ *      and no user settings refuses peers from other config dirs. We pass
+ *      --setting-sources user,project,local, so mode parity still applies.
+ *      Inert.
+ *    - managedSettingsOverride / Options.managedSettings, closeNow(),
+ *      abort-signal grace notes, startup() timeout: SDK-only. Inert.
+ *    - promptSuggestions capped on unattended turns (first 8, then 16th,
+ *      32nd...): we don't enable promptSuggestions. Inert.
+ *    - list_permission_rules liveReply / permission_rules_live_reply_v1:
+ *      we don't send list_permission_rules. Inert.
+ *    - blockReadsExemptPaths + autoMode soft_deny: classifier may now
+ *      decide shell commands blockReadsOutsideWorkingDirectories asks
+ *      about. We set neither. Inert.
+ *    - MCP Apps `_meta` from resources/list: we draw no MCP Apps UI. Inert.
+ *  - Stdout probe (177 frames, 17 kinds, $0.02): no Unrecognized frame,
+ *    no unhandled CLI -> host request, no new kind. New key
+ *    task_started.wakes_on_message (with accepts_messages, peer-message
+ *    agents; the SDK bridge strips both). Nothing reads either. Inert.
+ *    agentProgressSummaries: 0 of 2 task_progress with a summary (fourth
+ *    run in a row).
+ *
+ *  Changelog coverage: 2.1.349 (~85 entries, ~20 [VSCode]/web/runner).
+ *  - Changelog, checked (in our favor, no change):
+ *    - Resume after a crash mid-reply: Claude told a call may have run
+ *      (the call-started record above). Helps our --resume after a
+ *      daemon restart.
+ *    - MCP / connector sign-in prompt during a tool call: arrives as a
+ *      url-mode elicitation, which the engine already parses
+ *      (claude-cli-engine.ts, mode 'url'). Not seen live.
+ *    - context:fork skills returning "Skill execution completed" in SDK
+ *      sessions: fixed upstream.
+ *    - Bash >10k chars with quoted heredoc hitting deny/ask rules
+ *      (2.1.347 regression): fewer spurious cards.
+ *    - Background command 2 h limit / low-memory stop: Claude can resume.
+ *    - Lid-closed MacBook resending a long request at each wake: fixed;
+ *      was silent spend.
+ *    - Ctrl+C stopping background agents for good; subagents unable to
+ *      stop their own background agents: fixed upstream.
+ *  - Changelog, watch (self-announcing): git status/diff/log now ask
+ *    first outside auto mode in an untrusted folder; shows as cards via
+ *    buildDefaultRule. Sandbox network prompt now fails the command and
+ *    asks after the turn (TUI keys); we run no sandbox.
+ *  - Changelog, inert: MCP event subscription (opt-in beta), Claude
+ *    Platform plugin (interactive terminal only), CLAUDE_CODE_WEB_SEARCH_MODEL
+ *    (not taken), Bedrock/Vertex deniedModels, sandbox $PWD / startup files
+ *    / paths with spaces / variable-setting commands, unicode escapes,
+ *    idle compaction, @-mention overwrite, forkSession long message,
+ *    screen redraws, rewind menu, multi-line paste, IDE selection/queue,
+ *    pasted email, subagent compaction + /login window, parallel fetch,
+ *    cloud restarts, additionalDirectories skills, --fork-session /goal,
+ *    malformed MCP tool (non-1P), MCP scope, .mcpb args, plugin
+ *    test/validate, Monitor sandbox, PreToolUse defer (we defer nothing),
+ *    -p --resume deferred call, /web-setup, scheduled tasks, Team seat
+ *    message, /code-review flags, respawn hint, OTel (all), rm dialog,
+ *    Linux (all), RC slash commands while working (our RC prompts go
+ *    through the JSONL tail), auto mode subagent asks, subagent limit
+ *    20 -> 64, long sleep backgrounding, PostToolUse output with sleep,
+ *    enabledPlugins loading/downloads, prompt suggestions, /design-*,
+ *    Windows (all), self-hosted runner (all), [VSCode] (all), web (all).
+ *
+ *  Script + prompt: nothing stale. The transcript check caught
+ *  call-started, as designed.
+ *
+ *  OPEN ITEMS (carry forward; re-check each review):
+ *   - api_retry usage-limit wait (2.1.348 doc): up to 6 h retrying with
+ *     no frame we read, so an at-limit session shows only a spinner.
+ *     Check the first real at-limit session's tab. No at-limit session
+ *     yet.
+ *
  * Last review: 2.1.347 -> 2.1.348 on 2026-12-15. Findings: none broken;
  * nothing to change. Both versions installed; compiled-binary mode.
  *
@@ -7461,7 +7549,7 @@ import { probeBinaryVersion } from './util/exec-text';
  * `~/.claude.json` fix (we read-modify-write that file, never replace it), and
  * the VSCode screen-reader work.
  */
-export const REVIEWED_CLI_VERSION = '2.1.348';
+export const REVIEWED_CLI_VERSION = '2.1.349';
 
 // Mirrored in src/lib/api.ts; the renderer can't import from daemon/.
 export const CLI_REVIEW_REPO_DIR_SETTING_KEY = 'cli_review_repo_dir';

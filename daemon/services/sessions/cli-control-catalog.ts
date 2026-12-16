@@ -110,6 +110,8 @@ export const CLI_CONTROL_REQUESTS: Readonly<Record<string, CliControlEntry>> = {
   remote_control: { status: 'wired', params: '{enabled, name?}', note: 'claude.ai Remote Control from the status bar (sessions/remote-control.ts); the iPad page needs the tailnet, a phone does not.' },
   ultrareview_launch: { status: 'declined', params: '{args, confirm?}', note: 'Billed cloud review; user-triggered from the CLI only.' },
   submit_feedback: { status: 'declined', params: '{description, …}', note: 'Product feedback to Anthropic; not OmniFex\'s to send.' },
+  ask_remote_control: { status: 'declined', params: '{mcp_server_name, message, mode, url?, requested_schema?, elicitation_request_id}', note: 'Puts an SDK host\'s MCP elicitation in front of the Remote Control user; OmniFex answers elicitations itself.' },
+  report_under_notice: { status: 'declined', params: '{…}', note: 'Untyped in sdk.d.ts; nothing for a host to report.' },
   submit_survey_feedback: { status: 'declined', params: '{…}', note: 'Survey events; the host must not send them without logs_followup.' },
   message_rated: { status: 'declined', params: '{messageUuid, sentiment, surface, cleared?}', note: 'Thumbs ratings to Anthropic.' },
   get_spend_tags: { status: 'declined', params: '{search?, keys?}', note: 'Spend-attribution tags; untyped in sdk.d.ts, OmniFex sets none.' },
