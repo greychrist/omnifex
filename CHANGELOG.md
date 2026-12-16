@@ -5,6 +5,11 @@ All notable changes to OmniFex (formerly GreyChrist) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.90] — 2026-12-16
+
+### Changed
+- Reviewed against Claude Code 2.1.350: no changes needed, so the Updates popover no longer flags it as unchecked once you mark it.
+
 ## [0.5.89] — 2026-12-16
 
 ### Fixed
