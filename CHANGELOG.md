@@ -5,6 +5,15 @@ All notable changes to OmniFex (formerly GreyChrist) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.91] — 2026-12-17
+
+### Changed
+- Reviewed Claude Code 2.1.351 against OmniFex; nothing in the app needed to change.
+- The CLI release review no longer reports long-standing transcript keys as new when the previous CLI version left few transcripts behind.
+
+### Fixed
+- The CLI release review's stdout probe now gives its subagent several short turns, so it observes subagent progress summaries again instead of reporting none.
+
 ## [0.5.90] — 2026-12-16
 
 ### Changed
