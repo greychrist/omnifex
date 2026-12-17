@@ -54,8 +54,11 @@ describe('probeArgs', () => {
     expect(PROBE_PROMPTS[0]).toContain('`echo omnifex-probe`');
   });
 
-  it('keeps its subagent running in the foreground past the ~30 s before the CLI writes a progress summary', () => {
-    expect(PROBE_PROMPTS[1]).toContain("setTimeout(() => console.log('omnifex-subagent'), 40000)");
+  it('keeps its subagent taking new turns past the ~30 s before the CLI writes a progress summary', () => {
+    const timers = [...PROBE_PROMPTS[1].matchAll(/setTimeout\(\(\) => console\.log\('omnifex-step(\d)'\), (\d+)\)/g)];
+    expect(timers.map((m) => m[1])).toEqual(['1', '2', '3', '4', '5', '6']);
+    expect(timers.reduce((ms, m) => ms + Number(m[2]), 0)).toBeGreaterThanOrEqual(45000);
+    expect(PROBE_PROMPTS[1]).toContain('each as its own separate Bash call');
     expect(PROBE_PROMPTS[1]).toContain('in the foreground');
   });
 

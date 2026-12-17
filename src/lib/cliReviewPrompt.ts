@@ -90,7 +90,8 @@ grep, a file read or a transcript behind it.
      OmniFex spawns one, on the reviewing session's own account
      (\`CLAUDE_CONFIG_DIR\`, or \`CLI_REVIEW_PROBE_CONFIG_DIR\`), Haiku, no
      transcript kept, a few cents. It forces one \`can_use_tool\` ask and
-     runs a subagent long enough to earn a progress summary. It reports every
+     runs a subagent through six short calls, about 50 s of turns, to earn
+     a progress summary (one long call never earns one). It reports every
      frame kind printed, frames OmniFex would draw as Unrecognized, CLI to
      host requests the engine would fail, and \`task_progress\` frames with a
      \`summary\`. Each run is saved to

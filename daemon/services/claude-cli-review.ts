@@ -121,8 +121,13 @@ import { probeBinaryVersion } from './util/exec-text';
  *    MCP tool. Stdout-only (not in the JSONL), so main-session rows,
  *    which render from the tail, can't use it; OmniFex keeps deriving
  *    MCP labels from mcp__server__tool. Not taken.
- *    agentProgressSummaries: 0 of 3 task_progress with a summary (sixth
- *    run in a row).
+ *    agentProgressSummaries: working. The 0-summary streak since 2.1.347
+ *    was the probe: its subagent sat in one 40 s foreground command, and
+ *    the CLI writes a summary (~30 s cadence) only while an agent keeps
+ *    taking turns. Probe now runs six 8 s node timers as separate calls;
+ *    rerun: 1 of 8 task_progress with a summary, at 31.7 s. Each long
+ *    foreground Bash in a subagent also gets a local_bash task_started /
+ *    task_notification pair and background_tasks_changed frames.
  *  - Installed vs OmniFex: hook events, control subtypes, flags, SDK
  *    catalog all clean.
  *  - Rerun 2026-12-17 with the widened baseline: 10 transcript files,
@@ -133,6 +138,7 @@ import { probeBinaryVersion } from './util/exec-text';
  *  version's records to every earlier version in the scan window (the
  *  wireIngestContext false positive); the prompt says so and warns that
  *  the probe's new-key list has no such baseline.
+ *  Probe subagent prompt: six separate foreground timers (above).
  *
  *  OPEN ITEMS (carry forward; re-check each review):
  *   - api_retry usage-limit wait (2.1.348 doc): up to 6 h retrying with
