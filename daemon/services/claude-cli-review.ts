@@ -98,6 +98,48 @@ import { probeBinaryVersion } from './util/exec-text';
  *    record), so the link survives a restart. Remote Control changelog entries are therefore
  *    in reach from now on: read them.
  *
+ * Last review: 2.1.350 -> 2.1.351 on 2026-12-16. Findings: none broken;
+ * nothing to change in the app. Both versions installed; compiled-binary
+ * mode.
+ *
+ *  - Changelog: one entry, "Bug fixes and reliability improvements".
+ *  - Pool presence: nothing 2.1.350 had is missing. /usage anchors
+ *    unchanged (Current session 1, Current week 2, What's contributing
+ *    to your usage 1, Estimated cost: 1).
+ *  - SDK typings 0.3.350 -> 0.3.351: requests +0 -0 (64), sdk.d.ts
+ *    +0 -0 lines.
+ *  - Transcripts by 2.1.351 (1 file): nothing Unrecognized, no new
+ *    attachment type. "New" key assistant.wireIngestContext was noise:
+ *    {<tool_use_id>: {cwd}} per tool call, written since at least 2.1.268
+ *    (760 files across both accounts); 2.1.350 had one transcript to
+ *    compare against. Not read by OmniFex; nothing to take.
+ *  - Stdout probe (203 frames, 17 kinds, $0.02): no Unrecognized frame,
+ *    no unhandled CLI -> host request, no new kind. "New" key
+ *    assistant.tool_use_meta [{id, display_name, server_display_name,
+ *    tool_name}] is on assistant frames with an MCP tool_use; in the
+ *    2.1.349 and 2.1.350 pools too. First probe whose subagent called an
+ *    MCP tool. Stdout-only (not in the JSONL), so main-session rows,
+ *    which render from the tail, can't use it; OmniFex keeps deriving
+ *    MCP labels from mcp__server__tool. Not taken.
+ *    agentProgressSummaries: 0 of 3 task_progress with a summary (sixth
+ *    run in a row).
+ *  - Installed vs OmniFex: hook events, control subtypes, flags, SDK
+ *    catalog all clean.
+ *  - Rerun 2026-12-17 with the widened baseline: 10 transcript files,
+ *    nothing Unrecognized, 0 new keys, 0 new attachment types; probe 163
+ *    frames, 17 kinds, $0.035, nothing new, 0 of 2 progress summaries.
+ *
+ *  Script + prompt: scanTranscripts' baseline widened from the previous
+ *  version's records to every earlier version in the scan window (the
+ *  wireIngestContext false positive); the prompt says so and warns that
+ *  the probe's new-key list has no such baseline.
+ *
+ *  OPEN ITEMS (carry forward; re-check each review):
+ *   - api_retry usage-limit wait (2.1.348 doc): up to 6 h retrying with
+ *     no frame we read, so an at-limit session shows only a spinner.
+ *     Check the first real at-limit session's tab. Still none: no
+ *     isApiErrorMessage record in either account through 2026-12-17.
+ *
  * Last review: 2.1.349 -> 2.1.350 on 2026-12-16. Findings: none broken;
  * nothing to change. Both versions installed; compiled-binary mode.
  *
@@ -7575,7 +7617,7 @@ import { probeBinaryVersion } from './util/exec-text';
  * `~/.claude.json` fix (we read-modify-write that file, never replace it), and
  * the VSCode screen-reader work.
  */
-export const REVIEWED_CLI_VERSION = '2.1.350';
+export const REVIEWED_CLI_VERSION = '2.1.351';
 
 // Mirrored in src/lib/api.ts; the renderer can't import from daemon/.
 export const CLI_REVIEW_REPO_DIR_SETTING_KEY = 'cli_review_repo_dir';

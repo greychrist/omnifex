@@ -408,11 +408,29 @@ describe('scanTranscripts', () => {
         line({ type: 'user', version: '0.9.0', sessionId: 's', ignored: 1 }),
       ].join('\n'),
     });
-    const scan = scanTranscripts([dir], '1.0.0', '1.0.1', inv);
+    const scan = scanTranscripts([dir], '1.0.1', inv);
     expect(scan.files).toBe(1);
     expect(scan.unrecognized).toEqual(['brand-new-record']);
     expect(scan.newKeys).toEqual(['user.newField']);
     expect(scan.newAttachmentTypes).toEqual(['brand_new_attachment']);
+  });
+
+  it('counts a key or attachment any earlier version wrote as known, not only the immediately older one', async () => {
+    const inv = await loadInventory(REPO);
+    const line = (o: object) => JSON.stringify(o);
+    const dir = tmpDir({
+      'projects/-p/old.jsonl': [
+        line({ type: 'assistant', version: '0.9.0', sessionId: 's', wireIngestContext: {} }),
+        line({ type: 'attachment', version: '0.9.0', attachment: { type: 'rare' } }),
+      ].join('\n'),
+      'projects/-p/new.jsonl': [
+        line({ type: 'assistant', version: '1.0.1', sessionId: 's', wireIngestContext: {}, freshKey: 1 }),
+        line({ type: 'attachment', version: '1.0.1', attachment: { type: 'rare' } }),
+      ].join('\n'),
+    });
+    const scan = scanTranscripts([dir], '1.0.1', inv);
+    expect(scan.newKeys).toEqual(['assistant.freshKey']);
+    expect(scan.newAttachmentTypes).toEqual([]);
   });
 });
 

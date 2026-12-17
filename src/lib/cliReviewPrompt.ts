@@ -77,7 +77,11 @@ grep, a file read or a transcript behind it.
    - **Transcripts written by** \`{installedVersion}\`: every line it wrote
      under each account's \`projects/\` (accounts from OmniFex's database,
      or \`CLI_REVIEW_CONFIG_DIRS\`) run through the classifier, plus the
-     top-level keys and attachment types \`{reviewedVersion}\` never wrote.
+     top-level keys and attachment types no earlier version wrote in the
+     same window. The
+     probe's "keys new on kinds both printed" has no such widening: a key
+     on a frame the older probe's model never triggered (an MCP call's
+     \`tool_use_meta\`) shows as new; check the older binary's pool first.
      This is the only check that sees a record appended through a constant
      (\`api-request-route\`, 2.1.337, which every literal set missed). Zero
      files means run a session on the new CLI first.

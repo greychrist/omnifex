@@ -454,9 +454,9 @@ function jsonlFiles(dir: string, sinceMs: number, out: string[] = []): string[] 
  * What the CLI really wrote: the only check that survives a compiled binary, and the one that catches a
  * record appended through a constant (`api-request-route`, 2.1.337), which no literal extractor sees.
  */
-export function scanTranscripts(configDirs: string[], from: string, to: string, inv: Inventory, sinceMs = 0): TranscriptScan {
-  const keys = { [from]: new Set<string>(), [to]: new Set<string>() };
-  const attachments = { [from]: new Set<string>(), [to]: new Set<string>() };
+export function scanTranscripts(configDirs: string[], to: string, inv: Inventory, sinceMs = 0): TranscriptScan {
+  const keys = { known: new Set<string>(), seen: new Set<string>() };
+  const attachments = { known: new Set<string>(), seen: new Set<string>() };
   const unrecognized = new Set<string>();
   let files = 0;
   for (const dir of configDirs) {
@@ -466,19 +466,16 @@ export function scanTranscripts(configDirs: string[], from: string, to: string, 
         if (!line.trim()) continue;
         try { rows.push(JSON.parse(line)); } catch { /* a partly written last line */ }
       }
-      if (!rows.some((r) => r.version === to)) {
-        for (const r of rows) if (r.version === from) collect(r, from);
-        continue;
-      }
-      files++;
+      const written = rows.some((r) => r.version === to);
+      if (written) files++;
       for (const r of rows) {
-        if (r.version === from || r.version === to) collect(r, r.version);
-        if (r.version !== undefined && r.version !== to) continue;
+        if (typeof r.version === 'string') collect(r, r.version === to ? 'seen' : 'known');
+        if (!written || (r.version !== undefined && r.version !== to)) continue;
         if (inv.isUnrecognizedLine(r)) unrecognized.add(String(r.type) + (r.subtype ? `/${r.subtype}` : ''));
       }
     }
   }
-  function collect(r: Record<string, unknown>, v: string) {
+  function collect(r: Record<string, unknown>, v: 'known' | 'seen') {
     for (const k of Object.keys(r)) keys[v].add(`${r.type}.${k}`);
     const a = r.attachment as { type?: unknown } | undefined;
     if (r.type === 'attachment' && typeof a?.type === 'string') attachments[v].add(a.type);
@@ -486,8 +483,8 @@ export function scanTranscripts(configDirs: string[], from: string, to: string, 
   return {
     files,
     unrecognized: uniqueSorted(unrecognized),
-    newKeys: uniqueSorted([...keys[to]].filter((k) => !keys[from].has(k))),
-    newAttachmentTypes: uniqueSorted([...attachments[to]].filter((t) => !attachments[from].has(t))),
+    newKeys: uniqueSorted([...keys.seen].filter((k) => !keys.known.has(k))),
+    newAttachmentTypes: uniqueSorted([...attachments.seen].filter((t) => !attachments.known.has(t))),
   };
 }
 
@@ -669,14 +666,14 @@ export async function runReview({
   }
 
   const since = (fs.existsSync(fromPath) ? fs.statSync(fromPath) : fs.statSync(toPath)).mtimeMs - DAY_MS;
-  const scan = scanTranscripts(configDirs, from, to, inv, since);
+  const scan = scanTranscripts(configDirs, to, inv, since);
   out.push('', `## Transcripts written by ${to} (${scan.files} files across ${configDirs.length} config dirs)`);
   if (configDirs.length > 0 && scan.files === 0) out.push(`- none yet: run a session on ${to} and rerun before calling this clean`);
   out.push(`- records OmniFex draws as Unrecognized: ${scan.unrecognized.length === 0 ? 'none' : `${scan.unrecognized.length} — BUG: classify in src/lib/jsonlClassifier.ts or list in src/lib/cliSidechannelRecords.ts`}`);
   out.push(...listLines('*', scan.unrecognized, full));
-  out.push(`- top-level keys ${from} never wrote: ${scan.newKeys.length}`);
+  out.push(`- top-level keys no earlier version wrote: ${scan.newKeys.length}`);
   out.push(...listLines('+', scan.newKeys, full));
-  out.push(`- attachment types ${from} never wrote: ${scan.newAttachmentTypes.length}`);
+  out.push(`- attachment types no earlier version wrote: ${scan.newAttachmentTypes.length}`);
   out.push(...listLines('+', scan.newAttachmentTypes, full));
 
   out.push('', `## Stdout probe of ${to} (stream-json frames no transcript holds)`);
