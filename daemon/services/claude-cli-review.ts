@@ -98,6 +98,56 @@ import { probeBinaryVersion } from './util/exec-text';
  *    record), so the link survives a restart. Remote Control changelog entries are therefore
  *    in reach from now on: read them.
  *
+ * Last review: 2.1.351 -> 2.1.352 on 2026-12-17. Findings: none broken;
+ * nothing to change in the app. Both versions installed; compiled-binary
+ * mode.
+ *
+ *  - Changelog: one large entry (~70 lines). Touching our surfaces, all
+ *    (a) handled or positive:
+ *    - MCP deny/ask rules on one parameter
+ *      (`mcp__github__create_pull_request(repo:acme*)`): no rule
+ *      validation in the editor; parseRuleString / formatRuleString
+ *      (permissionCardLogic.ts) round-trip them, and the card only ever
+ *      writes allow rules, which this doesn't cover.
+ *    - Startup warning for a `~`-prefixed CLAUDE_CONFIG_DIR: buildClaudeEnv
+ *      (util/claude-env.ts) already expands `~` and resolves to absolute.
+ *    - `claude -p` result holding only the last part of the answer (or
+ *      nothing when it ends in thinking): summary-query.ts reads
+ *      `result.result`, so summaries/Brain runs get whole answers now.
+ *    - Headless/SDK sessions losing earlier conversation on resume, Esc
+ *      after start told Claude "rejected", SDK background subagents not
+ *      resuming until the main turn ended, stream-json empty-content
+ *      prefill error: CLI fixes that help us; nothing to do.
+ *    - Transcripts growing by GB from per-compaction tool-call lists: we
+ *      read no such list; inert.
+ *  - Pool presence: nothing 2.1.351 had is missing. /usage anchors
+ *    unchanged (Current session 1, Current week 2, What's contributing
+ *    to your usage 1, Estimated cost: 1).
+ *  - SDK typings 0.3.351 -> 0.3.352: requests +0 -0 (64); sdk.d.ts
+ *    +98 -15, nearly all sandbox network rules (allowRead/askWrite/
+ *    denyWrite, tlsTerminate, trustGitOverSsh, allowLocalPorts, appliesTo)
+ *    and managed `pluginRedirects`: no OmniFex surface. `client_composed`
+ *    describe now adds that a `/name` in a composed turn doesn't count as
+ *    typed for disable-model-invocation skills; we never set it (prompts
+ *    are typed, stamped origin:{kind:"human"}). Remote sidebar read-file
+ *    request gains a relative-path fallback over Remote Control; we don't
+ *    serve it. fastMode note Vertex -> Google Cloud: first-party only here.
+ *  - Transcripts by 2.1.352 (1 file): nothing Unrecognized, 0 new keys,
+ *    0 new attachment types.
+ *  - Stdout probe (166 frames, 17 kinds, $0.07): no Unrecognized frame,
+ *    no unhandled CLI -> host request, no new kind or key.
+ *    agentProgressSummaries: 1 of 8 task_progress with a summary.
+ *  - Installed vs OmniFex: hook events, control subtypes, flags, SDK
+ *    catalog all clean.
+ *
+ *  Script + prompt: nothing stale.
+ *
+ *  OPEN ITEMS (carry forward; re-check each review):
+ *   - api_retry usage-limit wait (2.1.348 doc): up to 6 h retrying with
+ *     no frame we read, so an at-limit session shows only a spinner.
+ *     Check the first real at-limit session's tab. Still none seen
+ *     through 2026-12-17.
+ *
  * Last review: 2.1.350 -> 2.1.351 on 2026-12-16. Findings: none broken;
  * nothing to change in the app. Both versions installed; compiled-binary
  * mode.
@@ -7623,7 +7673,7 @@ import { probeBinaryVersion } from './util/exec-text';
  * `~/.claude.json` fix (we read-modify-write that file, never replace it), and
  * the VSCode screen-reader work.
  */
-export const REVIEWED_CLI_VERSION = '2.1.351';
+export const REVIEWED_CLI_VERSION = '2.1.352';
 
 // Mirrored in src/lib/api.ts; the renderer can't import from daemon/.
 export const CLI_REVIEW_REPO_DIR_SETTING_KEY = 'cli_review_repo_dir';
