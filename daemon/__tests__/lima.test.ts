@@ -93,15 +93,30 @@ describe('lima service', () => {
   });
 
   describe('containerStats', () => {
-    it('reads one `docker stats --no-stream` snapshot for every running container', async () => {
-      const exec = makeFakeExec({
-        'shell default -- docker stats --no-stream --format={{json .}}': {
-          stdout: '{"CPUPerc":"0.54%","ID":"90196c76fa5f","MemPerc":"1.73%","MemUsage":"830MiB / 46.95GiB","Name":"db"}\n',
-        },
-      });
+    const full = '90196c76fa5f3bbd0f277664d0f0ae1ba7faf96063e1adc22e0ce7ffd63e863b';
+    const stdout = [
+      '{"CPUPerc":"0.54%","ID":"90196c76fa5f","MemPerc":"1.73%","MemUsage":"830MiB / 46.95GiB","Name":"db"}',
+      '{"CPUPerc":"1.00%","ID":"572b8a337c96","MemPerc":"0.35%","MemUsage":"169MiB / 46.95GiB","Name":"web"}',
+      `== /sys/fs/cgroup/system.slice/docker-${full}.scope/memory.stat`,
+      'anon 600031232',
+      'file 33420304384',
+      'inactive_file 33364463616',
+      '',
+    ].join('\n');
+
+    it('reads docker stats and each container\'s cgroup file cache in one shell', async () => {
+      const exec = vi.fn(async (_args: string[]) => ({ stdout, stderr: '', code: 0 }));
       const stats = await createLimaService({ execLimactl: exec }).containerStats('default');
-      expect(stats).toEqual([expect.objectContaining({ id: '90196c76fa5f', name: 'db', cpuPercent: 0.54, memUsedBytes: 830 * 1024 ** 2 })]);
-      expect(exec).toHaveBeenCalledWith(expect.any(Array), { timeoutMs: 15000 });
+      expect(stats).toEqual([
+        expect.objectContaining({ id: '90196c76fa5f', name: 'db', cpuPercent: 0.54, memUsedBytes: 830 * 1024 ** 2, cacheBytes: 33420304384 }),
+        expect.objectContaining({ id: '572b8a337c96', name: 'web', cacheBytes: null }),
+      ]);
+      expect(exec).toHaveBeenCalledTimes(1);
+      const [args] = exec.mock.calls[0];
+      expect(args.slice(0, 4)).toEqual(['shell', 'default', '--', 'sh']);
+      expect(args.join(' ')).toContain('docker stats --no-stream');
+      expect(args.join(' ')).toContain('memory.stat');
+      expect(exec.mock.calls[0]).toEqual([expect.any(Array), { timeoutMs: 15000 }]);
     });
 
     it('returns [] when docker is unreachable', async () => {

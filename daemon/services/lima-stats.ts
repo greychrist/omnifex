@@ -43,6 +43,7 @@ export interface DockerContainerStats {
   memUsedBytes: number | null;
   memLimitBytes: number | null;
   memPercent: number | null;
+  cacheBytes: number | null;
 }
 
 export const HOST_SHARE_WARNING = 0.25;
@@ -164,7 +165,22 @@ export function parseDockerStats(stdout: string): DockerContainerStats[] {
       memUsedBytes: parseDockerSize(used ?? ''),
       memLimitBytes: parseDockerSize(limit ?? ''),
       memPercent: parsePercent(raw.MemPerc),
+      cacheBytes: null,
     });
+  }
+  return out;
+}
+
+export function parseCgroupFileCache(stdout: string): Map<string, number> {
+  const out = new Map<string, number>();
+  let id: string | null = null;
+  for (const line of stdout.split('\n')) {
+    if (line.startsWith('== ')) {
+      id = /\/(?:docker-([0-9a-f]{64})\.scope|docker\/([0-9a-f]{64}))\/memory\.stat$/.exec(line)?.slice(1).find(Boolean) ?? null;
+      continue;
+    }
+    const m = /^file (\d+)$/.exec(line);
+    if (m && id) out.set(id, Number(m[1]));
   }
   return out;
 }

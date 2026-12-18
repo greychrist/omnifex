@@ -321,6 +321,7 @@ export interface LimaContainerStats {
   memUsedBytes: number | null;
   memLimitBytes: number | null;
   memPercent: number | null;
+  cacheBytes: number | null;
 }
 
 /** Mirrors `ContainerInsight` in daemon/services/container-inspect.ts. */

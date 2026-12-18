@@ -46,7 +46,8 @@ const VALUE_PILL =
 function formatContainerStats(s: LimaContainerStats): string {
   const mem = s.memUsedBytes === null ? '—' : formatBytes(s.memUsedBytes);
   const cpu = s.cpuPercent === null ? '—' : `${s.cpuPercent.toFixed(s.cpuPercent >= 10 ? 0 : 1)}%`;
-  return `${mem} · CPU ${cpu}`;
+  const cache = !s.cacheBytes ? '' : ` · ${formatBytes(s.cacheBytes)} cache`;
+  return `${mem}${cache} · CPU ${cpu}`;
 }
 
 function ContainerStatsRow({ stats }: { stats: LimaContainerStats | undefined }) {

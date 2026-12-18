@@ -41,7 +41,7 @@ beforeEach(() => {
     { id: 'aaaaaaaaaaaa', name: 'stopped_one', image: 'x', state: 'exited', status: 'Exited', ports: '' },
   ]);
   api.limaContainerStats.mockReset().mockResolvedValue([
-    { id: '90196c76fa5f', name: 'encompass_mysql', cpuPercent: 0.54, memUsedBytes: 830 * 1024 ** 2, memLimitBytes: 47 * GiB, memPercent: 1.73 },
+    { id: '90196c76fa5f', name: 'encompass_mysql', cpuPercent: 0.54, memUsedBytes: 830 * 1024 ** 2, memLimitBytes: 47 * GiB, memPercent: 1.73, cacheBytes: 31.1 * GiB },
   ]);
   api.limaVmStats.mockReset().mockResolvedValue(SNAP);
   (window as unknown as { electronAPI: unknown }).electronAPI = { onEvent: vi.fn(() => () => {}) };
@@ -64,6 +64,13 @@ describe('LimaViewer VM stats', () => {
     expect(stats.textContent).toContain('10-min avg 42%');
   });
 
+  it('keeps each stats label on one line', async () => {
+    render(<LimaViewer isActive />);
+    const stats = await within(await card('errProof')).findByTestId('lima-vm-stats');
+    const label = within(stats).getByText('On Mac').closest('[title]') as HTMLElement;
+    expect(label.className).toContain('whitespace-nowrap');
+  });
+
   it('lists the VM’s issues on its card', async () => {
     render(<LimaViewer isActive />);
     const c = await card('errProof');
@@ -80,7 +87,7 @@ describe('LimaViewer VM stats', () => {
   it('shows memory and CPU on each running container, matched by short id', async () => {
     render(<LimaViewer isActive />);
     const tile = (await screen.findByText('encompass_mysql')).closest('li')!;
-    await waitFor(() => expect(within(tile).getByTestId('container-stats').textContent).toBe('830 MiB · CPU 0.5%'));
+    await waitFor(() => expect(within(tile).getByTestId('container-stats').textContent).toBe('830 MiB · 31 GiB cache · CPU 0.5%'));
     const stopped = (await screen.findByText('stopped_one')).closest('li')!;
     expect(within(stopped).queryByTestId('container-stats')).toBeNull();
   });

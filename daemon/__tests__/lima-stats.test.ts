@@ -6,6 +6,7 @@ import {
   createLimaMonitor,
   evaluateIssues,
   listRunningVms,
+  parseCgroupFileCache,
   parseCpuTime,
   parseDockerSize,
   parseDockerStats,
@@ -95,6 +96,20 @@ describe('parsers', () => {
     expect(parseDockerSize('--')).toBeNull();
   });
 
+  it('reads file cache per container from cgroup v2 memory.stat, systemd or cgroupfs layout', () => {
+    const a = 'a'.repeat(64);
+    const b = 'b'.repeat(64);
+    const out = [
+      `== /sys/fs/cgroup/system.slice/docker-${a}.scope/memory.stat`,
+      'anon 1', 'file 2048', 'inactive_file 1024',
+      `== /sys/fs/cgroup/docker/${b}/memory.stat`,
+      'file 10',
+      '== /sys/fs/cgroup/elsewhere/memory.stat',
+      'file 99',
+    ].join('\n');
+    expect(parseCgroupFileCache(out)).toEqual(new Map([[a, 2048], [b, 10]]));
+  });
+
   it('parses docker stats rows', () => {
     const out = [
       '{"CPUPerc":"0.54%","Container":"90196c76fa5f3bbd","ID":"90196c76fa5f","MemPerc":"1.73%","MemUsage":"830MiB / 46.95GiB","Name":"encompass_mysql"}',
@@ -102,8 +117,8 @@ describe('parsers', () => {
       '{"CPUPerc":"--","ID":"abc","MemPerc":"--","MemUsage":"-- / --","Name":"dead"}',
     ].join('\n');
     expect(parseDockerStats(out)).toEqual([
-      { id: '90196c76fa5f', name: 'encompass_mysql', cpuPercent: 0.54, memUsedBytes: 830 * 1024 ** 2, memLimitBytes: expect.closeTo(46.95 * GiB, -3) as number, memPercent: 1.73 },
-      { id: 'abc', name: 'dead', cpuPercent: null, memUsedBytes: null, memLimitBytes: null, memPercent: null },
+      { id: '90196c76fa5f', name: 'encompass_mysql', cpuPercent: 0.54, memUsedBytes: 830 * 1024 ** 2, memLimitBytes: expect.closeTo(46.95 * GiB, -3) as number, memPercent: 1.73, cacheBytes: null },
+      { id: 'abc', name: 'dead', cpuPercent: null, memUsedBytes: null, memLimitBytes: null, memPercent: null, cacheBytes: null },
     ]);
   });
 });

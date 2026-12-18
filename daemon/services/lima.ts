@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 import { execFileOnPath } from './util/spawn';
-import { parseDockerStats, type DockerContainerStats } from './lima-stats';
+import { parseCgroupFileCache, parseDockerStats, type DockerContainerStats } from './lima-stats';
 import {
   aboutFromLabels,
   groupProcesses,
@@ -110,6 +110,13 @@ export interface LimaService {
 
 const DEFAULT_TIMEOUT_MS = 8000;
 const STATS_TIMEOUT_MS = 15000;
+const CONTAINER_STATS_SCRIPT = [
+  "docker stats --no-stream --format '{{json .}}' || exit 1",
+  'for f in /sys/fs/cgroup/system.slice/docker-*.scope/memory.stat /sys/fs/cgroup/docker/*/memory.stat; do',
+  '  [ -r "$f" ] && echo "== $f" && grep "^file " "$f"',
+  'done',
+  'exit 0',
+].join('\n');
 const LIFECYCLE_TIMEOUT_MS = 5 * 60 * 1000;
 const DEFAULT_MAX_BUFFER = 16 * 1024 * 1024;
 
@@ -277,8 +284,13 @@ export function createLimaService(deps: LimaDeps = {}): LimaService {
 
   async function containerStats(vmName: string): Promise<DockerContainerStats[]> {
     try {
-      const result = await exec(['shell', vmName, '--', 'docker', 'stats', '--no-stream', '--format={{json .}}'], { timeoutMs: STATS_TIMEOUT_MS });
-      return result.code === 0 ? parseDockerStats(result.stdout) : [];
+      const result = await exec(['shell', vmName, '--', 'sh', '-c', CONTAINER_STATS_SCRIPT], { timeoutMs: STATS_TIMEOUT_MS });
+      if (result.code !== 0) return [];
+      const cache = parseCgroupFileCache(result.stdout);
+      return parseDockerStats(result.stdout).map((s) => {
+        const hit = [...cache].find(([full]) => full.startsWith(s.id));
+        return hit ? { ...s, cacheBytes: hit[1] } : s;
+      });
     } catch {
       return [];
     }

@@ -44,8 +44,8 @@ export const LimaVmStatsPanel: React.FC<LimaVmStatsPanelProps> = ({ allocatedByt
   const footprint = stats.hostFootprintBytes;
   const guest = stats.guest;
   return (
-    <div data-testid="lima-vm-stats" className="col-span-2 grid grid-cols-[2.5rem_1fr] gap-x-2 gap-y-1 items-center pt-1">
-      <span title="Memory this VM holds on the Mac (Activity Monitor's Memory column)"><HeaderLabel>On Mac</HeaderLabel></span>
+    <div data-testid="lima-vm-stats" className="col-span-2 grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 items-center pt-1">
+      <span className="whitespace-nowrap" title="Memory this VM holds on the Mac (Activity Monitor's Memory column)"><HeaderLabel>On Mac</HeaderLabel></span>
       <div className="min-w-0 space-y-0.5">
         <Bar total={allocatedBytes} segments={footprint === null ? [] : [{ bytes: footprint, className: severityFill(issues, 'host-memory', 'bg-violet-400') }]} />
         <div className="font-mono text-[10px] text-muted-foreground truncate">
@@ -55,7 +55,7 @@ export const LimaVmStatsPanel: React.FC<LimaVmStatsPanelProps> = ({ allocatedByt
         </div>
       </div>
 
-      <span title="Memory inside the VM: what its programs use, and file cache the Mac still backs"><HeaderLabel>In VM</HeaderLabel></span>
+      <span className="whitespace-nowrap" title="Memory inside the VM: what its programs use, and file cache the Mac still backs"><HeaderLabel>In VM</HeaderLabel></span>
       <div className="min-w-0 space-y-0.5">
         <Bar
           total={guest?.totalBytes ?? allocatedBytes}
@@ -69,7 +69,7 @@ export const LimaVmStatsPanel: React.FC<LimaVmStatsPanelProps> = ({ allocatedByt
         </div>
       </div>
 
-      <span title="Share of one Mac core; 100% is one full core"><HeaderLabel>CPU</HeaderLabel></span>
+      <span className="whitespace-nowrap" title="Share of one Mac core; 100% is one full core"><HeaderLabel>CPU</HeaderLabel></span>
       <div className={cn('font-mono text-[10px]', issues.some((i) => i.kind === 'cpu') ? 'text-amber-400' : 'text-muted-foreground')}>
         {stats.cpuPercent === null ? '—' : pct(stats.cpuPercent)}
         {stats.cpuAvgPercent !== null && ` · 10-min avg ${pct(stats.cpuAvgPercent)}`}
