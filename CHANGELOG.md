@@ -5,6 +5,19 @@ All notable changes to OmniFex (formerly GreyChrist) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.95] — 2026-12-18
+
+### Fixed
+
+- The slash-command menu now lists the session's own commands, including skills from MCP servers and commands that change mid-session. The per-session list had always been empty, because it was read from a frame that never carries it.
+- The account check at session start now runs: a session signed in to the wrong account, or signed out, shows the mismatch banner. It had always seen no email and passed silently.
+- Each session now refreshes the account's model catalog from the CLI, instead of only a separate CLI launch filling it.
+
+### Changed
+
+- Reviewed against Claude Code 2.1.353.
+- Project guidance files trimmed to the rules that the code itself can't show.
+
 ## [0.5.94] — 2026-12-18
 
 ### Added
