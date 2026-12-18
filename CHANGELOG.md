@@ -5,6 +5,13 @@ All notable changes to OmniFex (formerly GreyChrist) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.93] — 2026-12-18
+
+### Added
+- Lima: each running VM card shows the memory the VM holds on the Mac (the same figure Activity Monitor reports), what its programs use inside the VM next to its file cache, and CPU now and averaged over 10 minutes.
+- Lima: each running container shows its memory and CPU use.
+- Lima: the titlebar Lima button carries a badge counting VM issues (a VM holding a quarter or more of the Mac's memory, a VM nearly out of its own memory, or a VM busy for 10 minutes); hover it to list them, and each issue also appears on its VM's card.
+
 ## [0.5.92] — 2026-12-17
 
 ### Changed
