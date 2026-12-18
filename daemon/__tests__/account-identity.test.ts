@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
+  sessionInitMismatch,
   readOauthIdentity,
   probeAuthStatus,
   emailsMatch,
@@ -365,5 +366,25 @@ describe('emailsMatch', () => {
     expect(emailsMatch('a@b.c', undefined)).toBe(false);
     expect(emailsMatch('', '')).toBe(false);
     expect(emailsMatch('   ', 'a@b.c')).toBe(false);
+  });
+});
+
+describe('sessionInitMismatch', () => {
+  const account = { expected_email: 'me@example.com' };
+
+  it('a CLI reporting no email is signed out, which is a mismatch', () => {
+    expect(sessionInitMismatch(account, '/c', null)).toEqual({
+      expected: 'me@example.com', detected: null, configDir: '/c', source: 'session-init',
+    });
+  });
+
+  it('a different email is a mismatch, the same one (any case) is not', () => {
+    expect(sessionInitMismatch(account, '/c', 'other@example.com')?.detected).toBe('other@example.com');
+    expect(sessionInitMismatch(account, '/c', 'Me@Example.com')).toBeNull();
+  });
+
+  it('says nothing for an account with no expected email, or no account', () => {
+    expect(sessionInitMismatch({ expected_email: null }, '/c', null)).toBeNull();
+    expect(sessionInitMismatch(null, '/c', 'x@example.com')).toBeNull();
   });
 });

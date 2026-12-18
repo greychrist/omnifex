@@ -47,7 +47,7 @@ claude.ai Remote Control, asked for with the `remote_control` control request. T
 
 ## Account identity
 
-An account with `expected_email` is checked twice at start, both non-blocking: `.claude.json`'s `oauthAccount.emailAddress` for the re-resolved config dir (`lifecycle.start()`), then `account.email` in the CLI's `system:init` (`runtime.ts`). Both emit `session-account-mismatch:<tabId>`; `detected: null` (signed out) counts as a mismatch. Never run `claude auth status` on the start path: it costs a spawn.
+An account with `expected_email` is checked twice at start, both non-blocking: `.claude.json`'s `oauthAccount.emailAddress` for the re-resolved config dir (`lifecycle.start()`), then `account.email` from the CLI's `initialize` reply, read once `system:init` has arrived and the reply has landed (`runtime.ts`; `system:init` itself carries no account, models or commands). Both emit `session-account-mismatch:<tabId>`; `detected: null` (signed out) counts as a mismatch. Signed out, the reply's `account` still comes, with no `email` and `tokenSource: "none"` (2.1.353); a reply with no `account` at all is an older CLI and is not checked. Never run `claude auth status` on the start path: it costs a spawn.
 
 A CLI whose OAuth refresh fails stays signed out until restarted, while `.claude.json` still looks fine. Only the transcript shows it: `sessionAuthFailure` plus `useSessionAuthExpiry`, which restarts on `announceAccountSignedIn` unless a turn is running.
 

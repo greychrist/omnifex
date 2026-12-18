@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import type { LogEntry } from './logging';
+import type { AccountMismatch } from './sessions/types';
 
 export interface OauthIdentity {
   email: string | null;
@@ -191,6 +192,17 @@ export function classifyIdentity(opts: {
   const detected = (opts.detected ?? '').trim();
   if (!detected) return 'signed-out';
   return emailsMatch(expected, detected) ? 'verified' : 'mismatch';
+}
+
+export function sessionInitMismatch(
+  account: { expected_email?: string | null } | null | undefined,
+  configDir: string,
+  observedEmail: string | null,
+): AccountMismatch | null {
+  const expected = account?.expected_email;
+  const status = classifyIdentity({ accountExists: !!account, expected, detected: observedEmail });
+  if ((status !== 'mismatch' && status !== 'signed-out') || !expected) return null;
+  return { expected, detected: observedEmail, configDir, source: 'session-init' };
 }
 
 /** No Gmail dot/plus normalization: addresses the user considers distinct must not compare equal. */

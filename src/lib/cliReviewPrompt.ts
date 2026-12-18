@@ -78,10 +78,7 @@ grep, a file read or a transcript behind it.
      under each account's \`projects/\` (accounts from OmniFex's database,
      or \`CLI_REVIEW_CONFIG_DIRS\`) run through the classifier, plus the
      top-level keys and attachment types no earlier version wrote in the
-     same window. The
-     probe's "keys new on kinds both printed" has no such widening: a key
-     on a frame the older probe's model never triggered (an MCP call's
-     \`tool_use_meta\`) shows as new; check the older binary's pool first.
+     same window.
      This is the only check that sees a record appended through a constant
      (\`api-request-route\`, 2.1.337, which every literal set missed). Zero
      files means run a session on the new CLI first.
@@ -96,7 +93,9 @@ grep, a file read or a transcript behind it.
      host requests the engine would fail, and \`task_progress\` frames with a
      \`summary\`. Each run is saved to
      \`<userData>/cli-review-probes/<version>.json\` (plus the raw frames), so
-     the next review diffs frame kinds and keys version to version. This is
+     the next review diffs frame kinds and keys against every earlier saved
+     probe (the model's choices vary run to run, so one older probe alone
+     flagged \`system/thinking_tokens\` as new in 2.1.353). This is
      the only check that sees stdout-only frames. It sees only what its
      prompts trigger: peer messages, workflows and auto-mode asks stay
      unprobed.
@@ -160,7 +159,7 @@ grep, a file read or a transcript behind it.
      orange card the first time a peer message arrived, while every check
      read clean: it is stdout-only, and the record checks read only what the
      CLI writes to disk. The stdout probe lists each one it printed with no
-     kind, and the kinds the older version's probe never printed. Read its
+     kind, and the kinds no earlier probe printed. Read its
      emitter (the raw frames sit beside the probe's saved result), then give
      it a kind in \`src/lib/messageKind.ts\`
      (\`classifyStandaloneKind\`), consume it, or baseline it with why.

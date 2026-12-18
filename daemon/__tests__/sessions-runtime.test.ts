@@ -14,6 +14,7 @@ import type {
   AgentEngineExit,
   AgentMessage,
   AgentPermissionRequest,
+  InitData,
 } from '../services/agents/types';
 import type { LoggingService, LogEntry } from '../services/logging';
 
@@ -171,6 +172,47 @@ describe('runtime.listenToMessages — model catalog write-through', () => {
   });
 });
 
+describe('runtime.listenToMessages — data from the initialize reply', () => {
+  it('runs the catalog write and the account check once the reply lands, after system:init', async () => {
+    const engine = makeFakeEngine();
+    vi.mocked(engine.getInitData).mockReturnValue({});
+    let land: (d: InitData) => void = () => {};
+    engine.whenInitialized = vi.fn(() => new Promise<InitData | null>((resolve) => { land = resolve; }));
+    const handle = makeHandle(engine);
+    const sessions = new Map<string, SessionHandle>([['tab-1', handle]]);
+    const modelCatalogSink = vi.fn();
+    const accountMismatchSink = vi.fn(() => null);
+    void listenToMessages('tab-1', handle, {
+      sendToRenderer: vi.fn(), rateLimitHook: null, sessions, modelCatalogSink, accountMismatchSink,
+    });
+
+    engine._emitMessage({ type: 'system', subtype: 'init' });
+    expect(accountMismatchSink).not.toHaveBeenCalled();
+
+    const models = [{ value: 'default', displayName: 'Default' }];
+    land({ models, account: { email: 'me@example.com' } });
+    await vi.waitFor(() => { expect(accountMismatchSink).toHaveBeenCalledWith('/c', 'me@example.com'); });
+    expect(modelCatalogSink).toHaveBeenCalledWith('/c', models);
+    expect(handle.initData).toMatchObject({ models });
+  });
+
+  it('drops a reply that lands after the session is gone', async () => {
+    const engine = makeFakeEngine();
+    let land: (d: InitData) => void = () => {};
+    engine.whenInitialized = vi.fn(() => new Promise<InitData | null>((resolve) => { land = resolve; }));
+    const handle = makeHandle(engine);
+    const sessions = new Map<string, SessionHandle>([['tab-1', handle]]);
+    const accountMismatchSink = vi.fn(() => null);
+    void listenToMessages('tab-1', handle, { sendToRenderer: vi.fn(), rateLimitHook: null, sessions, accountMismatchSink });
+
+    engine._emitMessage({ type: 'system', subtype: 'init' });
+    sessions.delete('tab-1');
+    land({ account: { email: 'me@example.com' } });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(accountMismatchSink).not.toHaveBeenCalled();
+  });
+});
+
 describe('runtime.listenToMessages — account identity re-check', () => {
   function setup(account: unknown) {
     const engine = makeFakeEngine();
@@ -219,8 +261,16 @@ describe('runtime.listenToMessages — account identity re-check', () => {
     expect(sent.some(([ch]) => ch.startsWith('session-account-mismatch:'))).toBe(false);
   });
 
-  it('passes null when the init payload carries no account block', () => {
+  it('skips the check when the CLI sent no account block at all', () => {
     const { engine, accountMismatchSink } = setup(undefined);
+
+    engine._emitMessage({ type: 'system', subtype: 'init' });
+
+    expect(accountMismatchSink).not.toHaveBeenCalled();
+  });
+
+  it('passes null when the account block has no email: the CLI is signed out', () => {
+    const { engine, accountMismatchSink } = setup({ tokenSource: 'none', apiProvider: 'firstParty' });
     accountMismatchSink.mockReturnValue(null);
 
     engine._emitMessage({ type: 'system', subtype: 'init' });

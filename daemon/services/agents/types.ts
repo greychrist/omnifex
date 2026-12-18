@@ -103,6 +103,8 @@ export interface AgentEngine {
   getResumeId(): string | null;
 
   getInitData(): InitData | null;
+  /** Settles once the CLI has answered (or refused) `initialize`, whose reply carries what `system:init` lacks. */
+  whenInitialized?(): Promise<InitData | null>;
 
   onMessage(cb: (m: AgentMessage) => void): Disposable;
   onPermissionRequest(cb: (r: AgentPermissionRequest) => void): Disposable;

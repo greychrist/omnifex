@@ -46,8 +46,8 @@ import { createCodexSessionWalker } from '../services/codex-session-walker';
 import {
   readOauthIdentity,
   probeAuthStatus,
-  classifyIdentity,
   createAccountIdentityVerdict,
+  sessionInitMismatch,
   watchOauthIdentity,
 } from '../services/account-identity';
 import { createLoginExpiryService } from '../services/login-expiry';
@@ -481,14 +481,8 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
       if (verdict.expected === null) return null;
       return { expected: verdict.expected, detected: verdict.detected, configDir, source: 'oauth-file' as const };
     },
-    (configDir: string, observedEmail: string | null) => {
-      if (observedEmail === null) return null;
-      const account = accountsService.getAccountByConfigDir(configDir);
-      const expected = account?.expected_email;
-      const status = classifyIdentity({ accountExists: !!account, expected, detected: observedEmail });
-      if (status !== 'mismatch' || !expected) return null;
-      return { expected, detected: observedEmail, configDir, source: 'session-init' as const };
-    },
+    (configDir: string, observedEmail: string | null) =>
+      sessionInitMismatch(accountsService.getAccountByConfigDir(configDir), configDir, observedEmail),
     (configDir: string) => {
       try {
         const account = accountsService.getAccountByConfigDir(configDir);

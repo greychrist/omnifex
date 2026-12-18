@@ -6,7 +6,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { analyzeProbe, handledCliRequests, loadProbe, saveProbe, spawnClaude, runProbe, type ProbeRun } from './cli-review-probe';
+import { analyzeProbe, handledCliRequests, loadProbeBaseline, saveProbe, spawnClaude, runProbe, type ProbeRun } from './cli-review-probe';
 
 export interface Extractor {
   name: string;
@@ -681,7 +681,7 @@ export async function runReview({
     out.push(`- skipped: rerun with --probe (a short real session, under $1) before calling stdout-only frames clean`);
   } else {
     const run = await probe(toPath);
-    const before = probeDir ? loadProbe(probeDir, from) : null;
+    const before = probeDir ? loadProbeBaseline(probeDir, to) : null;
     const a = analyzeProbe(run.frames, inv, handledCliRequests(repoRoot), before);
     if (run.error) out.push(`- probe stopped early: ${run.error}${run.stderr ? ` (stderr: ${run.stderr.trim().slice(0, 300)})` : ''}`);
     if (run.frames.length === 0) {
@@ -698,10 +698,10 @@ export async function runReview({
     out.push(...listLines('*', a.unhandledCliRequests, full));
     out.push(`- task_progress frames with a summary: ${a.taskProgress.withSummary} of ${a.taskProgress.frames}${a.taskProgress.frames === 0 ? ' (no subagent progress seen: agentProgressSummaries unverified)' : ''}`);
     if (!before) {
-      out.push(`- no probe of ${from} saved${probeDir ? ` in ${probeDir}` : ''}: the version-to-version frame diff starts next review`);
+      out.push(`- no probe earlier than ${to} saved${probeDir ? ` in ${probeDir}` : ''}: the frame diff starts next review`);
     } else {
-      out.push(`- kinds ${from} never printed: ${a.newKinds.length}`, ...listLines('+', a.newKinds, full));
-      out.push(`- kinds ${from} printed and ${to} did not: ${a.goneKinds.length} (same prompts, but the model's choices vary)`, ...listLines('-', a.goneKinds, full));
+      out.push(`- kinds no earlier probe printed: ${a.newKinds.length}`, ...listLines('+', a.newKinds, full));
+      out.push(`- kinds an earlier probe printed and ${to} did not: ${a.goneKinds.length} (same prompts, but the model's choices vary)`, ...listLines('-', a.goneKinds, full));
       out.push(`- keys new on kinds both printed: ${a.newKeys.length}`, ...listLines('+', a.newKeys, full));
     }
   }

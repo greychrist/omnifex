@@ -13,6 +13,7 @@ import {
   runProbe,
   saveProbe,
   loadProbe,
+  loadProbeBaseline,
   type ProbeFrame,
 } from '../../scripts/cli-review-probe';
 
@@ -122,6 +123,23 @@ describe('saveProbe / loadProbe', () => {
     const raw = fs.readFileSync(path.join(dir, '9.9.9.frames.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
     expect(raw).toEqual([init, result]);
     expect(loadProbe(dir, '0.0.1')).toBeNull();
+  });
+});
+
+describe('loadProbeBaseline', () => {
+  it('unions the kinds and keys of every probe saved for an earlier version', async () => {
+    const dir = mkTmp();
+    const inv = await loadInventory(REPO);
+    const thinking: ProbeFrame = { type: 'system', subtype: 'thinking_tokens', session_id: 's', uuid: 'u3' };
+    saveProbe(dir, '2.1.9', analyzeProbe([init, thinking], inv, [], null), [init, thinking]);
+    saveProbe(dir, '2.1.10', analyzeProbe([init, result], inv, [], null), [init, result]);
+    saveProbe(dir, '2.1.11', analyzeProbe([{ ...init, later: 1 }], inv, [], null), [init]);
+    const base = loadProbeBaseline(dir, '2.1.11');
+    expect(base?.kinds).toEqual(['result/success', 'system/init', 'system/thinking_tokens']);
+    expect(base?.keys).not.toContain('system/init.later');
+    const after = analyzeProbe([init, thinking, result], inv, [], base);
+    expect(after.newKinds).toEqual([]);
+    expect(loadProbeBaseline(dir, '2.1.9')).toBeNull();
   });
 });
 

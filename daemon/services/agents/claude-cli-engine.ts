@@ -111,6 +111,9 @@ export function createClaudeCliEngine(
   let child: ChildProcessWithoutNullStreams | null = null;
   let sessionId: string | null = null;
   let initData: InitData | null = null;
+  let commands: unknown[] | undefined;
+  let replied: Pick<InitData, 'models' | 'agents' | 'account'> = {};
+  let initialized: Promise<InitData | null> | null = null;
   const messageCallbacks: ((m: AgentMessage) => void)[] = [];
   const permissionCallbacks: ((r: AgentPermissionRequest) => void)[] = [];
   const elicitationCallbacks: ((r: AgentElicitationRequest) => void)[] = [];
@@ -229,11 +232,15 @@ export function createClaudeCliEngine(
       return;
     }
 
+    if (p?.type === 'system' && p?.subtype === 'commands_changed') {
+      const changed = (payload as { commands?: unknown }).commands;
+      if (Array.isArray(changed)) commands = changed;
+    }
+
     if (p?.type === 'system' && p?.subtype === 'init') {
       if (typeof p.session_id === 'string') sessionId = p.session_id;
       const init = payload as {
         account?: unknown;
-        commands?: unknown[];
         models?: unknown[];
         agents?: unknown[];
         plugins?: unknown[];
@@ -241,7 +248,6 @@ export function createClaudeCliEngine(
       };
       initData = {
         account: init.account,
-        commands: init.commands,
         models: init.models,
         agents: init.agents,
         plugins: init.plugins,
@@ -318,6 +324,8 @@ export function createClaudeCliEngine(
     }
     lineBuf = '';
     stderrBuf = '';
+    commands = undefined;
+    replied = {};
 
     // Pinned at spawn, never derived from a wire message.
     sessionId = p.sessionId;
@@ -370,8 +378,18 @@ export function createClaudeCliEngine(
 
     // Not awaited, so a CLI that refuses it never stalls a start. The summaries' spend is already priced from modelUsage.
     // askWhenAutoModeCannotCheck: declare only where a person answers every ask, as OmniFex's card does.
-    void sendControlRequest('initialize', { agentProgressSummaries: true, askWhenAutoModeCannotCheck: true })
-      .catch(() => { /* an older CLI sends no summaries */ });
+    initialized = sendControlRequest('initialize', { agentProgressSummaries: true, askWhenAutoModeCannotCheck: true })
+      .then((reply) => {
+        const r = (reply ?? {}) as { commands?: unknown; models?: unknown; agents?: unknown; account?: unknown };
+        if (Array.isArray(r.commands) && commands === undefined) commands = r.commands;
+        replied = {
+          ...(Array.isArray(r.models) ? { models: r.models } : {}),
+          ...(Array.isArray(r.agents) ? { agents: r.agents } : {}),
+          ...(r.account && typeof r.account === 'object' ? { account: r.account } : {}),
+        };
+      })
+      .catch(() => { /* an older CLI sends no summaries */ })
+      .then(() => getInitData());
 
     // The default display streams only token counts. No max_thinking_tokens key, so the budget is untouched. Not awaited.
     void sendControlRequest('set_max_thinking_tokens', { thinking_display: 'summarized' })
@@ -549,7 +567,12 @@ export function createClaudeCliEngine(
   }
 
   function getInitData(): InitData | null {
-    return initData;
+    if (!initData && commands === undefined && Object.keys(replied).length === 0) return null;
+    return { ...initData, ...replied, commands };
+  }
+
+  function whenInitialized(): Promise<InitData | null> {
+    return initialized ?? Promise.resolve(getInitData());
   }
 
   function onMessage(cb: (m: AgentMessage) => void): Disposable {
@@ -621,6 +644,7 @@ export function createClaudeCliEngine(
     kill,
     getResumeId,
     getInitData,
+    whenInitialized,
     onMessage,
     onPermissionRequest,
     onElicitationRequest,

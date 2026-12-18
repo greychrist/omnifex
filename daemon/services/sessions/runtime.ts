@@ -6,7 +6,7 @@ import type {
   LoggingService,
   AccountMismatch,
 } from './types';
-import type { AgentMessage } from '../agents/types';
+import type { AgentMessage, InitData } from '../agents/types';
 import { classifyRuntimeEvent } from './events';
 import {
   dispatchAgentNotification,
@@ -142,6 +142,28 @@ export function listenToMessages(
     sendToRenderer(`session-init:${tabId}`, { sessionId: next, projectPath: handle.projectPath });
   };
 
+  const applyInitData = (data: InitData | null): void => {
+    handle.initData = data;
+    const initModels = data?.models;
+    if (deps.modelCatalogSink && Array.isArray(initModels) && initModels.length > 0) {
+      try {
+        deps.modelCatalogSink(handle.configDir, initModels);
+      } catch (err) {
+        console.error('[sessions] model catalog write-through failed:', err);
+      }
+    }
+    if (deps.accountMismatchSink && data?.account && typeof data.account === 'object') {
+      const acct = data.account as { email?: unknown };
+      const observed = typeof acct?.email === 'string' ? acct.email : null;
+      try {
+        const mismatch = deps.accountMismatchSink(handle.configDir, observed);
+        if (mismatch) sendToRenderer(`session-account-mismatch:${tabId}`, mismatch);
+      } catch (err) {
+        console.error('[sessions] account mismatch re-check failed:', err);
+      }
+    }
+  };
+
   const subscriptions = [
     engine.onMessage((agentMsg: AgentMessage) => {
       const message = agentMsg.payload as Record<string, unknown>;
@@ -157,24 +179,13 @@ export function listenToMessages(
       switch (event.kind) {
         case 'init': {
           // `system:init` arrives mid-first-turn, not on spawn.
-          if (!handle.initData) handle.initData = engine.getInitData();
-          const initModels = handle.initData?.models;
-          if (deps.modelCatalogSink && Array.isArray(initModels) && initModels.length > 0) {
-            try {
-              deps.modelCatalogSink(handle.configDir, initModels);
-            } catch (err) {
-              console.error('[sessions] model catalog write-through failed:', err);
-            }
-          }
-          if (deps.accountMismatchSink) {
-            const acct = handle.initData?.account as { email?: unknown } | undefined;
-            const observed = typeof acct?.email === 'string' ? acct.email : null;
-            try {
-              const mismatch = deps.accountMismatchSink(handle.configDir, observed);
-              if (mismatch) sendToRenderer(`session-account-mismatch:${tabId}`, mismatch);
-            } catch (err) {
-              console.error('[sessions] account mismatch re-check failed:', err);
-            }
+          if (engine.whenInitialized) {
+            void engine.whenInitialized().then((data) => {
+              if (sessions.get(tabId) !== handle) return;
+              applyInitData(data);
+            });
+          } else {
+            applyInitData(engine.getInitData());
           }
           break;
         }

@@ -299,7 +299,7 @@ describe('runReview', () => {
     expect(report).toContain('skipped: rerun with --probe');
   });
 
-  it('reports the stdout probe, saves it, and diffs against the earlier version\'s probe', async () => {
+  it('reports the stdout probe, saves it, and diffs against every earlier probe', async () => {
     const dir = tmpVersions({ '1.0.0': fakeBundle(), '1.0.1': fakeBundle() });
     const probeDir = mkTmp();
     const frame = (type: string, extra = {}) => ({ type, session_id: 's', uuid: type, timestamp: '2026-01-01T00:00:00.000Z', ...extra });
@@ -307,7 +307,7 @@ describe('runReview', () => {
       from: '0.9.9', to: '1.0.0', versionsDir: dir, repoRoot: REPO, probeDir,
       probe: async () => ({ frames: [frame('result', { subtype: 'success', total_cost_usd: 0.01 })], stderr: '' }),
     });
-    expect(first.report).toContain('no probe of 0.9.9 saved');
+    expect(first.report).toContain('no probe earlier than 1.0.0 saved');
     const second = await runReview({
       from: '1.0.0', to: '1.0.1', versionsDir: dir, repoRoot: REPO, probeDir,
       probe: async (bin) => {
@@ -317,7 +317,7 @@ describe('runReview', () => {
     });
     expect(second.report).toMatch(/frames OmniFex would draw as Unrecognized: 1/);
     expect(second.report).toContain('* zz_new_frame');
-    expect(second.report).toMatch(/kinds 1\.0\.0 never printed: 1\n {4}\+ zz_new_frame/);
+    expect(second.report).toMatch(/kinds no earlier probe printed: 1\n {4}\+ zz_new_frame/);
     expect(fs.existsSync(path.join(probeDir, '1.0.1.json'))).toBe(true);
   });
 

@@ -98,6 +98,85 @@ import { probeBinaryVersion } from './util/exec-text';
  *    record), so the link survives a restart. Remote Control changelog entries are therefore
  *    in reach from now on: read them.
  *
+ * Last review: 2.1.352 -> 2.1.353 on 2026-12-18. Findings: none broken;
+ * nothing changed in the app. Both versions installed; compiled-binary
+ * mode.
+ *
+ *  - Changelog: one large entry. Touching our surfaces, all (a) handled
+ *    or positive:
+ *    - `claude -p` empty result when a reply switched to a fallback model
+ *      partway, and `earlier_results` in `-p --output-format json`:
+ *      summary-query.ts reads `result.result`; our runs start no
+ *      background work, so earlier_results stays empty for us. Fix helps.
+ *    - Saying No to one queued tool call no longer tells Claude every
+ *      queued call was refused; Stop now ends a Bash still running after
+ *      a message interrupted an SDK turn; SubagentStop last_assistant_
+ *      message holds the SubagentHandback report: CLI-side fixes, nothing
+ *      for us to do (we read no hook inputs).
+ *    - Skills from MCP servers GA: they reach the host via
+ *      `system/commands_changed` (see the gap below).
+ *    - Opus 4.1 retirement warnings: Bedrock/Vertex only; first-party
+ *      here. Pricing rows stay (history is priced by them).
+ *    - Mods `$.mcp.call({asApp})`: we call no MCP from mods; inert.
+ *  - Pool presence: nothing 2.1.352 had is missing. /usage anchors
+ *    unchanged (Current session 1, Current week 2, What's contributing
+ *    to your usage 1, Estimated cost: 1).
+ *  - SDK typings 0.3.352 -> 0.3.353: requests +0 -0 (64); sdk.d.ts
+ *    +56 -54, nearly all sandbox network-rule rewording (allow/ask/deny
+ *    with access read|write, `covers` replacing `appliesTo`/`default`).
+ *    Real lines: TerminalReason + 'conversation_ended' (OmniFex reads no
+ *    terminal_reason); prewarm/park refuses under network.covers
+ *    'everything' (SDK-only); MCP `scope` 'sdk' now also names a Remote
+ *    Control client's `apps` server; mcp-call describe adds "deny rules
+ *    apply to the Artifacts server". `user_message_uuids` already existed
+ *    in 0.3.352 (reworded only). No new host obligation.
+ *  - Transcripts by 2.1.353 (1 file): nothing Unrecognized, 0 new keys,
+ *    0 new attachment types.
+ *  - Stdout probe (two runs, $0.05 + $0.03): no Unrecognized frame, no
+ *    unhandled CLI -> host request. First run flagged system/
+ *    thinking_tokens and assistant.thinking_display/_duration_ms as new:
+ *    noise, 2.1.352's probe simply didn't think (2.1.346-2.1.351 probes
+ *    all printed them). Second run (widened baseline, below) flagged
+ *    system/commands_changed: known kind (jsonlClassifier, hidden row),
+ *    first in any probe (2.1.346-2.1.352 never printed it); fired once,
+ *    when the claude.ai skills renamed (anthropic-skills:pdf -> pdf). 1 of 8
+ *    task_progress with a summary. can_use_tool keys unchanged.
+ *  - Installed vs OmniFex: hook events, control subtypes, flags, SDK
+ *    catalog all clean.
+ *
+ *  Fixed in the same change: the session's slash-command list was
+ *  always empty. claude-cli-engine.ts read `commands` from system/init,
+ *  which has only `slash_commands` names; the full list is in the
+ *  initialize reply, which was discarded. The engine now keeps that
+ *  reply's list and replaces it on each `system/commands_changed`
+ *  {commands} (MCP skills, now GA, and renames arrive that way), so
+ *  getSupportedCommands (queries.ts) is live and the "/" picker, which
+ *  re-reads it on every open, shows them. The same discarded reply was
+ *  the only source of `models`, `agents` ({name, description}; init has
+ *  bare names) and `account` (init has none), so the runtime's model
+ *  catalog write-through and the session-init account check
+ *  (runtime.ts, `accountMismatchSink`) had always seen nothing: the
+ *  check passed null and never ran. The engine keeps them now and
+ *  exposes whenInitialized(); runtime.ts runs both once the reply has
+ *  landed, whichever of reply and init comes first.
+ *
+ *  Script + prompt: the probe's new-kind/new-key baseline now unions
+ *  every earlier saved probe (loadProbeBaseline in cli-review-probe.ts),
+ *  as the transcript scan's already did; one older probe alone made the
+ *  model's run-to-run choices read as new kinds. Prompt text updated.
+ *
+ *  OPEN ITEMS (carry forward; re-check each review):
+ *   - api_retry usage-limit wait (2.1.348 doc): up to 6 h retrying with
+ *     no frame we read, so an at-limit session shows only a spinner.
+ *     Check the first real at-limit session's tab. Still none seen
+ *     through 2026-12-18.
+ *   - getSupportedAgents (sessions/queries.ts) is live since this pass
+ *     ({name, description} from the initialize reply) but has no channel
+ *     and no reader. Kept on purpose (Greg, 2026-12-18): decide at the next
+ *     upgrade review whether to use it for @agent-<name> completion in the
+ *     prompt box, agent descriptions on subagent rows, or loaded-vs-defined
+ *     agents in settings.
+ *
  * Last review: 2.1.351 -> 2.1.352 on 2026-12-17. Findings: none broken;
  * nothing to change in the app. Both versions installed; compiled-binary
  * mode.
@@ -7673,7 +7752,7 @@ import { probeBinaryVersion } from './util/exec-text';
  * `~/.claude.json` fix (we read-modify-write that file, never replace it), and
  * the VSCode screen-reader work.
  */
-export const REVIEWED_CLI_VERSION = '2.1.352';
+export const REVIEWED_CLI_VERSION = '2.1.353';
 
 // Mirrored in src/lib/api.ts; the renderer can't import from daemon/.
 export const CLI_REVIEW_REPO_DIR_SETTING_KEY = 'cli_review_repo_dir';

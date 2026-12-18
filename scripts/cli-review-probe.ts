@@ -146,7 +146,7 @@ function kindOf(f: ProbeFrame): string {
 /** Frames the engine consumes before anything forwards them to a renderer. */
 const ENGINE_CONSUMED = new Set(['control_request', 'control_response', 'control_cancel_request']);
 
-export function analyzeProbe(frames: ProbeFrame[], inv: Inventory, handled: string[], before: ProbeAnalysis | null): ProbeAnalysis {
+export function analyzeProbe(frames: ProbeFrame[], inv: Inventory, handled: string[], before: Pick<ProbeAnalysis, 'kinds' | 'keys'> | null): ProbeAnalysis {
   const kinds = new Set<string>();
   const keys = new Set<string>();
   const unrecognized = new Set<string>();
@@ -195,4 +195,35 @@ export function saveProbe(dir: string, version: string, a: ProbeAnalysis, frames
 
 export function loadProbe(dir: string, version: string): ProbeAnalysis | null {
   try { return JSON.parse(fs.readFileSync(path.join(dir, `${version}.json`), 'utf8')) as ProbeAnalysis; } catch { return null; }
+}
+
+function versionParts(v: string): number[] {
+  return v.split('.').map(Number);
+}
+
+function isEarlier(a: string, b: string): boolean {
+  const x = versionParts(a);
+  const y = versionParts(b);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) < (y[i] ?? 0);
+  }
+  return false;
+}
+
+export function loadProbeBaseline(dir: string, version: string): Pick<ProbeAnalysis, 'kinds' | 'keys'> | null {
+  let names: string[];
+  try { names = fs.readdirSync(dir); } catch { return null; }
+  const kinds = new Set<string>();
+  const keys = new Set<string>();
+  let found = false;
+  for (const name of names) {
+    const m = /^(\d+(?:\.\d+)*)\.json$/.exec(name);
+    if (!m || !isEarlier(m[1], version)) continue;
+    const a = loadProbe(dir, m[1]);
+    if (!a) continue;
+    found = true;
+    for (const k of a.kinds) kinds.add(k);
+    for (const k of a.keys) keys.add(k);
+  }
+  return found ? { kinds: [...kinds].sort(), keys: [...keys].sort() } : null;
 }

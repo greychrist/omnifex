@@ -580,12 +580,11 @@ describe('ClaudeCliEngine — stdin writes and lifecycle', () => {
     expect(engine.getInitData()).toBeNull();
     await emit({
       type: 'system', subtype: 'init', session_id: 's',
-      account: { email: 'a@b.c' }, commands: [{ name: 'commit' }],
+      account: { email: 'a@b.c' },
       models: [{ id: 'claude-opus-5' }], agents: [{ name: 'Explore' }],
     });
     expect(engine.getInitData()).toEqual({
       account: { email: 'a@b.c' },
-      commands: [{ name: 'commit' }],
       models: [{ id: 'claude-opus-5' }],
       agents: [{ name: 'Explore' }],
     });
