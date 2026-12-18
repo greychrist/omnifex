@@ -284,6 +284,45 @@ export interface LimaDockerContainer {
   ports: string;
 }
 
+export interface LimaGuestMemory {
+  totalBytes: number;
+  usedBytes: number;
+  cacheBytes: number;
+  freeBytes: number;
+}
+
+export interface LimaVmStats {
+  name: string;
+  hostPid: number | null;
+  hostFootprintBytes: number | null;
+  cpuPercent: number | null;
+  cpuAvgPercent: number | null;
+  guest: LimaGuestMemory | null;
+}
+
+export interface LimaIssue {
+  vm: string;
+  kind: 'host-memory' | 'guest-memory' | 'cpu';
+  severity: 'warning' | 'critical';
+  message: string;
+}
+
+export interface LimaStatsSnapshot {
+  sampledAt: number;
+  hostMemoryBytes: number;
+  vms: LimaVmStats[];
+  issues: LimaIssue[];
+}
+
+export interface LimaContainerStats {
+  id: string;
+  name: string;
+  cpuPercent: number | null;
+  memUsedBytes: number | null;
+  memLimitBytes: number | null;
+  memPercent: number | null;
+}
+
 /** Mirrors `ContainerInsight` in daemon/services/container-inspect.ts. */
 export interface LimaContainerInsight {
   running: boolean;
@@ -2126,6 +2165,20 @@ export const api = {
   async limaListContainers(vmName: string): Promise<LimaDockerContainer[]> {
     const result = await apiCall<LimaDockerContainer[]>("lima_list_containers", { vmName });
     return result ?? [];
+  },
+
+  async limaVmStats(): Promise<LimaStatsSnapshot | null> {
+    return (await apiCall<LimaStatsSnapshot | null>("lima_vm_stats")) ?? null;
+  },
+
+  onLimaStats(cb: (snap: LimaStatsSnapshot) => void): () => void {
+    return window.electronAPI.onEvent('lima-stats', (data: unknown) => {
+      if (isIpcRecord(data) && Array.isArray(data.vms) && Array.isArray(data.issues)) cb(data as unknown as LimaStatsSnapshot);
+    });
+  },
+
+  async limaContainerStats(vmName: string): Promise<LimaContainerStats[]> {
+    return (await apiCall<LimaContainerStats[]>("lima_container_stats", { vmName })) ?? [];
   },
 
   async limaStartVm(vmName: string): Promise<void> {

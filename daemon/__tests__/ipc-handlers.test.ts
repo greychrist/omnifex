@@ -1379,8 +1379,27 @@ describe('lima handlers', () => {
       stopContainer: vi.fn().mockResolvedValue(undefined),
       inspectContainer: vi.fn().mockResolvedValue({ running: true }),
       runningStartedVms: vi.fn().mockResolvedValue(['dev']),
+      containerStats: vi.fn().mockResolvedValue([{ id: 'c1', memUsedBytes: 1 }]),
+      vmStats: vi.fn().mockResolvedValue({ sampledAt: 1, hostMemoryBytes: 2, vms: [], issues: [] }),
     };
   }
+
+  it('lima_vm_stats returns the monitor snapshot', async () => {
+    const lima = makeLima();
+    await expect(invoke(getHandlerMap({ lima }), 'lima_vm_stats')).resolves.toEqual({ sampledAt: 1, hostMemoryBytes: 2, vms: [], issues: [] });
+  });
+
+  it('lima_vm_stats is null without the lima service', async () => {
+    await expect(invoke(getHandlerMap({}), 'lima_vm_stats')).resolves.toBeNull();
+  });
+
+  it('lima_container_stats accepts vmName or vm_name', async () => {
+    const lima = makeLima();
+    const handlers = getHandlerMap({ lima });
+    await expect(invoke(handlers, 'lima_container_stats', { vm_name: 'default' })).resolves.toEqual([{ id: 'c1', memUsedBytes: 1 }]);
+    expect(lima.containerStats).toHaveBeenCalledWith('default');
+    await expect(invoke(handlers, 'lima_container_stats', {})).resolves.toEqual([]);
+  });
 
   it('lima_started_running lists the running VMs OmniFex started', async () => {
     const handlers = getHandlerMap({ lima: makeLima() });

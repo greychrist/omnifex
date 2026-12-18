@@ -19,6 +19,8 @@ const TEN_SECONDS = 10_000;
 const THIRTY_SECONDS = 30_000;
 const ONE_HOUR = 60 * 60 * 1000;
 const FIVE_MINUTES = 5 * 60 * 1000;
+const TWO_SECONDS = 2_000;
+const LIMA_SAMPLE_MS = 15_000;
 
 type PeriodicAccount = CostAccountLike & { id: number };
 
@@ -46,6 +48,8 @@ export interface PeriodicWorkDeps {
     warn(message: string, meta?: Record<string, unknown>): void;
   };
   warmSessionMetadata?: () => Promise<{ files: number }>;
+  /** Not gated: it writes no shared state, and a dev build's Lima tab needs it too. */
+  limaSample?: () => Promise<unknown>;
   enabled?: () => boolean;
 }
 
@@ -151,6 +155,17 @@ export function startPeriodicWork(deps: PeriodicWorkDeps): () => void {
       });
     }, FIVE_MINUTES),
   );
+
+  const limaSample = deps.limaSample;
+  if (limaSample) {
+    const sample = (): void => {
+      limaSample().catch((err: unknown) => { log.warn('lima stats sample failed', { error: String(err) }); });
+    };
+    timers.push(setTimeout(() => {
+      sample();
+      timers.push(setInterval(sample, LIMA_SAMPLE_MS));
+    }, TWO_SECONDS));
+  }
 
   const summarySweep = createSummarySweep({
     listConfigDirs: () => listAccounts().map((a) => a.config_dir),

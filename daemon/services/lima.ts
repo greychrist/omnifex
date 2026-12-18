@@ -2,6 +2,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 import { execFileOnPath } from './util/spawn';
+import { parseDockerStats, type DockerContainerStats } from './lima-stats';
 import {
   aboutFromLabels,
   groupProcesses,
@@ -12,6 +13,7 @@ import {
 } from './container-inspect';
 
 export type { ContainerInsight } from './container-inspect';
+export type { DockerContainerStats } from './lima-stats';
 
 export interface LimaVm {
   name: string;
@@ -96,6 +98,7 @@ export interface LimaService {
   isInstalled(): Promise<boolean>;
   listVms(): Promise<LimaVm[]>;
   listContainers(vmName: string): Promise<DockerContainer[]>;
+  containerStats(vmName: string): Promise<DockerContainerStats[]>;
   startVm(vmName: string): Promise<void>;
   stopVm(vmName: string): Promise<void>;
   startContainer(vmName: string, containerId: string): Promise<void>;
@@ -106,6 +109,7 @@ export interface LimaService {
 }
 
 const DEFAULT_TIMEOUT_MS = 8000;
+const STATS_TIMEOUT_MS = 15000;
 const LIFECYCLE_TIMEOUT_MS = 5 * 60 * 1000;
 const DEFAULT_MAX_BUFFER = 16 * 1024 * 1024;
 
@@ -117,7 +121,7 @@ export function limactlSearchPath(pathEnv: string | undefined): string {
   return [...dirs, ...STANDARD_LIMACTL_DIRS.filter((dir) => !dirs.includes(dir))].join(path.delimiter);
 }
 
-function defaultExecLimactl(args: string[], opts: LimaExecOptions = {}): Promise<LimaExecResult> {
+export function defaultExecLimactl(args: string[], opts: LimaExecOptions = {}): Promise<LimaExecResult> {
   return new Promise((resolve, reject) => {
     // Resolved, never bare: polled every few seconds (see util/spawn.ts).
     execFileOnPath(
@@ -271,6 +275,15 @@ export function createLimaService(deps: LimaDeps = {}): LimaService {
       }));
   }
 
+  async function containerStats(vmName: string): Promise<DockerContainerStats[]> {
+    try {
+      const result = await exec(['shell', vmName, '--', 'docker', 'stats', '--no-stream', '--format={{json .}}'], { timeoutMs: STATS_TIMEOUT_MS });
+      return result.code === 0 ? parseDockerStats(result.stdout) : [];
+    } catch {
+      return [];
+    }
+  }
+
   async function startVm(vmName: string): Promise<void> {
     const result = await exec(['start', vmName], { timeoutMs: LIFECYCLE_TIMEOUT_MS });
     if (result.code !== 0) {
@@ -374,6 +387,7 @@ export function createLimaService(deps: LimaDeps = {}): LimaService {
     isInstalled,
     listVms,
     listContainers,
+    containerStats,
     startVm,
     stopVm,
     startContainer,

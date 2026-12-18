@@ -197,6 +197,26 @@ describe('startPeriodicWork', () => {
   // Two daemons can share one database; without the gate both sweep it and the
   // Brain bills twice.
 
+  it('samples Lima VM stats every 15s, gate or no gate: it touches no shared state', async () => {
+    const limaSample = vi.fn(async () => undefined);
+    const { deps } = harness({ enabled: () => false, limaSample });
+    const stop = startPeriodicWork(deps);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(limaSample).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(limaSample).toHaveBeenCalledTimes(3);
+    stop();
+  });
+
+  it('logs a failed Lima sample instead of throwing from the timer', async () => {
+    const limaSample = vi.fn(async () => { throw new Error('boom'); });
+    const { deps } = harness({ limaSample });
+    const stop = startPeriodicWork(deps);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(deps.log.warn).toHaveBeenCalledWith('lima stats sample failed', { error: 'Error: boom' });
+    stop();
+  });
+
   it('does no work at all while the gate is closed', async () => {
     const { deps, brain } = harness({ enabled: () => false });
     const stop = startPeriodicWork(deps);

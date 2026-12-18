@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { networkInterfaces } from 'node:os';
+import { networkInterfaces, totalmem } from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -73,7 +73,8 @@ import {
   listChangedFiles as listGitChangedFiles,
   readFileDiff as readGitFileDiff,
 } from '../services/git-diff';
-import { createInstanceLima } from '../services/lima';
+import { createInstanceLima, defaultExecLimactl } from '../services/lima';
+import { createLimaMonitor, defaultLimaHome, execAbsolute } from '../services/lima-stats';
 import { createCostHistoryService } from '../services/cost/cost-history';
 import { createCliProcessUsageStore } from '../services/cost/cli-process-usage';
 import { readAutoRecapPolicy } from '../services/sessions/auto-recap';
@@ -565,6 +566,13 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
   // A marker no shutdown consumed would keep VMs running at some later, unrelated quit.
   instanceLima.keepVmsOnce.consume();
   const limaService = instanceLima.service;
+  const limaMonitor = createLimaMonitor({
+    limaHome: defaultLimaHome(),
+    hostMemoryBytes: totalmem(),
+    exec: execAbsolute,
+    execLimactl: defaultExecLimactl,
+  });
+  limaMonitor.onSnapshot((snap) => { sendToRenderer('lima-stats', snap); });
   const filesystemService = createFilesystemService();
   const codexSessionWalkerService = createCodexSessionWalker({
     listCodexAccounts: () => accountsService.listAccounts().filter((a) => a.engine === 'codex'),
@@ -648,6 +656,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
     summary: () => sessionsSummaryServiceRef,
     activeSessionIds: () => sessionsService.listActiveSessionIds(),
     warmSessionMetadata: () => claudeService.warmSessionMetadata(),
+    limaSample: () => limaMonitor.sample(),
     log,
   });
 
@@ -909,6 +918,8 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
       stopContainer: (vm, id) => limaService.stopContainer(vm, id),
       inspectContainer: (vm, id) => limaService.inspectContainer(vm, id),
       runningStartedVms: () => limaService.runningStartedVms(),
+      vmStats: () => Promise.resolve(limaMonitor.latest() ?? limaMonitor.sample()),
+      containerStats: (vm) => limaService.containerStats(vm),
     },
     filesystem: filesystemService,
     oneShotTerminal: {

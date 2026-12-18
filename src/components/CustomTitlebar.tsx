@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
-import { Settings, CircleFadingArrowUp, Loader2, RefreshCw, CheckCircle, AlertCircle, HardDrive, Brain, DollarSign, ScanSearch } from 'lucide-react';
+import { Settings, CircleFadingArrowUp, Loader2, RefreshCw, CheckCircle, AlertCircle, Brain, DollarSign, ScanSearch } from 'lucide-react';
 import {
   TooltipProvider,
 } from '@/components/ui/tooltip-modern';
@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils';
 import { TITLEBAR_LABEL } from '@/lib/titlebar';
 import OmniFexIcon from '../../icons/icon.png';
 import { TabStatusPopover } from '@/components/TabStatusPopover';
+import { LimaTitlebarButton } from '@/components/LimaTitlebarButton';
 import { BrainRunIndicator } from '@/components/brain/BrainRunIndicator';
 import { useOptionalAccounts } from '@/contexts/AccountsContext';
 import { fireAndLog } from "@/lib/fireAndLog";
@@ -414,18 +415,7 @@ export const CustomTitlebar: React.FC<CustomTitlebarProps> = ({
       <div className="flex items-center pr-5 gap-2 app-no-drag">
 
           <div className="inline-flex items-center rounded-md border border-border/60 bg-background/30 [&>*+*]:border-l [&>*+*]:border-border/50">
-          {onLimaClick && (
-            <motion.button
-              onClick={onLimaClick}
-              whileTap={{ scale: 0.97 }}
-              transition={{ duration: 0.15 }}
-              title="Lima"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium hover:bg-accent hover:text-accent-foreground transition-colors app-no-drag"
-            >
-              <HardDrive size={16} />
-              <span className={TITLEBAR_LABEL}>Lima</span>
-            </motion.button>
-          )}
+          {onLimaClick && <LimaTitlebarButton onClick={onLimaClick} />}
 
           {onBrainClick && (
             <motion.button

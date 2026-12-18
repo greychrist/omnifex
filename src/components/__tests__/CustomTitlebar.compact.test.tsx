@@ -29,6 +29,8 @@ vi.mock('@/lib/api', () => ({
     getClaudeCliReviewStatus: () => Promise.resolve(null),
     updateClaudeCli: () => Promise.resolve({}),
     onSessionInFlightCount: () => () => {},
+    limaVmStats: () => Promise.resolve(null),
+    onLimaStats: () => () => {},
     onUpdateProgress: () => () => {},
     notifyClaudeCliRelease: () => Promise.resolve(false),
     onNotificationClicked: () => () => {},

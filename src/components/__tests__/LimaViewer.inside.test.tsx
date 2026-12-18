@@ -6,6 +6,9 @@ const api = vi.hoisted(() => ({
   limaCheckInstalled: vi.fn(),
   limaListVms: vi.fn(),
   limaListContainers: vi.fn(),
+  limaContainerStats: vi.fn(async () => []),
+  limaVmStats: vi.fn(async () => null),
+  onLimaStats: vi.fn(() => () => {}),
   limaInspectContainer: vi.fn(),
 }));
 vi.mock('@/lib/api', () => ({ api }));

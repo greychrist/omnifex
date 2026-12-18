@@ -92,6 +92,24 @@ describe('lima service', () => {
     });
   });
 
+  describe('containerStats', () => {
+    it('reads one `docker stats --no-stream` snapshot for every running container', async () => {
+      const exec = makeFakeExec({
+        'shell default -- docker stats --no-stream --format={{json .}}': {
+          stdout: '{"CPUPerc":"0.54%","ID":"90196c76fa5f","MemPerc":"1.73%","MemUsage":"830MiB / 46.95GiB","Name":"db"}\n',
+        },
+      });
+      const stats = await createLimaService({ execLimactl: exec }).containerStats('default');
+      expect(stats).toEqual([expect.objectContaining({ id: '90196c76fa5f', name: 'db', cpuPercent: 0.54, memUsedBytes: 830 * 1024 ** 2 })]);
+      expect(exec).toHaveBeenCalledWith(expect.any(Array), { timeoutMs: 15000 });
+    });
+
+    it('returns [] when docker is unreachable', async () => {
+      const exec = vi.fn(async () => ({ stdout: '', stderr: 'Cannot connect to the Docker daemon', code: 1 }));
+      expect(await createLimaService({ execLimactl: exec }).containerStats('default')).toEqual([]);
+    });
+  });
+
   describe('listContainers', () => {
     it('runs `limactl shell <name> docker ps -a --format=json` and parses NDJSON', async () => {
       const exec = makeFakeExec({

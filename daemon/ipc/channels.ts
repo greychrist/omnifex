@@ -237,6 +237,8 @@ export const INVOKE_CHANNELS: readonly string[] = [
   'lima_stop_container',
   'lima_inspect_container',
   'lima_started_running',
+  'lima_vm_stats',
+  'lima_container_stats',
 
   'list_directory_contents',
   'search_files',

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { HardDrive, Container, RefreshCw, AlertCircle, Play, Square, Loader2 } from 'lucide-react';
-import { api, type LimaVm, type LimaDockerContainer } from '@/lib/api';
+import { api, type LimaVm, type LimaDockerContainer, type LimaContainerStats, type LimaVmStats } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { HeaderLabel } from './HeaderLabel';
@@ -9,22 +9,13 @@ import { fireAndLog } from "@/lib/fireAndLog";
 import { useSurfaceVisible } from '@/hooks/useSurfaceVisible';
 import { parseDockerPorts } from '@/lib/dockerPorts';
 import { LimaContainerInside } from './LimaContainerInside';
+import { LimaVmStatsPanel } from './LimaVmStats';
+import { formatBytes } from '@/lib/formatBytes';
+import { useLimaStats } from '@/hooks/useLimaStats';
 
 // Each poll spawns `limactl` in the daemon: stop while hidden, and containers poll slowest.
 const VM_POLL_INTERVAL_MS = 5000;
 const CONTAINER_POLL_INTERVAL_MS = 15000;
-
-function formatBytes(bytes: number): string {
-  if (!bytes || bytes <= 0) return '—';
-  const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB'];
-  let i = 0;
-  let n = bytes;
-  while (n >= 1024 && i < units.length - 1) {
-    n /= 1024;
-    i++;
-  }
-  return `${n.toFixed(n >= 10 || i === 0 ? 0 : 1)} ${units[i]}`;
-}
 
 function vmPillPalette(status: string, pending: 'starting' | 'stopping' | undefined): string {
   if (pending) return 'text-amber-300 bg-amber-500/20';
@@ -51,6 +42,22 @@ const CARD_HEADER = cn('w-full flex items-center justify-between gap-3 px-3 py-2
 
 const VALUE_PILL =
   'inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-xs font-mono font-medium text-foreground bg-background shadow-[0_0_0_1px_color-mix(in_oklch,var(--color-muted-foreground)_45%,transparent)]';
+
+function formatContainerStats(s: LimaContainerStats): string {
+  const mem = s.memUsedBytes === null ? '—' : formatBytes(s.memUsedBytes);
+  const cpu = s.cpuPercent === null ? '—' : `${s.cpuPercent.toFixed(s.cpuPercent >= 10 ? 0 : 1)}%`;
+  return `${mem} · CPU ${cpu}`;
+}
+
+function ContainerStatsRow({ stats }: { stats: LimaContainerStats | undefined }) {
+  if (!stats) return null;
+  return (
+    <>
+      <HeaderLabel>Mem</HeaderLabel>
+      <span data-testid="container-stats" className="font-mono truncate min-w-0">{formatContainerStats(stats)}</span>
+    </>
+  );
+}
 
 interface LimaViewerProps {
   isActive: boolean;
@@ -100,6 +107,8 @@ export const LimaViewer: React.FC<LimaViewerProps> = ({ isActive }) => {
   const [containers, setContainers] = useState<LimaDockerContainer[]>([]);
   const [containersLoading, setContainersLoading] = useState(false);
   const [containersError, setContainersError] = useState<string | null>(null);
+  const [containerStats, setContainerStats] = useState<LimaContainerStats[]>([]);
+  const vmStats = useLimaStats();
   const [refreshing, setRefreshing] = useState(false);
   const [pendingAction, setPendingAction] = useState<Record<string, 'starting' | 'stopping'>>({});
   const [pendingContainerAction, setPendingContainerAction] = useState<Record<string, 'starting' | 'stopping'>>({});
@@ -132,9 +141,11 @@ export const LimaViewer: React.FC<LimaViewerProps> = ({ isActive }) => {
   const loadContainers = useCallback(async (vmName: string, vmStatus: string) => {
     if (vmStatus !== 'Running') {
       setContainers([]);
+      setContainerStats([]);
       setContainersError(null);
       return;
     }
+    api.limaContainerStats(vmName).then(setContainerStats).catch(() => { setContainerStats([]); });
     setContainersLoading(true);
     try {
       const next = await api.limaListContainers(vmName);
@@ -161,12 +172,17 @@ export const LimaViewer: React.FC<LimaViewerProps> = ({ isActive }) => {
   }, [loadVms, visible]);
 
   const selectedVmObj = vms.find((v) => v.name === selectedVm) ?? null;
+  const vmStatsByName = new Map((vmStats?.vms ?? []).map((v) => [v.name, v]));
+  const statsFor = (id: string): LimaContainerStats | undefined =>
+    containerStats.find((s) => id.startsWith(s.id) || s.id.startsWith(id));
   const selectedVmStatus = selectedVmObj?.status ?? 'Stopped';
   useEffect(() => {
     if (!selectedVm) {
       setContainers([]);
+      setContainerStats([]);
       return;
     }
+    setContainerStats([]);
     if (!visible) return;
     void loadContainers(selectedVm, selectedVmStatus);
     const id = setInterval(() => {
@@ -331,7 +347,7 @@ export const LimaViewer: React.FC<LimaViewerProps> = ({ isActive }) => {
                     : vm.status;
                 const showDot = !!action || vm.status.toLowerCase() === 'broken';
                 return (
-                  <div key={vm.name} className={cn(CARD_SHELL, isSelected && 'ring-1 ring-accent')}>
+                  <div key={vm.name} data-testid="lima-vm-card" className={cn(CARD_SHELL, isSelected && 'ring-1 ring-accent')}>
                     <button
                       type="button"
                       onClick={() => { setSelectedVm(vm.name); }}
@@ -371,6 +387,15 @@ export const LimaViewer: React.FC<LimaViewerProps> = ({ isActive }) => {
                         <HeaderLabel className="inline-block w-10 shrink-0">Disk</HeaderLabel>
                         <span className={VALUE_PILL}>{formatBytes(vm.diskBytes)}</span>
                       </div>
+
+                      {isRunning && vmStats && vmStatsByName.has(vm.name) && (
+                        <LimaVmStatsPanel
+                          allocatedBytes={vm.memoryBytes}
+                          hostMemoryBytes={vmStats.hostMemoryBytes}
+                          stats={vmStatsByName.get(vm.name) as LimaVmStats}
+                          issues={vmStats.issues.filter((i) => i.vm === vm.name)}
+                        />
+                      )}
 
                       <div className="col-span-2 pt-1">
                         <div className="inline-flex items-center rounded border border-border bg-background overflow-hidden">
@@ -511,6 +536,7 @@ export const LimaViewer: React.FC<LimaViewerProps> = ({ isActive }) => {
                           <span className="font-mono truncate min-w-0" title={c.status}>{c.status || '—'}</span>
                           <HeaderLabel>Ports</HeaderLabel>
                           <ContainerPorts raw={c.ports} />
+                          {cIsRunning && <ContainerStatsRow stats={statsFor(c.id)} />}
                         </div>
                         <LimaContainerInside
                           vmName={selectedVmObj.name}
