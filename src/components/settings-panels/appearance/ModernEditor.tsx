@@ -2,6 +2,8 @@ import { Segmented } from "./Segmented";
 import React from "react";
 import { Undo2 } from "lucide-react";
 import {
+  DEFAULT_MODERN,
+  DEFAULT_REMOTE_NOTE,
   MODERN_DEFAULT_COLORS,
   MODERN_PERCENT_MAX,
   modernCssVars,
@@ -15,6 +17,7 @@ import type { ModernItem } from "@/lib/modernGrouping";
 import { MessageRenderingPreviewProvider } from "@/contexts/MessageRenderingContext";
 import { ModernTranscriptItem, type ModernRowContext } from "@/components/transcript-modern/ModernTranscriptItem";
 import type { TurnFooter } from "@/lib/modernTurnFooter";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { ColorField } from "./ColorField";
@@ -31,10 +34,11 @@ const ANSWER_STYLE_OPTIONS: { value: ModernAnswerStyle; label: string }[] = [
 ];
 
 
-function PercentField({ name, label, value, disabled = false, onChange }: {
+function PercentField({ name, label, value, builtIn, disabled = false, onChange }: {
   name: string;
   label: string;
   value: number;
+  builtIn: number;
   disabled?: boolean;
   onChange: (next: number) => void;
 }) {
@@ -44,15 +48,15 @@ function PercentField({ name, label, value, disabled = false, onChange }: {
     <div className="space-y-1">
       <div className="flex items-center justify-between gap-2">
         <Label htmlFor={id} className="text-caption text-muted-foreground">{label}</Label>
-        {value !== BUILT_IN_PERCENT ? (
+        {value !== builtIn ? (
           <button
             type="button"
-            onClick={() => { onChange(BUILT_IN_PERCENT); }}
+            onClick={() => { onChange(builtIn); }}
             className="inline-flex items-center gap-1 text-[10px] text-muted-foreground hover:text-foreground underline underline-offset-2"
             aria-label={`Reset ${name.toLowerCase()} ${what}`}
           >
             <Undo2 className="h-3 w-3" />
-            Reset to {BUILT_IN_PERCENT}%
+            Reset to {builtIn}%
           </button>
         ) : (
           <span className="text-[10px] text-muted-foreground/70 italic">built-in</span>
@@ -77,7 +81,6 @@ function PercentField({ name, label, value, disabled = false, onChange }: {
   );
 }
 
-const BUILT_IN_PERCENT = 100;
 
 function ShadowField({ name, checked, disabled = false, onChange }: { name: string; checked: boolean; disabled?: boolean; onChange: (next: boolean) => void }) {
   const id = `modern-shadow-${name.toLowerCase().replace(/\s+/g, "-")}`;
@@ -127,6 +130,21 @@ const SAMPLE_CTX: ModernRowContext = { tabId: "settings-modern-sample" };
 
 const SAMPLE_FOOTER: TurnFooter = { ms: 252_000, steps: 4, usd: 0.38 };
 
+function RemoteNoteField({ value, onChange }: { value: string; onChange: (next: string) => void }) {
+  return (
+    <div className="space-y-1">
+      <Label htmlFor="modern-remote-note" className="text-caption text-muted-foreground">Remote prompt note</Label>
+      <Input
+        id="modern-remote-note"
+        value={value}
+        placeholder={DEFAULT_REMOTE_NOTE}
+        onChange={(e) => { onChange(e.target.value); }}
+        className="h-8 text-xs"
+      />
+    </div>
+  );
+}
+
 const SAMPLE_ORIGIN_OPTIONS: { value: "local" | "remote"; label: string }[] = [
   { value: "local", label: "Typed here" },
   { value: "remote", label: "From claude.ai" },
@@ -147,7 +165,7 @@ const ModernSample: React.FC<{ config: MessageRenderingConfig }> = ({ config }) 
       <div
         role="region"
         aria-label="Modern sample"
-        className="modern-format space-y-4 rounded-md border border-border bg-background p-4"
+        className="modern-format space-y-4 rounded-md border border-border bg-background px-4 pt-10 pb-0"
         style={vars}
       >
         {items.map((item) => (
@@ -227,8 +245,9 @@ export const ModernEditor: React.FC<ModernEditorProps> = ({ config, onChange }) 
               options={ANSWER_STYLE_OPTIONS}
               onChange={(v) => { patch({ promptStyle: v }); }}
             />
-            <PercentField name="User prompt" label="Saturation" value={m.promptSaturation} disabled={!m.promptColorEnabled || m.promptStyle === "line"} onChange={(v) => { patch({ promptSaturation: v }); }} />
-            <PercentField name="User prompt" label="Brightness" value={m.promptBrightness} disabled={!m.promptColorEnabled || m.promptStyle === "line"} onChange={(v) => { patch({ promptBrightness: v }); }} />
+            <PercentField name="User prompt" label="Saturation" value={m.promptSaturation} builtIn={DEFAULT_MODERN.promptSaturation} disabled={!m.promptColorEnabled || m.promptStyle === "line"} onChange={(v) => { patch({ promptSaturation: v }); }} />
+            <PercentField name="User prompt" label="Brightness" value={m.promptBrightness} builtIn={DEFAULT_MODERN.promptBrightness} disabled={!m.promptColorEnabled || m.promptStyle === "line"} onChange={(v) => { patch({ promptBrightness: v }); }} />
+            <RemoteNoteField value={m.remoteNote} onChange={(v) => { patch({ remoteNote: v }); }} />
             <ShadowField name="User prompt" checked={m.promptShadow} disabled={!m.promptColorEnabled || m.promptStyle === "line"} onChange={(v) => { patch({ promptShadow: v }); }} />
           </div>
           <div className="space-y-3">
@@ -248,8 +267,8 @@ export const ModernEditor: React.FC<ModernEditorProps> = ({ config, onChange }) 
               options={ANSWER_STYLE_OPTIONS}
               onChange={(v) => { patch({ answerStyle: v }); }}
             />
-            <PercentField name="Answer card" label="Saturation" value={m.answerCardSaturation} disabled={!m.answerCardColorEnabled || m.answerStyle === "line"} onChange={(v) => { patch({ answerCardSaturation: v }); }} />
-            <PercentField name="Answer card" label="Brightness" value={m.answerCardBrightness} disabled={!m.answerCardColorEnabled || m.answerStyle === "line"} onChange={(v) => { patch({ answerCardBrightness: v }); }} />
+            <PercentField name="Answer card" label="Saturation" value={m.answerCardSaturation} builtIn={DEFAULT_MODERN.answerCardSaturation} disabled={!m.answerCardColorEnabled || m.answerStyle === "line"} onChange={(v) => { patch({ answerCardSaturation: v }); }} />
+            <PercentField name="Answer card" label="Brightness" value={m.answerCardBrightness} builtIn={DEFAULT_MODERN.answerCardBrightness} disabled={!m.answerCardColorEnabled || m.answerStyle === "line"} onChange={(v) => { patch({ answerCardBrightness: v }); }} />
             <ShadowField name="Answer card" checked={m.answerCardShadow} disabled={!m.answerCardColorEnabled || m.answerStyle === "line"} onChange={(v) => { patch({ answerCardShadow: v }); }} />
           </div>
           <div className="space-y-3">

@@ -31,23 +31,23 @@ export function UserBubble({
   children,
   chip,
   badge,
-  remoteMark,
+  note,
 }: {
   children: React.ReactNode;
   chip?: React.ReactNode;
   badge?: React.ReactNode;
-  remoteMark?: React.ReactNode;
+  note?: React.ReactNode;
 }) {
   const { config } = useMessageRenderingConfig();
   if (config.modern.promptStyle === 'line') {
     return (
       <div className="flex max-w-[80%] flex-col items-start gap-1.5">
-        {chip}
-        <div className="relative">
-          {remoteMark}
-          <div className={cn('modern-prompt-line py-1 pl-4 text-sm leading-relaxed break-words text-foreground', !config.modern.promptColorEnabled && 'modern-card-plain')}>
-            {children}
-          </div>
+        <div className="flex items-center justify-between gap-2 self-stretch">
+          {chip}
+          {note}
+        </div>
+        <div className={cn('modern-prompt-line py-1 pl-4 text-sm leading-relaxed break-words text-foreground', !config.modern.promptColorEnabled && 'modern-card-plain')}>
+          {children}
         </div>
       </div>
     );
@@ -65,6 +65,7 @@ export function UserBubble({
         style={cardRadiusStyle(config)}
       >
         {badge}
+        {note}
         {children}
       </div>
     </div>

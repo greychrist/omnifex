@@ -4,7 +4,7 @@ import type { ModernItem } from '@/lib/modernGrouping';
 import type { ModernLine } from '@/lib/modernLines';
 import { CopyButton } from '@/components/ui/copy-button';
 import { Stamp, rawOfNodes } from './HoverActionsRow';
-import { CheckCircle2, MonitorSmartphone, RotateCcw } from 'lucide-react';
+import { CheckCircle2, Cloud, RotateCcw } from 'lucide-react';
 import { extractResendPayload } from '@/lib/extractResendPayload';
 import { NoticeLine } from './NoticeLine';
 import { CompactionLine } from './CompactionLine';
@@ -23,7 +23,7 @@ import { useMessageRenderingConfig } from '@/contexts/MessageRenderingContext';
 import { cardRadiusStyle } from '@/lib/accentStyle';
 import { cn } from '@/lib/utils';
 import { IconRenderer } from '@/components/settings-panels/appearance/iconMap';
-import { resolveKind } from '@/lib/messageRenderingConfig';
+import { remoteNoteOf, resolveKind } from '@/lib/messageRenderingConfig';
 import { useRenderProfile } from '@/hooks/useRenderProfile';
 import { useIsRemotePrompt } from '@/stores/remotePromptsStore';
 import { uuidOf } from '@/lib/promptReconciliation';
@@ -60,7 +60,7 @@ export const ModernTranscriptItem = React.memo(function ModernTranscriptItem({
     case 'prompt':
       return (
         <Message from="user">
-          <UserBubble chip={<PromptChip />} badge={<PromptBadge uuid={uuidOf(item.node)} forced={item.remote === true} />} remoteMark={<PromptRemoteMark uuid={uuidOf(item.node)} forced={item.remote === true} />}>
+          <UserBubble chip={<PromptChip />} badge={<PromptBadge />} note={<RemotePromptNote uuid={uuidOf(item.node)} forced={item.remote === true} />}>
             {item.images && (
               <div className="mb-2 flex flex-wrap gap-2">
                 {item.images.map((img, i) => (
@@ -204,23 +204,22 @@ function FinalAnswerCard({ children }: { children: React.ReactNode }) {
   );
 }
 
-// Line style only: card style says it in the corner badge. Hangs 16 px off the bar, as the text sits inside it.
-function PromptRemoteMark({ uuid, forced }: { uuid: string | null; forced: boolean }) {
+// Card style: above the card's top edge, clear of the corner badge. Line style: beside the chip.
+function RemotePromptNote({ uuid, forced }: { uuid: string | null; forced: boolean }) {
   const { config } = useMessageRenderingConfig();
   const remote = useIsRemotePrompt(uuid) || forced;
-  if (!remote || config.modern.promptStyle !== 'line') return null;
+  if (!remote) return null;
+  const card = config.modern.promptStyle !== 'line';
   return (
     <span
       data-remote-prompt
-      role="img"
-      aria-label="Sent from claude.ai"
-      title="Sent from claude.ai"
       className={cn(
-        'modern-remote-mark absolute right-full top-[3px] mr-4 inline-flex size-6 shrink-0 items-center justify-center rounded-full',
-        !config.modern.promptColorEnabled && 'modern-card-plain',
+        'inline-flex items-center gap-1 whitespace-nowrap text-[9px] leading-none text-foreground',
+        card && 'absolute bottom-full right-3 mb-1',
       )}
     >
-      <MonitorSmartphone className="size-3.5" />
+      <Cloud aria-hidden="true" className="size-2.5 shrink-0" />
+      {remoteNoteOf(config.modern.remoteNote)}
     </span>
   );
 }
@@ -239,26 +238,18 @@ function PromptChip() {
   );
 }
 
-function PromptBadge({ uuid, forced }: { uuid: string | null; forced: boolean }) {
+function PromptBadge() {
   const { config } = useMessageRenderingConfig();
-  const remote = useIsRemotePrompt(uuid) || forced;
   if (config.modern.promptStyle === 'line') return null;
-  const label = remote ? 'Sent from claude.ai' : 'User prompt';
   return (
     <span
       data-prompt-badge
-      data-remote-prompt={remote || undefined}
       role="img"
-      aria-label={label}
-      title={label}
-      className={cn(
-        'modern-prompt-badge absolute left-0 top-0 inline-flex size-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full',
-        remote && 'modern-remote-badge',
-      )}
+      aria-label="User prompt"
+      title="User prompt"
+      className="modern-prompt-badge absolute left-0 top-0 inline-flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full"
     >
-      {remote
-        ? <MonitorSmartphone className="size-3" />
-        : <IconRenderer name={resolveKind(config, 'user.prompt').icon} className="size-3" />}
+      <IconRenderer name={resolveKind(config, 'user.prompt').icon} className="size-3.5" />
     </span>
   );
 }

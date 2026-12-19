@@ -91,7 +91,8 @@ describe('Modern user prompt style', () => {
     const { container } = renderPrompt('line');
     const line = container.querySelector('.modern-prompt-line') as HTMLElement;
     const chip = container.querySelector('[data-prompt-chip]') as HTMLElement;
-    const block = chip.parentElement as HTMLElement;
+    // The chip shares its row with a remote prompt's note.
+    const block = chip.parentElement?.parentElement as HTMLElement;
     expect(block.contains(line)).toBe(true);
     expect(block).toHaveClass('items-start');
     expect(block).toHaveClass('max-w-[80%]');
@@ -131,10 +132,10 @@ describe('Modern user prompt style', () => {
     expect(badge.parentElement).toBe(card);
     expect(card).toHaveClass('relative');
     expect(badge).toHaveClass('modern-prompt-badge', 'absolute', 'left-0', 'top-0', '-translate-x-1/2', '-translate-y-1/2');
-    // The card's own colors (styles.css), not the chip's tint and white that the remote mark also wears.
     expect(badge).not.toHaveClass('modern-prompt-chip');
     expect(badge).not.toHaveClass('text-white');
-    expect(badge.querySelector('svg.lucide-star')).not.toBeNull();
+    expect(badge).toHaveClass('size-6');
+    expect(badge.querySelector('svg.lucide-star')).toHaveClass('size-3.5');
     expect(badge).toHaveTextContent('');
     expect(badge).toHaveAttribute('aria-label', 'User prompt');
   });
@@ -152,10 +153,10 @@ describe('Modern prompt sent from claude.ai', () => {
 
   afterEach(() => { useRemotePromptsStore.setState({ uuids: {} }); });
 
-  function renderPrompt(promptStyle: 'card' | 'line', item: ModernItem) {
+  function renderPrompt(promptStyle: 'card' | 'line', item: ModernItem, remoteNote?: string) {
     useRemotePromptsStore.setState({ uuids: { r1: true } });
     const config = createDefaultConfig();
-    config.modern = { ...config.modern, promptStyle };
+    config.modern = { ...config.modern, promptStyle, ...(remoteNote !== undefined && { remoteNote }) };
     return render(
       <MessageRenderingPreviewProvider config={config}>
         <ModernTranscriptItem item={item} live={false} ctx={ctx} />
@@ -163,44 +164,33 @@ describe('Modern prompt sent from claude.ai', () => {
     );
   }
 
-  it("turns the card's corner badge into the Remote Control badge, with nothing beside the card", () => {
+  it('notes above the card where the prompt came from, keeping the person badge', () => {
     const { container } = renderPrompt('card', remote);
-    const marks = container.querySelectorAll('[data-remote-prompt]');
-    expect(marks).toHaveLength(1);
-    const badge = marks[0] as HTMLElement;
-    expect(badge).toHaveAttribute('data-prompt-badge');
-    expect(badge.parentElement).toBe(container.querySelector('.modern-prompt'));
-    // The complement of the card's own colors (styles.css), never the person icon.
-    expect(badge).toHaveClass('modern-prompt-badge', 'modern-remote-badge');
-    expect(badge).toHaveAttribute('aria-label', 'Sent from claude.ai');
-    expect(badge.querySelector('svg.lucide-monitor-smartphone')).not.toBeNull();
-    expect(badge.querySelector('svg.lucide-user')).toBeNull();
-    expect(container.querySelector('.modern-remote-mark')).toBeNull();
+    const card = container.querySelector('.modern-prompt') as HTMLElement;
+    const note = container.querySelector('[data-remote-prompt]') as HTMLElement;
+    expect(note).toHaveTextContent('Originated on Remote Session');
+    expect(note.parentElement).toBe(card);
+    // Over the card's top edge at its right, lined up with the text inside, in the chat's own small text.
+    expect(note).toHaveClass('absolute', 'bottom-full', 'right-3', 'text-[9px]', 'text-foreground', 'whitespace-nowrap');
+    expect(note.firstElementChild).toHaveClass('lucide-cloud', 'size-2.5');
+    expect(card.querySelector('[data-prompt-badge]')).toHaveAttribute('aria-label', 'User prompt');
+    expect(container.querySelector('.lucide-monitor-smartphone')).toBeNull();
   });
 
-  it("keeps the person in a local card's badge", () => {
-    const { container } = renderPrompt('card', local);
-    const badge = container.querySelector('[data-prompt-badge]') as HTMLElement;
-    expect(badge).not.toHaveClass('modern-remote-badge');
-    expect(badge).toHaveAttribute('aria-label', 'User prompt');
-  });
-
-  it('hangs the same icon beside the line in line style, outside the chip and the bar', () => {
+  it('sets the note beside the chip in line style, with no icon in the margin', () => {
     const { container } = renderPrompt('line', remote);
-    const marks = container.querySelectorAll('[data-remote-prompt]');
-    expect(marks).toHaveLength(1);
-    const mark = marks[0] as HTMLElement;
-    expect(mark).toHaveClass('modern-remote-mark');
-    expect(mark).toHaveClass('absolute');
-    expect(mark).toHaveClass('right-full');
-    // 16 px from the bar, as the text is on the other side (`pl-4` on the line).
-    expect(mark).toHaveClass('mr-4');
-    expect(container.querySelector('.modern-prompt-line')).toHaveClass('pl-4');
-    expect(mark).toHaveClass('rounded-full', 'size-6');
-    expect(mark.querySelector('svg.lucide-monitor-smartphone')).toHaveClass('size-3.5');
-    expect(mark.closest('[data-prompt-chip]')).toBeNull();
-    expect(mark.closest('.modern-prompt-line')).toBeNull();
-    expect(mark.parentElement?.querySelector(':scope > .modern-prompt-line')).not.toBeNull();
+    const note = container.querySelector('[data-remote-prompt]') as HTMLElement;
+    expect(note).toHaveTextContent('Originated on Remote Session');
+    expect(note.parentElement?.querySelector(':scope > [data-prompt-chip]')).not.toBeNull();
+    // The row spans the prompt, so the note ends where the prompt does.
+    expect(note.parentElement).toHaveClass('justify-between', 'self-stretch');
+    expect(note).not.toHaveClass('absolute');
+    expect(container.querySelector('.lucide-monitor-smartphone')).toBeNull();
+  });
+
+  it('says what the setting says', () => {
+    const { container } = renderPrompt('card', remote, 'From my phone');
+    expect(container.querySelector('[data-remote-prompt]')).toHaveTextContent('From my phone');
   });
 
   it('leaves a prompt typed here unmarked in either style', () => {

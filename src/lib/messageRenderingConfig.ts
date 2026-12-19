@@ -441,6 +441,8 @@ export interface ModernStyle {
   answerCardBrightness: number;
   promptShadow: boolean;
   answerCardShadow: boolean;
+  /** Shown above a prompt sent from claude.ai. */
+  remoteNote: string;
   promptColorEnabled: boolean;
   answerCardColorEnabled: boolean;
   answerStyle: ModernAnswerStyle;
@@ -449,7 +451,13 @@ export interface ModernStyle {
 
 export type ModernAnswerStyle = "card" | "line";
 
-export const MODERN_PERCENT_MAX = 200;
+export const MODERN_PERCENT_MAX = 100;
+
+export const DEFAULT_REMOTE_NOTE = "Originated on Remote Session";
+
+export function remoteNoteOf(v: unknown): string {
+  return (typeof v === "string" && v.trim()) || DEFAULT_REMOTE_NOTE;
+}
 
 export const DEFAULT_MODERN: ModernStyle = {
   stepIcons: {
@@ -479,12 +487,13 @@ export const DEFAULT_MODERN: ModernStyle = {
   promptTint: null,
   failedColor: null,
   answerCardColor: null,
-  promptSaturation: 100,
-  answerCardSaturation: 100,
+  promptSaturation: 50,
+  answerCardSaturation: 50,
   promptBrightness: 100,
   answerCardBrightness: 100,
   promptShadow: true,
   answerCardShadow: true,
+  remoteNote: DEFAULT_REMOTE_NOTE,
   promptColorEnabled: true,
   answerCardColorEnabled: true,
   answerStyle: "card",
@@ -519,8 +528,10 @@ function percentVar(pct: number): string | null {
   return pct === 100 ? null : String(pct / 100);
 }
 
+// A value over the cap was saved when the scale ran to 200%: keep the nearest the scale now allows.
 function percentOf(v: unknown, base: number): number {
-  return typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= MODERN_PERCENT_MAX ? v : base;
+  if (typeof v !== "number" || !Number.isFinite(v) || v < 0) return base;
+  return Math.min(v, MODERN_PERCENT_MAX);
 }
 
 function mergeModern(saved: Record<string, unknown>, base: ModernStyle): ModernStyle {
@@ -557,6 +568,7 @@ function mergeModern(saved: Record<string, unknown>, base: ModernStyle): ModernS
     promptBrightness: percentOf(saved.promptBrightness, base.promptBrightness),
     answerCardBrightness: percentOf(saved.answerCardBrightness, base.answerCardBrightness),
     promptShadow: typeof saved.promptShadow === "boolean" ? saved.promptShadow : base.promptShadow,
+    remoteNote: remoteNoteOf(saved.remoteNote),
     answerCardShadow: typeof saved.answerCardShadow === "boolean" ? saved.answerCardShadow : base.answerCardShadow,
     promptColorEnabled: typeof saved.promptColorEnabled === "boolean" ? saved.promptColorEnabled : base.promptColorEnabled,
     answerCardColorEnabled: typeof saved.answerCardColorEnabled === "boolean" ? saved.answerCardColorEnabled : base.answerCardColorEnabled,

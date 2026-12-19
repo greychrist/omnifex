@@ -145,22 +145,23 @@ describe('AppearanceSettings — Modern', () => {
 
   it('has a saturation and a brightness slider for each card, each with a reset once moved', async () => {
     const editor = await openModern();
-    const sliders: [string, string, string][] = [
-      ['User prompt', 'saturation', 'promptSaturation'],
-      ['User prompt', 'brightness', 'promptBrightness'],
-      ['Answer card', 'saturation', 'answerCardSaturation'],
-      ['Answer card', 'brightness', 'answerCardBrightness'],
+    const sliders: [string, string, string, number][] = [
+      ['User prompt', 'saturation', 'promptSaturation', 50],
+      ['User prompt', 'brightness', 'promptBrightness', 100],
+      ['Answer card', 'saturation', 'answerCardSaturation', 50],
+      ['Answer card', 'brightness', 'answerCardBrightness', 100],
     ];
-    for (const [name, what, key] of sliders) {
+    for (const [name, what, key, builtIn] of sliders) {
       const slider = within(editor).getByRole('slider', { name: `${name} ${what}` });
-      expect(slider).toHaveValue('100');
+      expect(slider).toHaveValue(String(builtIn));
+      expect(slider).toHaveAttribute('max', '100');
       expect(within(editor).queryByRole('button', { name: `Reset ${name.toLowerCase()} ${what}` })).toBeNull();
       fireEvent.change(slider, { target: { value: '40' } });
       await waitFor(() => { expect(savedModern().at(-1)?.[key]).toBe(40); });
       const reset = await within(editor).findByRole('button', { name: `Reset ${name.toLowerCase()} ${what}` });
-      expect(reset).toHaveTextContent('Reset to 100%');
+      expect(reset).toHaveTextContent(`Reset to ${String(builtIn)}%`);
       fireEvent.click(reset);
-      await waitFor(() => { expect(savedModern().at(-1)?.[key]).toBe(100); });
+      await waitFor(() => { expect(savedModern().at(-1)?.[key]).toBe(builtIn); });
     }
     expect(within(editor).queryByRole('slider', { name: /failed step/i })).toBeNull();
   });
@@ -309,5 +310,15 @@ describe('Modern sample prompt origin', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'From claude.ai' }));
     await new Promise((r) => setTimeout(r, 0));
     expect(savedModern()).toHaveLength(before);
+  });
+});
+
+describe('Modern remote prompt note', () => {
+  it('edits the note shown above a prompt from claude.ai, saving it as typed', async () => {
+    const editor = await openModern();
+    const field = within(editor).getByRole('textbox', { name: 'Remote prompt note' });
+    expect(field).toHaveValue('Originated on Remote Session');
+    fireEvent.change(field, { target: { value: 'From my phone' } });
+    await waitFor(() => { expect(savedModern().at(-1)?.remoteNote).toBe('From my phone'); });
   });
 });

@@ -17,8 +17,9 @@ describe('Modern style config', () => {
     expect(m.promptTint).toBeNull();
     expect(m.failedColor).toBeNull();
     expect(m.answerCardColor).toBeNull();
-    expect(m.promptSaturation).toBe(100);
-    expect(m.answerCardSaturation).toBe(100);
+    expect(m.remoteNote).toBe('Originated on Remote Session');
+    expect(m.promptSaturation).toBe(50);
+    expect(m.answerCardSaturation).toBe(50);
     expect(m.promptBrightness).toBe(100);
     expect(m.answerCardBrightness).toBe(100);
     expect(m).not.toHaveProperty('failedSaturation');
@@ -80,11 +81,20 @@ describe('Modern style config', () => {
     expect(cfg.modern.stepIcons).not.toHaveProperty('bogus');
   });
 
-  it('keeps a saturation or brightness from 0 to 200 percent and drops anything else', () => {
-    const ok = mergeConfig({ version: 5, modern: { promptSaturation: 0, answerCardSaturation: 65, promptBrightness: 200, answerCardBrightness: 40 } }).modern;
-    expect([ok.promptSaturation, ok.answerCardSaturation, ok.promptBrightness, ok.answerCardBrightness]).toEqual([0, 65, 200, 40]);
-    const bad = mergeConfig({ version: 5, modern: { promptSaturation: -5, answerCardSaturation: '50', promptBrightness: 201, answerCardBrightness: null, failedSaturation: 50 } }).modern;
-    expect([bad.promptSaturation, bad.answerCardSaturation, bad.promptBrightness, bad.answerCardBrightness]).toEqual([100, 100, 100, 100]);
+  it('keeps a remote note as typed, trimmed, and falls back to the built-in one when blank', () => {
+    expect(mergeConfig({ version: 5, modern: { remoteNote: '  From my phone ' } }).modern.remoteNote).toBe('From my phone');
+    expect(mergeConfig({ version: 5, modern: { remoteNote: '   ' } }).modern.remoteNote).toBe('Originated on Remote Session');
+    expect(mergeConfig({ version: 5, modern: { remoteNote: 7 } }).modern.remoteNote).toBe('Originated on Remote Session');
+  });
+
+  it('keeps a saturation or brightness from 0 to 100 percent, caps a larger one and drops anything else', () => {
+    const ok = mergeConfig({ version: 5, modern: { promptSaturation: 0, answerCardSaturation: 65, promptBrightness: 100, answerCardBrightness: 40 } }).modern;
+    expect([ok.promptSaturation, ok.answerCardSaturation, ok.promptBrightness, ok.answerCardBrightness]).toEqual([0, 65, 100, 40]);
+    // Saved when the scale ran to 200%.
+    const over = mergeConfig({ version: 5, modern: { promptSaturation: 150, promptBrightness: 200 } }).modern;
+    expect([over.promptSaturation, over.promptBrightness]).toEqual([100, 100]);
+    const bad = mergeConfig({ version: 5, modern: { promptSaturation: -5, answerCardSaturation: '50', promptBrightness: Number.NaN, answerCardBrightness: null, failedSaturation: 50 } }).modern;
+    expect([bad.promptSaturation, bad.answerCardSaturation, bad.promptBrightness, bad.answerCardBrightness]).toEqual([50, 50, 100, 100]);
     expect(bad).not.toHaveProperty('failedSaturation');
   });
 
@@ -121,8 +131,8 @@ describe('Modern style config', () => {
       expect(v['--modern-answer-leading']).toBe('20px');
       expect(v['--modern-prompt-tint']).toBeNull();
       expect(v['--modern-final-tint']).toBeNull();
-      expect(v['--modern-final-saturation']).toBeNull();
-      expect(v['--modern-prompt-saturation']).toBeNull();
+      expect(v['--modern-final-saturation']).toBe('0.5');
+      expect(v['--modern-prompt-saturation']).toBe('0.5');
       expect(v['--modern-final-brightness']).toBeNull();
       expect(v['--modern-prompt-brightness']).toBeNull();
     });
@@ -136,15 +146,15 @@ describe('Modern style config', () => {
     });
 
     it('turns each card brightness into a multiplier of its color\'s lightness', () => {
-      const v = modernCssVars({ ...DEFAULT_MODERN, promptBrightness: 50, answerCardBrightness: 200 });
+      const v = modernCssVars({ ...DEFAULT_MODERN, promptBrightness: 50, answerCardBrightness: 100 });
       expect(v['--modern-prompt-brightness']).toBe('0.5');
-      expect(v['--modern-final-brightness']).toBe('2');
+      expect(v['--modern-final-brightness']).toBeNull();
     });
 
     it('turns each card saturation into a multiplier of its color\'s strength, grey picks included', () => {
-      const v = modernCssVars({ ...DEFAULT_MODERN, promptSaturation: 50, answerCardSaturation: 150 });
-      expect(v['--modern-prompt-saturation']).toBe('0.5');
-      expect(v['--modern-final-saturation']).toBe('1.5');
+      const v = modernCssVars({ ...DEFAULT_MODERN, promptSaturation: 25, answerCardSaturation: 100 });
+      expect(v['--modern-prompt-saturation']).toBe('0.25');
+      expect(v['--modern-final-saturation']).toBeNull();
     });
 
     it('follows the Typography content font and a chosen tint', () => {
@@ -178,6 +188,9 @@ describe('Modern card stylesheet', () => {
     // 100% saturation and brightness multiply by 1: the color itself.
     expect(shared).toMatch(/--modern-card-bg:\s*oklch\(from var\(--modern-card-fill\) calc\(l \* var\(--modern-card-brightness\)\) calc\(c \* var\(--modern-card-saturation\)\) h\)/);
     expect(shared).toMatch(/background-color:\s*var\(--modern-card-bg\)/);
+    // The edge comes from the chosen color, so Saturation and Brightness leave it alone.
+    expect(shared).toMatch(/--modern-card-border:\s*oklch\(from var\(--modern-card-fill\) calc\(l \+ 0\.1\) c h\)/);
+    expect(shared).toMatch(/border:\s*1px solid var\(--modern-card-border\)/);
     expect(text).not.toMatch(/--modern-card-lift/);
   });
 
@@ -186,10 +199,17 @@ describe('Modern card stylesheet', () => {
     expect(shared).toMatch(/color:\s*oklch\(from var\(--modern-card-bg\) calc\(\(0\.62 - l\) \* 1000\) 0 0\)/);
   });
 
-  it("gives the remote badge the card's fill at the opposite hue", async () => {
-    const rule = /\.modern-format \.modern-prompt-badge\.modern-remote-badge \{([^}]*)\}/.exec(await css())?.[1] ?? '';
-    expect(rule).toMatch(/--modern-card-bg:\s*oklch\(from var\(--modern-card-fill\) calc\(l \* var\(--modern-card-brightness\)\) calc\(c \* var\(--modern-card-saturation\)\) calc\(h \+ 180\)\)/);
+  it("draws the person badge inside out: the chat's background and text, ringed in the card's color", async () => {
+    const text = await css();
+    const rule = /\.modern-format \.modern-prompt-badge \{([^}]*)\}/.exec(text)?.[1] ?? '';
+    expect(rule).toMatch(/background-color:\s*var\(--color-background\)/);
+    expect(rule).toMatch(/border:\s*1px solid var\(--modern-card-border\)/);
+    expect(rule).toMatch(/[^-]color:\s*var\(--color-foreground\)/);
+    // A card without color has no fill to ring it with: the badge takes the theme's border.
+    const plain = /\.modern-format \.modern-card-plain > \.modern-prompt-badge \{([^}]*)\}/.exec(text)?.[1] ?? '';
+    expect(plain).toMatch(/border-color:\s*var\(--color-border\)/);
   });
+
 });
 
 describe('Modern answer line stylesheet', () => {

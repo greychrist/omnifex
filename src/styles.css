@@ -98,8 +98,10 @@ html {
    The fill is the chosen color itself; Saturation and Brightness scale its chroma and lightness (100% = as chosen). */
 .modern-format :is(.modern-prompt, .modern-final-card) {
   --modern-card-bg: oklch(from var(--modern-card-fill) calc(l * var(--modern-card-brightness)) calc(c * var(--modern-card-saturation)) h);
+  /* From the chosen color, not the fill: Saturation and Brightness move only the fill. */
+  --modern-card-border: oklch(from var(--modern-card-fill) calc(l + 0.1) c h);
   background-color: var(--modern-card-bg);
-  border: 1px solid oklch(from var(--modern-card-bg) calc(l + 0.1) c h);
+  border: 1px solid var(--modern-card-border);
   /* Black or white, whichever reads on the fill: the lightness clamps to 0 or 1. */
   color: oklch(from var(--modern-card-bg) calc((0.62 - l) * 1000) 0 0);
 }
@@ -120,18 +122,14 @@ html {
   border-color: transparent;
   color: var(--color-foreground);
 }
-/* Wears its card's fill, edge and text color, so it never reads as the remote mark. */
+/* The card inside out: the chat's background and text, ringed in the card's fill. */
 .modern-format .modern-prompt-badge {
-  background-color: inherit;
-  border: 1px solid;
-  border-color: inherit;
+  background-color: var(--color-background);
+  border: 1px solid var(--modern-card-border);
+  color: var(--color-foreground);
 }
-/* The card's fill at the opposite hue, so the prompt color, Saturation and Brightness all move it with the card. */
-.modern-format .modern-prompt-badge.modern-remote-badge {
-  --modern-card-bg: oklch(from var(--modern-card-fill) calc(l * var(--modern-card-brightness)) calc(c * var(--modern-card-saturation)) calc(h + 180));
-  background-color: var(--modern-card-bg);
-  border-color: oklch(from var(--modern-card-bg) calc(l + 0.1) c h);
-  color: oklch(from var(--modern-card-bg) calc((0.62 - l) * 1000) 0 0);
+.modern-format .modern-card-plain > .modern-prompt-badge {
+  border-color: var(--color-border);
 }
 /* A rule: the `* { border-color }` reset beats the utilities. */
 .modern-format .modern-final-line {
@@ -152,17 +150,7 @@ html {
 .modern-format .modern-prompt-chip.modern-card-plain {
   background-color: var(--color-muted-foreground);
 }
-.modern-format .modern-remote-mark {
-  background-color: var(--modern-prompt-tint, oklch(0.45 0.15 255));
-  color: white;
-}
-.theme-light .modern-format .modern-remote-mark {
-  color: black;
-}
-.modern-format .modern-remote-mark.modern-card-plain {
-  background-color: var(--color-muted-foreground);
-}
-.modern-format .modern-card-shadow {
+.theme-light .modern-format .modern-card-shadow {
   box-shadow: 0 1px 2px oklch(0 0 0 / 0.12), 0 2px 8px color-mix(in oklch, var(--modern-card-glow) 12%, transparent);
 }
 /* A rule: the `* { border-color }` reset beats the utilities. */
