@@ -5,6 +5,12 @@ All notable changes to OmniFex (formerly GreyChrist) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.96] — 2026-12-19
+
+### Fixed
+
+- Remote Control sessions on claude.ai and the Claude app now carry the session's title instead of the project folder name. A new session takes the title OmniFex generates from the first prompt, and a rename in OmniFex still updates it live.
+
 ## [0.5.95] — 2026-12-18
 
 ### Fixed
