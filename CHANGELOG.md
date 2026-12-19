@@ -5,6 +5,18 @@ All notable changes to OmniFex (formerly GreyChrist) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.99] — 2026-12-19
+
+### Added
+
+- A Remote prompt note setting: the words shown above a prompt sent from claude.ai.
+
+### Changed
+
+- A prompt sent from claude.ai keeps the usual person badge and gets a small note with a cloud icon at its top right ("Originated on Remote Session" by default) instead of the Remote Control badge or circle.
+- The person badge on a prompt card is drawn inside out: the chat's background and text, ringed in the card's border color.
+- Saturation and Brightness run from 0 to 100% (100% is the chosen color itself) and change only the card's fill, not its border. Saturation defaults to 50%; a value saved above 100% is capped at 100%.
+
 ## [0.5.98] — 2026-12-19
 
 ### Added
