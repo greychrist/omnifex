@@ -17,7 +17,7 @@ describe('Modern style config', () => {
     expect(m.promptTint).toBeNull();
     expect(m.failedColor).toBeNull();
     expect(m.answerCardColor).toBeNull();
-    expect(m.remoteNote).toBe('Originated on Remote Session');
+    expect(m.remoteNote).toBe('Originated on Claude.ai');
     expect(m.promptSaturation).toBe(50);
     expect(m.answerCardSaturation).toBe(50);
     expect(m.promptBrightness).toBe(100);
@@ -83,8 +83,8 @@ describe('Modern style config', () => {
 
   it('keeps a remote note as typed, trimmed, and falls back to the built-in one when blank', () => {
     expect(mergeConfig({ version: 5, modern: { remoteNote: '  From my phone ' } }).modern.remoteNote).toBe('From my phone');
-    expect(mergeConfig({ version: 5, modern: { remoteNote: '   ' } }).modern.remoteNote).toBe('Originated on Remote Session');
-    expect(mergeConfig({ version: 5, modern: { remoteNote: 7 } }).modern.remoteNote).toBe('Originated on Remote Session');
+    expect(mergeConfig({ version: 5, modern: { remoteNote: '   ' } }).modern.remoteNote).toBe('Originated on Claude.ai');
+    expect(mergeConfig({ version: 5, modern: { remoteNote: 7 } }).modern.remoteNote).toBe('Originated on Claude.ai');
   });
 
   it('keeps a saturation or brightness from 0 to 100 percent, caps a larger one and drops anything else', () => {

@@ -453,7 +453,7 @@ export type ModernAnswerStyle = "card" | "line";
 
 export const MODERN_PERCENT_MAX = 100;
 
-export const DEFAULT_REMOTE_NOTE = "Originated on Remote Session";
+export const DEFAULT_REMOTE_NOTE = "Originated on Claude.ai";
 
 export function remoteNoteOf(v: unknown): string {
   return (typeof v === "string" && v.trim()) || DEFAULT_REMOTE_NOTE;

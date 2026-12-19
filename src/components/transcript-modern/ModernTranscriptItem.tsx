@@ -204,7 +204,7 @@ function FinalAnswerCard({ children }: { children: React.ReactNode }) {
   );
 }
 
-// Card style: above the card's top edge, clear of the corner badge. Line style: beside the chip.
+// Card style: over the card, flush right; `ml-7` keeps it 16 px clear of the corner badge. Line style: beside the chip.
 function RemotePromptNote({ uuid, forced }: { uuid: string | null; forced: boolean }) {
   const { config } = useMessageRenderingConfig();
   const remote = useIsRemotePrompt(uuid) || forced;
@@ -215,7 +215,7 @@ function RemotePromptNote({ uuid, forced }: { uuid: string | null; forced: boole
       data-remote-prompt
       className={cn(
         'inline-flex items-center gap-1 whitespace-nowrap text-[9px] leading-none text-foreground',
-        card && 'absolute bottom-full right-3 mb-1',
+        card && 'mb-1 ml-7 justify-self-end',
       )}
     >
       <Cloud aria-hidden="true" className="size-2.5 shrink-0" />

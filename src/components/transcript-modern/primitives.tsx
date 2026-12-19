@@ -54,19 +54,22 @@ export function UserBubble({
   }
   return (
     <div className="flex w-full items-start justify-end">
-      {/* Tint and border live in `.modern-prompt` (styles.css): the unlayered `* { border-color }` reset beats border-color utilities. */}
-      <div
-        className={cn(
-          'modern-prompt relative max-w-[80%] px-3 py-2.5 text-sm leading-relaxed break-words text-foreground',
-          config.modern.promptColorEnabled
-            ? config.modern.promptShadow && 'modern-card-shadow'
-            : 'modern-card-plain',
-        )}
-        style={cardRadiusStyle(config)}
-      >
-        {badge}
+      {/* One column: a remote prompt's note sits in it, so a card shorter than its note widens to the note's width. */}
+      <div className="grid max-w-[80%]">
         {note}
-        {children}
+        {/* Tint and border live in `.modern-prompt` (styles.css): the unlayered `* { border-color }` reset beats border-color utilities. */}
+        <div
+          className={cn(
+            'modern-prompt relative px-3 py-2.5 text-sm leading-relaxed break-words text-foreground',
+            config.modern.promptColorEnabled
+              ? config.modern.promptShadow && 'modern-card-shadow'
+              : 'modern-card-plain',
+          )}
+          style={cardRadiusStyle(config)}
+        >
+          {badge}
+          {children}
+        </div>
       </div>
     </div>
   );

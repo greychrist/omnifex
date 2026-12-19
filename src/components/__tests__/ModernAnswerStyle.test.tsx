@@ -168,19 +168,31 @@ describe('Modern prompt sent from claude.ai', () => {
     const { container } = renderPrompt('card', remote);
     const card = container.querySelector('.modern-prompt') as HTMLElement;
     const note = container.querySelector('[data-remote-prompt]') as HTMLElement;
-    expect(note).toHaveTextContent('Originated on Remote Session');
-    expect(note.parentElement).toBe(card);
-    // Over the card's top edge at its right, lined up with the text inside, in the chat's own small text.
-    expect(note).toHaveClass('absolute', 'bottom-full', 'right-3', 'text-[9px]', 'text-foreground', 'whitespace-nowrap');
+    expect(note).toHaveTextContent('Originated on Claude.ai');
     expect(note.firstElementChild).toHaveClass('lucide-cloud', 'size-2.5');
+    expect(note).toHaveClass('text-[9px]', 'text-foreground', 'whitespace-nowrap');
     expect(card.querySelector('[data-prompt-badge]')).toHaveAttribute('aria-label', 'User prompt');
     expect(container.querySelector('.lucide-monitor-smartphone')).toBeNull();
+  });
+
+  // A short prompt is narrower than its note: in the flow, the note widens the card instead of running into the badge.
+  it('stacks the note over the card in one column, flush right and clear of the badge, so a short card grows to fit it', () => {
+    const { container } = renderPrompt('card', remote);
+    const card = container.querySelector('.modern-prompt') as HTMLElement;
+    const note = container.querySelector('[data-remote-prompt]') as HTMLElement;
+    const column = card.parentElement as HTMLElement;
+    expect(note.parentElement).toBe(column);
+    expect(note.nextElementSibling).toBe(card);
+    expect(column).toHaveClass('grid', 'max-w-[80%]');
+    expect(note).toHaveClass('justify-self-end', 'ml-7');
+    expect(note).not.toHaveClass('absolute');
+    expect(card).not.toHaveClass('max-w-[80%]');
   });
 
   it('sets the note beside the chip in line style, with no icon in the margin', () => {
     const { container } = renderPrompt('line', remote);
     const note = container.querySelector('[data-remote-prompt]') as HTMLElement;
-    expect(note).toHaveTextContent('Originated on Remote Session');
+    expect(note).toHaveTextContent('Originated on Claude.ai');
     expect(note.parentElement?.querySelector(':scope > [data-prompt-chip]')).not.toBeNull();
     // The row spans the prompt, so the note ends where the prompt does.
     expect(note.parentElement).toHaveClass('justify-between', 'self-stretch');

@@ -133,7 +133,22 @@ const SAMPLE_FOOTER: TurnFooter = { ms: 252_000, steps: 4, usd: 0.38 };
 function RemoteNoteField({ value, onChange }: { value: string; onChange: (next: string) => void }) {
   return (
     <div className="space-y-1">
-      <Label htmlFor="modern-remote-note" className="text-caption text-muted-foreground">Remote prompt note</Label>
+      <div className="flex items-center justify-between gap-2">
+        <Label htmlFor="modern-remote-note" className="text-caption text-muted-foreground">Remote prompt note</Label>
+        {value !== DEFAULT_REMOTE_NOTE ? (
+          <button
+            type="button"
+            onClick={() => { onChange(DEFAULT_REMOTE_NOTE); }}
+            className="inline-flex items-center gap-1 text-[10px] text-muted-foreground hover:text-foreground underline underline-offset-2"
+            aria-label="Reset remote prompt note"
+          >
+            <Undo2 className="h-3 w-3" />
+            Reset to built-in
+          </button>
+        ) : (
+          <span className="text-[10px] text-muted-foreground/70 italic">built-in</span>
+        )}
+      </div>
       <Input
         id="modern-remote-note"
         value={value}

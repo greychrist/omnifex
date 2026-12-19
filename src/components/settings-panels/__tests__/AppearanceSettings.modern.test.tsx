@@ -317,8 +317,13 @@ describe('Modern remote prompt note', () => {
   it('edits the note shown above a prompt from claude.ai, saving it as typed', async () => {
     const editor = await openModern();
     const field = within(editor).getByRole('textbox', { name: 'Remote prompt note' });
-    expect(field).toHaveValue('Originated on Remote Session');
+    expect(field).toHaveValue('Originated on Claude.ai');
+    expect(within(editor).queryByRole('button', { name: 'Reset remote prompt note' })).toBeNull();
     fireEvent.change(field, { target: { value: 'From my phone' } });
     await waitFor(() => { expect(savedModern().at(-1)?.remoteNote).toBe('From my phone'); });
+    const reset = await within(editor).findByRole('button', { name: 'Reset remote prompt note' });
+    expect(reset).toHaveTextContent('Reset to built-in');
+    fireEvent.click(reset);
+    await waitFor(() => { expect(savedModern().at(-1)?.remoteNote).toBe('Originated on Claude.ai'); });
   });
 });
