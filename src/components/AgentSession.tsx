@@ -90,6 +90,7 @@ import { AccountCard } from "./AccountCard";
 import { SessionCard } from "./SessionCard";
 import { SessionStatusItem } from "@/components/SessionStatusItem";
 import { RemoteControlStatusItem } from "@/components/RemoteControlStatusItem";
+import { RemoteControlNoticeDialog } from "@/components/RemoteControlNoticeDialog";
 import { AccountStatusItem } from "@/components/AccountStatusItem";
 import { NewSessionButton } from "@/components/NewSessionButton";
 import { BranchStatusBar } from "@/components/claude-code-session/BranchStatusBar";
@@ -2061,6 +2062,8 @@ export const AgentSession: React.FC<AgentSessionProps> = ({
                   busy={remoteControl.busy}
                   canToggle={isSessionActive}
                   onToggle={remoteControl.toggle}
+                  title={sessionTitle}
+                  onSendTitle={handleRenameSession}
                 />
               ) : undefined
             }
@@ -2320,6 +2323,7 @@ export const AgentSession: React.FC<AgentSessionProps> = ({
         )}
         <div className="flex-1 min-h-0 w-full flex flex-row">
         <div className="flex-1 min-h-0 min-w-0 flex flex-col relative">
+        <RemoteControlNoticeDialog notices={remoteControl.state.notices} active={isActive} />
 
         <div className="flex-1 min-h-0 overflow-hidden relative">
           <SessionSidePanels

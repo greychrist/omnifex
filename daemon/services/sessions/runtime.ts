@@ -25,9 +25,11 @@ import { setStatus, setTurn } from './status';
 import { endSideChat } from './side-chat';
 import { beginCliProcess, recordResultUsage, type CliUsageSink } from './cli-usage';
 import {
+  addBridgeNotice,
   applyBridgeState,
   carrySessionChoice,
   enableIfWanted,
+  isBridgeNotice,
   recordRemotePrompt,
   remoteControlClosed,
   remoteControlEnded,
@@ -281,15 +283,20 @@ export function listenToMessages(
     engine.onError((err: Error) => {
       if (sessions.get(tabId) !== handle) return;
       const errMsg = err instanceof Error ? err.message : String(err);
-      sendToRenderer(`agent-error:${tabId}`, errMsg);
+      // A warning for the person, shown in the Remote Control popover: an error-level row would toast it and vanish.
+      const notice = isBridgeNotice(errMsg);
+      if (notice) addBridgeNotice(handle, tabId, errMsg, sendToRenderer);
+      else sendToRenderer(`agent-error:${tabId}`, errMsg);
       if (logging) {
         try {
           logging.writeBatch([{
             timestamp: new Date().toISOString(),
-            level: 'error',
+            level: notice ? 'warn' : 'error',
             source: 'backend',
             category: `session:${tabId}`,
-            message: `engine error (session continues): ${errMsg.slice(0, 500)}`,
+            message: notice
+              ? `remote control notice: ${errMsg.slice(0, 500)}`
+              : `engine error (session continues): ${errMsg.slice(0, 500)}`,
           }]);
         } catch {
           // Logging must never break the session loop.

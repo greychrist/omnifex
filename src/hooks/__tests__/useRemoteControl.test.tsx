@@ -11,7 +11,7 @@ vi.mock('@/lib/api', () => ({ api }));
 import { useRemoteControl } from '../useRemoteControl';
 import { REMOTE_CONTROL_OFF } from '@/lib/remoteControl';
 
-const ON = { wanted: true, status: 'on', sessionUrl: 'https://claude.ai/code/session_1', errorCode: null, error: null };
+const ON = { wanted: true, status: 'on', sessionUrl: 'https://claude.ai/code/session_1', errorCode: null, error: null, notices: [] };
 
 let listener: ((p: unknown) => void) | null = null;
 beforeEach(() => {

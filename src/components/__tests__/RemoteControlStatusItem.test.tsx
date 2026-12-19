@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, cleanup, screen, fireEvent } from '@testing-library/react';
+import { render, cleanup, screen, fireEvent, waitFor } from '@testing-library/react';
 
 const platform = vi.hoisted(() => ({ openExternal: vi.fn(async () => {}) }));
 vi.mock('@/lib/platform', () => ({ platform }));
@@ -9,14 +9,33 @@ import { RemoteControlStatusItem } from '@/components/RemoteControlStatusItem';
 import { REMOTE_CONTROL_OFF, type RemoteControlState } from '@/lib/remoteControl';
 
 const URL_1 = 'https://claude.ai/code/session_01abc';
-const ON: RemoteControlState = { wanted: true, status: 'on', sessionUrl: URL_1, errorCode: null, error: null };
+const ON: RemoteControlState = { wanted: true, status: 'on', sessionUrl: URL_1, errorCode: null, error: null, notices: [] };
 
 afterEach(() => { cleanup(); platform.openExternal.mockClear(); });
 
-function show(state: RemoteControlState, over: { busy?: boolean; canToggle?: boolean; onToggle?: (e: boolean) => void } = {}) {
+function show(
+  state: RemoteControlState,
+  over: {
+    busy?: boolean;
+    canToggle?: boolean;
+    onToggle?: (e: boolean) => void;
+    title?: string | null;
+    onSendTitle?: (title: string) => Promise<boolean>;
+  } = {},
+) {
   const onToggle = over.onToggle ?? vi.fn();
-  render(<RemoteControlStatusItem state={state} busy={over.busy ?? false} canToggle={over.canToggle ?? true} onToggle={onToggle} />);
-  return { onToggle };
+  const onSendTitle = over.onSendTitle ?? vi.fn(async () => true);
+  render(
+    <RemoteControlStatusItem
+      state={state}
+      busy={over.busy ?? false}
+      canToggle={over.canToggle ?? true}
+      onToggle={onToggle}
+      title={over.title ?? null}
+      onSendTitle={onSendTitle}
+    />,
+  );
+  return { onToggle, onSendTitle };
 }
 const open = () => { fireEvent.click(screen.getByRole('button', { name: /remote control/i })); };
 
@@ -96,5 +115,66 @@ describe('RemoteControlStatusItem', () => {
     show({ ...REMOTE_CONTROL_OFF, wanted: true, status: 'error', errorCode: 'remote_control_policy_disabled', error: 'cli text' });
     open();
     expect(document.querySelector('[data-remote-error]')?.textContent).toMatch(/organization/i);
+  });
+
+  describe('sending the title to claude.ai', () => {
+    const sendButton = () => screen.queryByRole('button', { name: /send title to claude\.ai/i });
+
+    it("sends the session's title as a rename when connected", async () => {
+      const { onSendTitle } = show(ON, { title: 'Fix the parser' });
+      open();
+      fireEvent.click(sendButton()!);
+      expect(onSendTitle).toHaveBeenCalledWith('Fix the parser');
+      await waitFor(() => expect(screen.getByText('Sent')).toBeTruthy());
+    });
+
+    it('says so when the rename did not go through', async () => {
+      show(ON, { title: 'Fix the parser', onSendTitle: vi.fn(async () => false) });
+      open();
+      fireEvent.click(sendButton()!);
+      await waitFor(() => expect(screen.getByText(/couldn't send/i)).toBeTruthy());
+    });
+
+    it('offers nothing to send for an untitled session', () => {
+      show(ON, { title: null });
+      open();
+      expect(sendButton()).toBeNull();
+    });
+
+    it('offers nothing to send until claude.ai is connected', () => {
+      show({ ...ON, status: 'connecting' }, { title: 'Fix the parser' });
+      open();
+      expect(sendButton()).toBeNull();
+      cleanup();
+      show(REMOTE_CONTROL_OFF, { title: 'Fix the parser' });
+      open();
+      expect(sendButton()).toBeNull();
+    });
+  });
+
+  describe("the CLI's Remote Control warnings", () => {
+    const NOTE = "[bridge] no default-branch evidence. Run 'git remote set-head origin -a' in the repo.";
+    const trigger = () => screen.getByRole('button', { name: /remote control/i });
+
+    it("shows each warning in the CLI's own words", () => {
+      show({ ...ON, notices: [NOTE] });
+      open();
+      expect(screen.getByText(NOTE)).toBeTruthy();
+    });
+
+    it('marks the status bar item until the popover has been opened', () => {
+      show({ ...ON, notices: [NOTE] });
+      expect(trigger().hasAttribute('data-unseen-notice')).toBe(true);
+      open();
+      fireEvent.click(trigger());
+      expect(trigger().hasAttribute('data-unseen-notice')).toBe(false);
+    });
+
+    it('has no mark and no notice section without warnings', () => {
+      show(ON);
+      expect(trigger().hasAttribute('data-unseen-notice')).toBe(false);
+      open();
+      expect(document.querySelector('[data-remote-notices]')).toBeNull();
+    });
   });
 });

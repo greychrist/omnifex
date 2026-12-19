@@ -87,7 +87,7 @@ function makeHandle(engine: AgentEngine): SessionHandle {
     sessionId: 'sess-1',
     sessionStatus: 'started',
     turn: { status: 'idle', since: null },
-    remoteControl: { wanted: false, status: 'off', sessionUrl: null, errorCode: null, error: null },
+    remoteControl: { wanted: false, status: 'off', sessionUrl: null, errorCode: null, error: null, notices: [] },
     permissionResolver: null,
     permissionQueue: [],
     elicitationQueue: [],

@@ -41,8 +41,14 @@ describe('remoteControlReason', () => {
 
 describe('parseRemoteControlState', () => {
   it('accepts a well-formed state', () => {
-    const s = { wanted: true, status: 'on', sessionUrl: 'https://claude.ai/code/session_1', errorCode: null, error: null };
+    const s = { wanted: true, status: 'on', sessionUrl: 'https://claude.ai/code/session_1', errorCode: null, error: null, notices: ['[bridge] x'] };
     expect(parseRemoteControlState(s)).toEqual(s);
+  });
+
+  it('keeps only string notices, and none when the field is missing', () => {
+    const base = { wanted: true, status: 'on', sessionUrl: null, errorCode: null, error: null };
+    expect(parseRemoteControlState({ ...base, notices: ['[bridge] a', 3, null] }).notices).toEqual(['[bridge] a']);
+    expect(parseRemoteControlState(base).notices).toEqual([]);
   });
 
   it('reads anything else as off', () => {

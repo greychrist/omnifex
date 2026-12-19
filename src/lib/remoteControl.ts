@@ -4,6 +4,8 @@ export interface RemoteControlState {
   sessionUrl: string | null;
   errorCode: string | null;
   error: string | null;
+  /** Warnings the CLI printed about Remote Control, in its own words. */
+  notices: string[];
 }
 
 export const REMOTE_CONTROL_OFF: RemoteControlState = {
@@ -12,6 +14,7 @@ export const REMOTE_CONTROL_OFF: RemoteControlState = {
   sessionUrl: null,
   errorCode: null,
   error: null,
+  notices: [],
 };
 
 const LABELS: Record<RemoteControlState['status'], string> = {
@@ -57,5 +60,11 @@ export function parseRemoteControlState(raw: unknown): RemoteControlState {
     sessionUrl: url,
     errorCode: typeof r.errorCode === 'string' ? r.errorCode : null,
     error: typeof r.error === 'string' ? r.error : null,
+    notices: Array.isArray(r.notices) ? r.notices.filter((n): n is string => typeof n === 'string') : [],
   };
+}
+
+/** The CLI's line without its `[bridge]` / `[bridge:<part>]` tag. */
+export function remoteControlNoticeText(line: string): string {
+  return line.replace(/^\[bridge[^\]]*\]\s*/, '');
 }

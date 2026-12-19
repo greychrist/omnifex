@@ -8,6 +8,7 @@ import { ControlRequestError } from '../services/agents/types';
 
 const messageCbs: ((m: AgentMessage) => void)[] = [];
 const exitCbs: ((info: AgentEngineExit) => void)[] = [];
+const errorCbs: ((err: Error) => void)[] = [];
 const controlCalls: { subtype: string; params: Record<string, unknown> | undefined }[] = [];
 const controlOpts: unknown[] = [];
 const controlImpl = {
@@ -34,7 +35,7 @@ vi.mock('../services/agents/claude-cli-engine', () => ({
     getInitData: vi.fn(() => null),
     onMessage: vi.fn((cb: (m: AgentMessage) => void) => { messageCbs.push(cb); return { dispose() {} }; }),
     onPermissionRequest: vi.fn(() => ({ dispose() {} })),
-    onError: vi.fn(() => ({ dispose() {} })),
+    onError: vi.fn((cb: (err: Error) => void) => { errorCbs.push(cb); return { dispose() {} }; }),
     onExit: vi.fn((cb: (info: AgentEngineExit) => void) => { exitCbs.push(cb); return { dispose() {} }; }),
   })),
 }));
@@ -54,6 +55,7 @@ let tmpConfig: string;
 beforeEach(() => {
   messageCbs.length = 0;
   exitCbs.length = 0;
+  errorCbs.length = 0;
   controlCalls.length = 0;
   controlOpts.length = 0;
   controlImpl.current = async (subtype, params) =>
@@ -80,15 +82,17 @@ function makeStore(over: Partial<RemoteControlStore> = {}): RemoteControlStore &
 
 function setup(store: RemoteControlStore | null = makeStore()) {
   const sent: { channel: string; payload: unknown }[] = [];
+  const logged: { level: string; message: string }[] = [];
+  const logging = { writeBatch: (entries: { level: string; message: string }[]) => { logged.push(...entries); } };
   const sessions = createSessionsService(
     (channel: string, ...args: unknown[]) => { sent.push({ channel, payload: args[0] }); },
-    null, null, null, null, null, null, null, null, null, null, null, null, null,
+    logging as never, null, null, null, null, null, null, null, null, null, null, null, null,
     store,
   );
   const announced = () => sent.filter((s) => s.channel === 'session-remote-control:t1').map((s) => s.payload);
   const start = (resumeSessionId?: string) =>
     sessions.start({ tabId: 't1', projectPath, configDir: tmpConfig, model: 'opus', permissionMode: 'default', resumeSessionId });
-  return { sessions, sent, announced, start };
+  return { sessions, sent, logged, announced, start };
 }
 
 const remoteCalls = () => controlCalls.filter((c) => c.subtype === 'remote_control');
@@ -97,7 +101,8 @@ const emit = (payload: Record<string, unknown>): void => {
 };
 const settle = () => new Promise((r) => setTimeout(r, 0));
 
-const OFF = { wanted: false, status: 'off', sessionUrl: null, errorCode: null, error: null };
+const OFF = { wanted: false, status: 'off', sessionUrl: null, errorCode: null, error: null, notices: [] };
+const stderr = (line: string): void => { for (const cb of errorCbs) cb(new Error(line)); };
 
 describe('sessions — Remote Control', () => {
   it('is off for a tab the service does not know', () => {
@@ -231,6 +236,7 @@ describe('sessions — Remote Control', () => {
       sessionUrl: null,
       errorCode: 'remote_control_policy_disabled',
       error: 'Remote Control is disabled',
+      notices: [],
     });
   });
 
@@ -389,6 +395,51 @@ describe('sessions — Remote Control', () => {
 
     it('lists none without a store', () => {
       expect(setup(null).sessions.getRemotePrompts('s1')).toEqual([]);
+    });
+  });
+
+  describe('warnings the CLI prints about Remote Control', () => {
+    const BRANCH = "[bridge] no session-anchored default-branch evidence — omitting requested branch 'main'. Run 'git remote set-head origin -a' in the repo.";
+
+    it('puts the line in front of the person, word for word, and logs it as a warning, not an error', async () => {
+      const { sessions, sent, logged, start } = setup(makeStore({ accountDefault: () => true }));
+      void start();
+      await settle();
+      stderr(BRANCH);
+      expect(sessions.getRemoteControl('t1').notices).toEqual([BRANCH]);
+      expect(sent.some((s) => s.channel === 'agent-error:t1')).toBe(false);
+      expect(logged.filter((e) => e.message.includes('default-branch'))).toEqual([
+        expect.objectContaining({ level: 'warn' }),
+      ]);
+    });
+
+    it('shows a repeated line once', async () => {
+      const { sessions, start } = setup(makeStore({ accountDefault: () => true }));
+      void start();
+      await settle();
+      stderr(BRANCH);
+      stderr(BRANCH);
+      expect(sessions.getRemoteControl('t1').notices).toEqual([BRANCH]);
+    });
+
+    it('leaves any other stderr line an error', async () => {
+      const { sessions, sent, logged, start } = setup(makeStore({ accountDefault: () => true }));
+      void start();
+      await settle();
+      stderr('something broke');
+      expect(sessions.getRemoteControl('t1').notices).toEqual([]);
+      expect(sent.some((s) => s.channel === 'agent-error:t1' && s.payload === 'something broke')).toBe(true);
+      expect(logged.at(-1)?.level).toBe('error');
+    });
+
+    it('clears the notices when the process exits', async () => {
+      const { sessions, start } = setup(makeStore({ accountDefault: () => true }));
+      void start();
+      await settle();
+      stderr(BRANCH);
+      for (const cb of exitCbs) cb({ code: 0, signal: null });
+      await settle();
+      expect(sessions.getRemoteControl('t1').notices).toEqual([]);
     });
   });
 });

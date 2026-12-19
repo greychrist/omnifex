@@ -132,6 +132,19 @@ export function applyBridgeState(handle: SessionHandle, tabId: string, state: st
   }
 }
 
+// The CLI's Remote Control code tags what it prints `[bridge]` or `[bridge:<part>]`; the text says what to do.
+export function isBridgeNotice(line: string): boolean {
+  return /^\[bridge[\]:]/.test(line);
+}
+
+const MAX_NOTICES = 5;
+
+export function addBridgeNotice(handle: SessionHandle, tabId: string, line: string, sendToRenderer: SendToRenderer): void {
+  const notices = handle.remoteControl.notices;
+  if (notices.includes(line)) return;
+  update(handle, tabId, { notices: [...notices, line].slice(-MAX_NOTICES) }, sendToRenderer);
+}
+
 export function announceRemoteControl(handle: SessionHandle, tabId: string, sendToRenderer: SendToRenderer): void {
   sendToRenderer(`session-remote-control:${tabId}`, { ...handle.remoteControl });
 }

@@ -24,10 +24,36 @@ export interface RemoteControlStatusItemProps {
   /** False without a live session: the request rides its control channel. */
   canToggle: boolean;
   onToggle: (enabled: boolean) => void | Promise<void>;
+  /** The title OmniFex shows for the session; null before one exists. */
+  title: string | null;
+  /** A rename with the same title: claude.ai keeps its title on a reconnect, and only a rename reaches it. */
+  onSendTitle: (title: string) => Promise<boolean>;
 }
 
-export function RemoteControlStatusItem({ state, busy, canToggle, onToggle }: RemoteControlStatusItemProps): React.JSX.Element {
+type SendState = 'idle' | 'sending' | 'sent' | 'failed';
+
+export function RemoteControlStatusItem({
+  state,
+  busy,
+  canToggle,
+  onToggle,
+  title,
+  onSendTitle,
+}: RemoteControlStatusItemProps): React.JSX.Element {
   const [open, setOpen] = React.useState(false);
+  const [send, setSend] = React.useState<SendState>('idle');
+  const [seenNotices, setSeenNotices] = React.useState<ReadonlySet<string>>(() => new Set());
+  const unseenNotice = state.notices.some((n) => !seenNotices.has(n));
+  const sendTitle = async (t: string): Promise<void> => {
+    setSend('sending');
+    let ok = false;
+    try {
+      ok = await onSendTitle(t);
+    } catch {
+      ok = false;
+    }
+    setSend(ok ? 'sent' : 'failed');
+  };
   const label = remoteControlLabel(state.status);
   const reason = remoteControlReason(state);
   const url = state.sessionUrl;
@@ -35,7 +61,13 @@ export function RemoteControlStatusItem({ state, busy, canToggle, onToggle }: Re
   return (
     <Popover
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={(next) => {
+        if (next) {
+          setSend('idle');
+          setSeenNotices(new Set(state.notices));
+        }
+        setOpen(next);
+      }}
       align="end"
       side="bottom"
       className="w-80"
@@ -44,8 +76,9 @@ export function RemoteControlStatusItem({ state, busy, canToggle, onToggle }: Re
           type="button"
           aria-label={`remote control: ${label}`}
           aria-expanded={open}
-          title="Reach this session from claude.ai"
-          className="flex items-center gap-1 rounded text-emerald-400 hover:bg-muted/60"
+          title={unseenNotice ? 'Remote Control has a warning' : 'Reach this session from claude.ai'}
+          data-unseen-notice={unseenNotice || undefined}
+          className={cn('flex items-center gap-1 rounded hover:bg-muted/60', unseenNotice ? 'text-amber-500' : 'text-emerald-400')}
         >
           <MonitorSmartphone className="h-3.5 w-3.5" />
           <ReadoutLabel>remote</ReadoutLabel>
@@ -94,6 +127,34 @@ export function RemoteControlStatusItem({ state, busy, canToggle, onToggle }: Re
               >
                 Open
               </Button>
+            </div>
+          )}
+
+          {state.status === 'on' && title && (
+            <div className="flex items-center gap-2 text-xs">
+              <span className="min-w-0 flex-1 truncate text-foreground/70" title={title}>
+                {title}
+              </span>
+              {send === 'sent' && <span className="text-[11px] text-emerald-400">Sent</span>}
+              {send === 'failed' && <span className="text-[11px] text-red-500">Couldn't send</span>}
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-6 px-2 text-[11px]"
+                aria-label="Send title to claude.ai"
+                disabled={send === 'sending'}
+                onClick={() => { void sendTitle(title); }}
+              >
+                Send title
+              </Button>
+            </div>
+          )}
+
+          {state.notices.length > 0 && (
+            <div data-remote-notices className="flex flex-col gap-1.5 rounded-md bg-amber-500/10 px-2 py-1.5 text-[11px] text-amber-500">
+              {state.notices.map((n) => (
+                <div key={n} className="break-words">{n}</div>
+              ))}
             </div>
           )}
 
