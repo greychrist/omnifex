@@ -121,6 +121,12 @@ html {
   background-color: transparent;
   border-color: transparent;
 }
+/* Wears its card's fill, edge and text color, so it never reads as the remote mark. */
+.modern-format .modern-prompt-badge {
+  background-color: inherit;
+  border: 1px solid;
+  border-color: inherit;
+}
 /* A rule: the `* { border-color }` reset beats the utilities. */
 .modern-format .modern-final-line {
   border-left: 2px solid var(--modern-final-tint, oklch(50.8% 0.118 165.612));

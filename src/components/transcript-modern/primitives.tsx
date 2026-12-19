@@ -27,7 +27,17 @@ export function Message({ from, children, ...props }: Omit<React.ComponentProps<
   );
 }
 
-export function UserBubble({ children, chip, remoteMark }: { children: React.ReactNode; chip?: React.ReactNode; remoteMark?: React.ReactNode }) {
+export function UserBubble({
+  children,
+  chip,
+  badge,
+  remoteMark,
+}: {
+  children: React.ReactNode;
+  chip?: React.ReactNode;
+  badge?: React.ReactNode;
+  remoteMark?: React.ReactNode;
+}) {
   const { config } = useMessageRenderingConfig();
   if (config.modern.promptStyle === 'line') {
     return (
@@ -43,18 +53,20 @@ export function UserBubble({ children, chip, remoteMark }: { children: React.Rea
     );
   }
   return (
-    <div className="flex w-full items-start justify-end gap-2">
+    // The gap clears the corner badge, which hangs half its width outside the card toward the remote mark.
+    <div className="flex w-full items-start justify-end gap-3.5">
       {remoteMark}
       {/* Tint and border live in `.modern-prompt` (styles.css): the unlayered `* { border-color }` reset beats border-color utilities. */}
       <div
         className={cn(
-          'modern-prompt max-w-[80%] px-3 py-2.5 text-sm leading-relaxed break-words text-foreground',
+          'modern-prompt relative max-w-[80%] px-3 py-2.5 text-sm leading-relaxed break-words text-foreground',
           config.modern.promptColorEnabled
             ? config.modern.promptShadow && 'modern-card-shadow'
             : 'modern-card-plain',
         )}
         style={cardRadiusStyle(config)}
       >
+        {badge}
         {children}
       </div>
     </div>

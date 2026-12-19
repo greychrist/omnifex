@@ -116,6 +116,33 @@ describe('Modern user prompt style', () => {
     const { container } = renderPrompt('card');
     expect(container.querySelector('[data-prompt-chip]')).toBeNull();
   });
+
+  it("badges the card's top-left corner with the User prompt icon, icon only", () => {
+    const config = createDefaultConfig();
+    config.modern = { ...config.modern, promptStyle: 'card' };
+    config.kinds['user.prompt'] = { icon: 'Star' };
+    const { container } = render(
+      <MessageRenderingPreviewProvider config={config}>
+        <ModernTranscriptItem item={prompt} live={false} ctx={ctx} />
+      </MessageRenderingPreviewProvider>,
+    );
+    const card = container.querySelector('.modern-prompt') as HTMLElement;
+    const badge = container.querySelector('[data-prompt-badge]') as HTMLElement;
+    expect(badge.parentElement).toBe(card);
+    expect(card).toHaveClass('relative');
+    expect(badge).toHaveClass('modern-prompt-badge', 'absolute', 'left-0', 'top-0', '-translate-x-1/2', '-translate-y-1/2');
+    // The card's own colors (styles.css), not the chip's tint and white that the remote mark also wears.
+    expect(badge).not.toHaveClass('modern-prompt-chip');
+    expect(badge).not.toHaveClass('text-white');
+    expect(badge.querySelector('svg.lucide-star')).not.toBeNull();
+    expect(badge).toHaveTextContent('');
+    expect(badge).toHaveAttribute('aria-label', 'User prompt');
+  });
+
+  it('has no corner badge in line style, where the chip says it', () => {
+    const { container } = renderPrompt('line');
+    expect(container.querySelector('[data-prompt-badge]')).toBeNull();
+  });
 });
 
 describe('Modern prompt sent from claude.ai', () => {

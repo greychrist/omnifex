@@ -60,7 +60,7 @@ export const ModernTranscriptItem = React.memo(function ModernTranscriptItem({
     case 'prompt':
       return (
         <Message from="user">
-          <UserBubble chip={<PromptChip />} remoteMark={<PromptRemoteMark uuid={uuidOf(item.node)} />}>
+          <UserBubble chip={<PromptChip />} badge={<PromptBadge />} remoteMark={<PromptRemoteMark uuid={uuidOf(item.node)} />}>
             {item.images && (
               <div className="mb-2 flex flex-wrap gap-2">
                 {item.images.map((img, i) => (
@@ -237,6 +237,22 @@ function PromptChip() {
     >
       <IconRenderer name={resolveKind(config, 'user.prompt').icon} className="size-3" />
       User prompt
+    </span>
+  );
+}
+
+function PromptBadge() {
+  const { config } = useMessageRenderingConfig();
+  if (config.modern.promptStyle === 'line') return null;
+  return (
+    <span
+      data-prompt-badge
+      role="img"
+      aria-label="User prompt"
+      title="User prompt"
+      className="modern-prompt-badge absolute left-0 top-0 inline-flex size-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full"
+    >
+      <IconRenderer name={resolveKind(config, 'user.prompt').icon} className="size-3" />
     </span>
   );
 }
