@@ -5,6 +5,18 @@ All notable changes to OmniFex (formerly GreyChrist) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.97] — 2026-12-19
+
+### Added
+
+- Send title in the Remote Control popover puts the session's current title on claude.ai, including for a session that reconnected under an old name.
+- A problem Claude Code reports with Remote Control (for example, a repo with no `origin/HEAD`, so cloud sessions would work on a generated branch) now opens a "Remote Control Problem" dialog on that session's tab, with the message kept in the Remote Control popover and the status-bar item marked until seen.
+- Card-style prompts carry the User prompt icon as a badge on the card's top-left corner, in the card's own colors.
+
+### Fixed
+
+- Remote Control warnings from Claude Code are logged as warnings instead of raising error toasts.
+
 ## [0.5.96] — 2026-12-19
 
 ### Fixed
