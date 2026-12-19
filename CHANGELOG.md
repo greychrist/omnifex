@@ -5,6 +5,21 @@ All notable changes to OmniFex (formerly GreyChrist) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.98] — 2026-12-19
+
+### Added
+
+- The Modern settings sample can show its prompt as one sent from claude.ai, to see the remote look before it happens.
+
+### Changed
+
+- Prompt and answer cards are filled with exactly the color you choose (the built-in blue and green by default), with black or white text, whichever reads. Saturation and Brightness now scale that color.
+- A prompt sent from claude.ai shows the Remote Control icon in the card's corner badge, on the card's color turned to the opposite hue, instead of a circle beside the card. In line style the circle now sits as far from the bar as the text.
+
+### Fixed
+
+- The color settings show each default color in its swatch instead of gray.
+
 ## [0.5.97] — 2026-12-19
 
 ### Added
