@@ -2,6 +2,7 @@ import { Segmented } from "./Segmented";
 import React from "react";
 import { Undo2 } from "lucide-react";
 import {
+  MODERN_DEFAULT_COLORS,
   MODERN_PERCENT_MAX,
   modernCssVars,
   type MessageRenderingConfig,
@@ -126,21 +127,33 @@ const SAMPLE_CTX: ModernRowContext = { tabId: "settings-modern-sample" };
 
 const SAMPLE_FOOTER: TurnFooter = { ms: 252_000, steps: 4, usd: 0.38 };
 
+const SAMPLE_ORIGIN_OPTIONS: { value: "local" | "remote"; label: string }[] = [
+  { value: "local", label: "Typed here" },
+  { value: "remote", label: "From claude.ai" },
+];
+
 const ModernSample: React.FC<{ config: MessageRenderingConfig }> = ({ config }) => {
+  const [origin, setOrigin] = React.useState<"local" | "remote">("local");
+  const items = origin === "remote"
+    ? SAMPLE_ITEMS.map((item) => (item.kind === "prompt" ? { ...item, remote: true } : item))
+    : SAMPLE_ITEMS;
   const vars = Object.fromEntries(
     Object.entries(modernCssVars(config.modern)).filter(([, v]) => v !== null),
   ) as React.CSSProperties;
   return (
     <MessageRenderingPreviewProvider config={config}>
+      <div className="space-y-2">
+      <Segmented label="Sample prompt" value={origin} options={SAMPLE_ORIGIN_OPTIONS} onChange={setOrigin} />
       <div
         role="region"
         aria-label="Modern sample"
         className="modern-format space-y-4 rounded-md border border-border bg-background p-4"
         style={vars}
       >
-        {SAMPLE_ITEMS.map((item) => (
+        {items.map((item) => (
           <ModernTranscriptItem key={item.key} item={item} live={false} ctx={SAMPLE_CTX} footer={item.key === "a" ? SAMPLE_FOOTER : undefined} />
         ))}
+      </div>
       </div>
     </MessageRenderingPreviewProvider>
   );
@@ -202,6 +215,7 @@ export const ModernEditor: React.FC<ModernEditorProps> = ({ config, onChange }) 
               name="User prompt"
               title="User prompt"
               unsetLabel="built-in blue"
+              fallback={MODERN_DEFAULT_COLORS.prompt}
               value={m.promptTint}
               onChange={(v) => { patch({ promptTint: v }); }}
               enabled={m.promptColorEnabled}
@@ -222,6 +236,7 @@ export const ModernEditor: React.FC<ModernEditorProps> = ({ config, onChange }) 
               name="Answer card"
               title="Answer card"
               unsetLabel="built-in green"
+              fallback={MODERN_DEFAULT_COLORS.answerCard}
               value={m.answerCardColor}
               onChange={(v) => { patch({ answerCardColor: v }); }}
               enabled={m.answerCardColorEnabled}
@@ -242,6 +257,7 @@ export const ModernEditor: React.FC<ModernEditorProps> = ({ config, onChange }) 
               name="Failed step"
               title="Failed step"
               unsetLabel="theme red"
+              fallback={MODERN_DEFAULT_COLORS.failed}
               value={m.failedColor}
               onChange={(v) => { patch({ failedColor: v }); }}
             />

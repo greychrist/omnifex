@@ -275,3 +275,39 @@ describe('AppearanceSettings — Modern', () => {
   });
 });
 
+
+describe('Modern colors at their defaults', () => {
+  it('shows each default color in its swatch, not a neutral gray', async () => {
+    await openModern();
+    const swatch = (name: string) => screen.getByLabelText<HTMLInputElement>(`${name} color picker`);
+    expect(swatch('User prompt').value).toBe('#0053a5');
+    expect(swatch('Answer card').value).toBe('#007a55');
+    expect(swatch('Failed step').value).toBe('#de3b3d');
+  });
+
+  it('names the default color in the empty field', async () => {
+    await openModern();
+    expect(screen.getByLabelText('User prompt color hex')).toHaveAttribute('placeholder', 'Built-in blue · #0053a5');
+  });
+});
+
+describe('Modern sample prompt origin', () => {
+  it('shows the sample prompt as typed here until switched to one sent from claude.ai', async () => {
+    await openModern();
+    const sample = screen.getByRole('region', { name: 'Modern sample' });
+    expect(sample.querySelector('[data-remote-prompt]')).toBeNull();
+    fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Sample prompt' })).getByRole('radio', { name: 'From claude.ai' }));
+    expect(sample.querySelector('[data-remote-prompt]')).not.toBeNull();
+    fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Sample prompt' })).getByRole('radio', { name: 'Typed here' }));
+    expect(sample.querySelector('[data-remote-prompt]')).toBeNull();
+  });
+
+  it('saves nothing when the sample is switched', async () => {
+    await openModern();
+    await new Promise((r) => setTimeout(r, 0));
+    const before = savedModern().length;
+    fireEvent.click(screen.getByRole('radio', { name: 'From claude.ai' }));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(savedModern()).toHaveLength(before);
+  });
+});

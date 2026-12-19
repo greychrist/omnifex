@@ -41,6 +41,8 @@ export type ModernItem =
   | {
       kind: 'prompt'; key: string; node: JsonlNode; text: string;
       images?: PromptImage[];
+      /** Settings' sample only: the transcript learns a prompt is remote from the remote-prompts store. */
+      remote?: boolean;
     }
   | { kind: 'text'; key: string; node: JsonlNode; text: string }
   | { kind: 'work'; key: string; entries: WorkEntry[]; nodes: JsonlNode[] }

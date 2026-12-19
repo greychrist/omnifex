@@ -120,49 +120,31 @@ describe('Modern style config', () => {
       expect(v['--modern-answer-size']).toBe('14px');
       expect(v['--modern-answer-leading']).toBe('20px');
       expect(v['--modern-prompt-tint']).toBeNull();
-      expect(v['--modern-final-hue']).toBeNull();
       expect(v['--modern-final-tint']).toBeNull();
-      expect(v['--modern-prompt-hue']).toBeNull();
       expect(v['--modern-final-saturation']).toBeNull();
       expect(v['--modern-prompt-saturation']).toBeNull();
       expect(v['--modern-final-brightness']).toBeNull();
       expect(v['--modern-prompt-brightness']).toBeNull();
     });
 
-    it('hands the prompt bubble the hue of its chosen tint', () => {
-      const v = modernCssVars({ ...DEFAULT_MODERN, promptTint: '#0000ff' });
-      expect(Number(v['--modern-prompt-hue'])).toBeCloseTo(264.1, 0);
+    it('hands each card its chosen color as it is', () => {
+      const v = modernCssVars({ ...DEFAULT_MODERN, promptTint: '#0000ff', answerCardColor: '#ffffff' });
       expect(v['--modern-prompt-tint']).toBe('#0000ff');
+      expect(v['--modern-final-tint']).toBe('#ffffff');
+      expect(v).not.toHaveProperty('--modern-prompt-hue');
+      expect(v).not.toHaveProperty('--modern-final-hue');
     });
 
-    // White, grey or black has no hue.
-    it('draws a white, grey or black pick as an untinted card', () => {
-      const v = modernCssVars({ ...DEFAULT_MODERN, promptTint: '#ffffff', answerCardColor: '#808080', answerCardSaturation: 150 });
-      expect(v['--modern-prompt-saturation']).toBe('0');
-      expect(v['--modern-final-saturation']).toBe('0');
-    });
-
-    it('keeps the slider for a pale but real color', () => {
-      const v = modernCssVars({ ...DEFAULT_MODERN, answerCardColor: '#e0e7ff', answerCardSaturation: 150 });
-      expect(v['--modern-final-saturation']).toBe('1.5');
-    });
-
-    it('turns each card brightness into a multiplier of the built-in lift', () => {
+    it('turns each card brightness into a multiplier of its color\'s lightness', () => {
       const v = modernCssVars({ ...DEFAULT_MODERN, promptBrightness: 50, answerCardBrightness: 200 });
       expect(v['--modern-prompt-brightness']).toBe('0.5');
       expect(v['--modern-final-brightness']).toBe('2');
     });
 
-    it('turns each card saturation into a multiplier of the built-in strength', () => {
+    it('turns each card saturation into a multiplier of its color\'s strength, grey picks included', () => {
       const v = modernCssVars({ ...DEFAULT_MODERN, promptSaturation: 50, answerCardSaturation: 150 });
       expect(v['--modern-prompt-saturation']).toBe('0.5');
       expect(v['--modern-final-saturation']).toBe('1.5');
-    });
-
-    it('hands the answer card the hue of its chosen color', () => {
-      const v = modernCssVars({ ...DEFAULT_MODERN, answerCardColor: '#ff0000' });
-      expect(Number(v['--modern-final-hue'])).toBeCloseTo(29.2, 0);
-      expect(v['--modern-final-tint']).toBe('#ff0000');
     });
 
     it('follows the Typography content font and a chosen tint', () => {
@@ -183,13 +165,39 @@ describe('Modern answer style', () => {
   });
 });
 
+describe('Modern card stylesheet', () => {
+  const css = async () => (await import('node:fs')).readFileSync(new URL('../../styles.css', import.meta.url), 'utf8');
+
+  it('fills each card with exactly its color, the built-in one by default', async () => {
+    const text = await css();
+    const prompt = /\.modern-format \.modern-prompt \{([^}]*)\}/.exec(text)?.[1] ?? '';
+    const final = /\.modern-format \.modern-final-card \{([^}]*)\}/.exec(text)?.[1] ?? '';
+    expect(prompt).toMatch(/--modern-card-fill:\s*var\(--modern-prompt-tint, oklch\(0\.45 0\.15 255\)\)/);
+    expect(final).toMatch(/--modern-card-fill:\s*var\(--modern-final-tint, oklch\(50\.8% 0\.118 165\.612\)\)/);
+    const shared = /\.modern-format :is\(\.modern-prompt, \.modern-final-card\) \{([^}]*)\}/.exec(text)?.[1] ?? '';
+    // 100% saturation and brightness multiply by 1: the color itself.
+    expect(shared).toMatch(/--modern-card-bg:\s*oklch\(from var\(--modern-card-fill\) calc\(l \* var\(--modern-card-brightness\)\) calc\(c \* var\(--modern-card-saturation\)\) h\)/);
+    expect(shared).toMatch(/background-color:\s*var\(--modern-card-bg\)/);
+    expect(text).not.toMatch(/--modern-card-lift/);
+  });
+
+  it('sets black or white text on the card, whichever reads', async () => {
+    const shared = /\.modern-format :is\(\.modern-prompt, \.modern-final-card\) \{([^}]*)\}/.exec(await css())?.[1] ?? '';
+    expect(shared).toMatch(/color:\s*oklch\(from var\(--modern-card-bg\) calc\(\(0\.62 - l\) \* 1000\) 0 0\)/);
+  });
+
+  it("gives the remote badge the card's fill at the opposite hue", async () => {
+    const rule = /\.modern-format \.modern-prompt-badge\.modern-remote-badge \{([^}]*)\}/.exec(await css())?.[1] ?? '';
+    expect(rule).toMatch(/--modern-card-bg:\s*oklch\(from var\(--modern-card-fill\) calc\(l \* var\(--modern-card-brightness\)\) calc\(c \* var\(--modern-card-saturation\)\) calc\(h \+ 180\)\)/);
+  });
+});
+
 describe('Modern answer line stylesheet', () => {
   it('draws a 2px bar in the chip green by default', async () => {
     const fs = await import('node:fs');
     const css = fs.readFileSync(new URL('../../styles.css', import.meta.url), 'utf8');
     const rule = /\.modern-format \.modern-final-line \{([^}]*)\}/.exec(css)?.[1] ?? '';
     expect(rule).toMatch(/border-left:\s*2px solid var\(--modern-final-tint, oklch\(50\.8% 0\.118 165\.612\)\)/);
-    expect(css).toMatch(/--modern-final-hue, 165\.612\)/);
     expect(css).toMatch(/--modern-card-glow: var\(--modern-final-tint, oklch\(50\.8% 0\.118 165\.612\)\)/);
   });
 });

@@ -163,14 +163,26 @@ describe('Modern prompt sent from claude.ai', () => {
     );
   }
 
-  it('marks the card with the Remote Control icon beside it', () => {
+  it("turns the card's corner badge into the Remote Control badge, with nothing beside the card", () => {
     const { container } = renderPrompt('card', remote);
-    const mark = container.querySelector('[data-remote-prompt]') as HTMLElement;
-    expect(mark).toHaveClass('modern-remote-mark');
-    expect(mark).toHaveAttribute('title', 'Sent from claude.ai');
-    expect(mark).toHaveClass('rounded-full', 'size-6');
-    expect(mark.querySelector('svg.lucide-monitor-smartphone')).toHaveClass('size-3.5');
-    expect(mark.closest('.modern-prompt')).toBeNull();
+    const marks = container.querySelectorAll('[data-remote-prompt]');
+    expect(marks).toHaveLength(1);
+    const badge = marks[0] as HTMLElement;
+    expect(badge).toHaveAttribute('data-prompt-badge');
+    expect(badge.parentElement).toBe(container.querySelector('.modern-prompt'));
+    // The complement of the card's own colors (styles.css), never the person icon.
+    expect(badge).toHaveClass('modern-prompt-badge', 'modern-remote-badge');
+    expect(badge).toHaveAttribute('aria-label', 'Sent from claude.ai');
+    expect(badge.querySelector('svg.lucide-monitor-smartphone')).not.toBeNull();
+    expect(badge.querySelector('svg.lucide-user')).toBeNull();
+    expect(container.querySelector('.modern-remote-mark')).toBeNull();
+  });
+
+  it("keeps the person in a local card's badge", () => {
+    const { container } = renderPrompt('card', local);
+    const badge = container.querySelector('[data-prompt-badge]') as HTMLElement;
+    expect(badge).not.toHaveClass('modern-remote-badge');
+    expect(badge).toHaveAttribute('aria-label', 'User prompt');
   });
 
   it('hangs the same icon beside the line in line style, outside the chip and the bar', () => {
@@ -181,6 +193,9 @@ describe('Modern prompt sent from claude.ai', () => {
     expect(mark).toHaveClass('modern-remote-mark');
     expect(mark).toHaveClass('absolute');
     expect(mark).toHaveClass('right-full');
+    // 16 px from the bar, as the text is on the other side (`pl-4` on the line).
+    expect(mark).toHaveClass('mr-4');
+    expect(container.querySelector('.modern-prompt-line')).toHaveClass('pl-4');
     expect(mark).toHaveClass('rounded-full', 'size-6');
     expect(mark.querySelector('svg.lucide-monitor-smartphone')).toHaveClass('size-3.5');
     expect(mark.closest('[data-prompt-chip]')).toBeNull();

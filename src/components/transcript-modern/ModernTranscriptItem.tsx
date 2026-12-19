@@ -60,7 +60,7 @@ export const ModernTranscriptItem = React.memo(function ModernTranscriptItem({
     case 'prompt':
       return (
         <Message from="user">
-          <UserBubble chip={<PromptChip />} badge={<PromptBadge />} remoteMark={<PromptRemoteMark uuid={uuidOf(item.node)} />}>
+          <UserBubble chip={<PromptChip />} badge={<PromptBadge uuid={uuidOf(item.node)} forced={item.remote === true} />} remoteMark={<PromptRemoteMark uuid={uuidOf(item.node)} forced={item.remote === true} />}>
             {item.images && (
               <div className="mb-2 flex flex-wrap gap-2">
                 {item.images.map((img, i) => (
@@ -204,12 +204,11 @@ function FinalAnswerCard({ children }: { children: React.ReactNode }) {
   );
 }
 
-// Centered on the first line of text: a card's starts 10px down, a line's 4px.
-function PromptRemoteMark({ uuid }: { uuid: string | null }) {
+// Line style only: card style says it in the corner badge. Hangs 16 px off the bar, as the text sits inside it.
+function PromptRemoteMark({ uuid, forced }: { uuid: string | null; forced: boolean }) {
   const { config } = useMessageRenderingConfig();
-  const remote = useIsRemotePrompt(uuid);
-  if (!remote) return null;
-  const line = config.modern.promptStyle === 'line';
+  const remote = useIsRemotePrompt(uuid) || forced;
+  if (!remote || config.modern.promptStyle !== 'line') return null;
   return (
     <span
       data-remote-prompt
@@ -217,8 +216,7 @@ function PromptRemoteMark({ uuid }: { uuid: string | null }) {
       aria-label="Sent from claude.ai"
       title="Sent from claude.ai"
       className={cn(
-        'modern-remote-mark inline-flex size-6 shrink-0 items-center justify-center rounded-full',
-        line ? 'absolute right-full top-[3px] mr-2' : 'mt-[9px]',
+        'modern-remote-mark absolute right-full top-[3px] mr-4 inline-flex size-6 shrink-0 items-center justify-center rounded-full',
         !config.modern.promptColorEnabled && 'modern-card-plain',
       )}
     >
@@ -241,18 +239,26 @@ function PromptChip() {
   );
 }
 
-function PromptBadge() {
+function PromptBadge({ uuid, forced }: { uuid: string | null; forced: boolean }) {
   const { config } = useMessageRenderingConfig();
+  const remote = useIsRemotePrompt(uuid) || forced;
   if (config.modern.promptStyle === 'line') return null;
+  const label = remote ? 'Sent from claude.ai' : 'User prompt';
   return (
     <span
       data-prompt-badge
+      data-remote-prompt={remote || undefined}
       role="img"
-      aria-label="User prompt"
-      title="User prompt"
-      className="modern-prompt-badge absolute left-0 top-0 inline-flex size-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full"
+      aria-label={label}
+      title={label}
+      className={cn(
+        'modern-prompt-badge absolute left-0 top-0 inline-flex size-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full',
+        remote && 'modern-remote-badge',
+      )}
     >
-      <IconRenderer name={resolveKind(config, 'user.prompt').icon} className="size-3" />
+      {remote
+        ? <MonitorSmartphone className="size-3" />
+        : <IconRenderer name={resolveKind(config, 'user.prompt').icon} className="size-3" />}
     </span>
   );
 }

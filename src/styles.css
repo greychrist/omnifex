@@ -94,38 +94,44 @@ html {
 .modern-format .modern-answer > :last-child {
   margin-bottom: 0;
 }
-/* Rules, not utilities: the `* { border-color }` reset beats border-color utilities. */
+/* Rules, not utilities: the `* { border-color }` reset beats border-color utilities.
+   The fill is the chosen color itself; Saturation and Brightness scale its chroma and lightness (100% = as chosen). */
 .modern-format :is(.modern-prompt, .modern-final-card) {
-  --modern-card-lift: 0.08;
-  --modern-card-edge: 0.19;
-  background-color: oklch(from var(--color-muted) calc(l + var(--modern-card-lift) * var(--modern-card-brightness)) var(--modern-card-chroma) var(--modern-card-hue));
-  border: 1px solid oklch(from var(--color-border) calc(l + var(--modern-card-edge) * var(--modern-card-brightness)) calc(var(--modern-card-chroma) * 2) var(--modern-card-hue));
-}
-.theme-light .modern-format :is(.modern-prompt, .modern-final-card) {
-  --modern-card-lift: -0.06;
-  --modern-card-edge: -0.13;
+  --modern-card-bg: oklch(from var(--modern-card-fill) calc(l * var(--modern-card-brightness)) calc(c * var(--modern-card-saturation)) h);
+  background-color: var(--modern-card-bg);
+  border: 1px solid oklch(from var(--modern-card-bg) calc(l + 0.1) c h);
+  /* Black or white, whichever reads on the fill: the lightness clamps to 0 or 1. */
+  color: oklch(from var(--modern-card-bg) calc((0.62 - l) * 1000) 0 0);
 }
 .modern-format .modern-prompt {
-  --modern-card-hue: var(--modern-prompt-hue, 245);
-  --modern-card-chroma: calc(0.04 * var(--modern-prompt-saturation, 1));
+  --modern-card-fill: var(--modern-prompt-tint, oklch(0.45 0.15 255));
+  --modern-card-saturation: var(--modern-prompt-saturation, 1);
   --modern-card-brightness: var(--modern-prompt-brightness, 1);
   --modern-card-glow: var(--modern-prompt-tint, oklch(0.45 0.15 255));
 }
 .modern-format .modern-final-card {
-  --modern-card-hue: var(--modern-final-hue, 165.612);
-  --modern-card-chroma: calc(0.04 * var(--modern-final-saturation, 1));
+  --modern-card-fill: var(--modern-final-tint, oklch(50.8% 0.118 165.612));
+  --modern-card-saturation: var(--modern-final-saturation, 1);
   --modern-card-brightness: var(--modern-final-brightness, 1);
   --modern-card-glow: var(--modern-final-tint, oklch(50.8% 0.118 165.612));
 }
 .modern-format :is(.modern-prompt, .modern-final-card).modern-card-plain {
   background-color: transparent;
   border-color: transparent;
+  color: var(--color-foreground);
 }
 /* Wears its card's fill, edge and text color, so it never reads as the remote mark. */
 .modern-format .modern-prompt-badge {
   background-color: inherit;
   border: 1px solid;
   border-color: inherit;
+}
+/* The card's fill at the opposite hue, so the prompt color, Saturation and Brightness all move it with the card. */
+.modern-format .modern-prompt-badge.modern-remote-badge {
+  --modern-card-bg: oklch(from var(--modern-card-fill) calc(l * var(--modern-card-brightness)) calc(c * var(--modern-card-saturation)) calc(h + 180));
+  background-color: var(--modern-card-bg);
+  border-color: oklch(from var(--modern-card-bg) calc(l + 0.1) c h);
+  color: oklch(from var(--modern-card-bg) calc((0.62 - l) * 1000) 0 0);
 }
 /* A rule: the `* { border-color }` reset beats the utilities. */
 .modern-format .modern-final-line {

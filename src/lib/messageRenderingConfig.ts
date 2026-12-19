@@ -1,5 +1,4 @@
 import { migrateV5 } from "./renderingConfigMigration";
-import { hexChroma, hexHue, NEUTRAL_CHROMA } from "./colorHue";
 import { isTypefaceId, type Typeface } from "./typefaceCatalog";
 
 // Own key: dev and the installed app share one DB, and a pre-v6 app resets anything non-v5 under the v5 key.
@@ -494,31 +493,26 @@ export const DEFAULT_MODERN: ModernStyle = {
 
 const GEIST_STACK = "'Geist', var(--app-font-stack, ui-sans-serif, system-ui, sans-serif)";
 
+// What each unset color looks like, for the settings swatches: sRGB renderings of the oklch fallbacks in
+// styles.css (`--modern-prompt-tint`, `--modern-final-tint`, `--color-destructive`). Change them together.
+export const MODERN_DEFAULT_COLORS = {
+  prompt: "#0053a5",
+  answerCard: "#007a55",
+  failed: "#de3b3d",
+} as const;
+
 export function modernCssVars(m: ModernStyle): Record<string, string | null> {
   return {
     "--modern-font": m.font === "content" ? "var(--chat-content-font)" : GEIST_STACK,
     "--modern-answer-size": `${String(m.answerSize)}px`,
     "--modern-answer-leading": `${String(Math.round(m.answerSize * 1.43))}px`,
     "--modern-prompt-tint": m.promptTint,
-    "--modern-prompt-hue": m.promptTint ? hueVar(m.promptTint) : null,
-    "--modern-prompt-saturation": cardSaturationVar(m.promptTint, m.promptSaturation),
+    "--modern-prompt-saturation": percentVar(m.promptSaturation),
     "--modern-prompt-brightness": percentVar(m.promptBrightness),
     "--modern-final-tint": m.answerCardColor,
-    "--modern-final-hue": m.answerCardColor ? hueVar(m.answerCardColor) : null,
-    "--modern-final-saturation": cardSaturationVar(m.answerCardColor, m.answerCardSaturation),
+    "--modern-final-saturation": percentVar(m.answerCardSaturation),
     "--modern-final-brightness": percentVar(m.answerCardBrightness),
   };
-}
-
-function hueVar(hex: string): string | null {
-  const h = hexHue(hex);
-  return h === null ? null : h.toFixed(3);
-}
-
-/** A neutral pick has no hue to show; taking its hue anyway drew a brown card. */
-function cardSaturationVar(color: string | null, pct: number): string | null {
-  if (color && (hexChroma(color) ?? 1) < NEUTRAL_CHROMA) return "0";
-  return percentVar(pct);
 }
 
 function percentVar(pct: number): string | null {

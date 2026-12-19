@@ -53,9 +53,7 @@ export function UserBubble({
     );
   }
   return (
-    // The gap clears the corner badge, which hangs half its width outside the card toward the remote mark.
-    <div className="flex w-full items-start justify-end gap-3.5">
-      {remoteMark}
+    <div className="flex w-full items-start justify-end">
       {/* Tint and border live in `.modern-prompt` (styles.css): the unlayered `* { border-color }` reset beats border-color utilities. */}
       <div
         className={cn(
