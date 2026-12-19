@@ -73,7 +73,7 @@ function makeStore(over: Partial<RemoteControlStore> = {}): RemoteControlStore &
     remotePrompts: (id) => prompts.get(id) ?? [],
     saveRemotePrompt: (id, uuid) => { prompts.set(id, [...(prompts.get(id) ?? []), uuid]); },
     accountDefault: () => false,
-    sessionName: () => 'My tab',
+    sessionTitle: async () => 'Fix the parser',
     ...over,
   };
 }
@@ -112,11 +112,11 @@ describe('sessions — Remote Control', () => {
     expect(sessions.getRemoteControl('t1')).toEqual(OFF);
   });
 
-  it('turns on after the spawn when the account default is on, named after the tab', async () => {
+  it('turns on after the spawn when the account default is on, named after the session title', async () => {
     const { sessions, start, announced } = setup(makeStore({ accountDefault: () => true }));
-    void start();
+    void start('11111111-1111-4111-8111-111111111111');
     await settle();
-    expect(remoteCalls()).toEqual([{ subtype: 'remote_control', params: { enabled: true, name: 'My tab' } }]);
+    expect(remoteCalls()).toEqual([{ subtype: 'remote_control', params: { enabled: true, name: 'Fix the parser' } }]);
     expect(sessions.getRemoteControl('t1')).toEqual({ ...OFF, wanted: true, status: 'connecting', sessionUrl: URL_1 });
 
     emit({ type: 'system', subtype: 'bridge_state', state: 'connected', bridge_epoch: 1 });
@@ -124,11 +124,36 @@ describe('sessions — Remote Control', () => {
     expect(announced().at(-1)).toEqual({ ...OFF, wanted: true, status: 'on', sessionUrl: URL_1 });
   });
 
-  it('names the claude.ai session after the project folder when the tab has no title', async () => {
-    const { start } = setup(makeStore({ accountDefault: () => true, sessionName: () => null }));
+  // A name pins the claude.ai title: the AI title OmniFex generates on the first prompt would never reach it.
+  it('sends no name for an untitled session, so claude.ai follows the title OmniFex gives it', async () => {
+    const titled = vi.fn(async () => null);
+    const { start } = setup(makeStore({ accountDefault: () => true, sessionTitle: titled }));
     void start();
     await settle();
-    expect(remoteCalls()[0].params).toEqual({ enabled: true, name: 'proj' });
+    expect(remoteCalls()[0].params).toEqual({ enabled: true });
+  });
+
+  it('turns on unnamed when the title cannot be read', async () => {
+    const { start } = setup(makeStore({ accountDefault: () => true, sessionTitle: async () => { throw new Error('EACCES'); } }));
+    void start('11111111-1111-4111-8111-111111111111');
+    await settle();
+    expect(remoteCalls()[0].params).toEqual({ enabled: true });
+  });
+
+  it('does not turn on when switched off while the title was being read', async () => {
+    let release: (t: string | null) => void = () => {};
+    const store = makeStore({
+      accountDefault: () => true,
+      sessionTitle: () => new Promise<string | null>((r) => { release = r; }),
+    });
+    const { sessions, start } = setup(store);
+    void start('11111111-1111-4111-8111-111111111111');
+    await settle();
+    await sessions.setRemoteControl('t1', false);
+    release('Fix the parser');
+    await settle();
+    expect(remoteCalls().filter((c) => c.params?.enabled === true)).toEqual([]);
+    expect(sessions.getRemoteControl('t1')).toEqual(OFF);
   });
 
   it("lets the session's saved choice win over the account default, both ways", async () => {

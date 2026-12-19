@@ -29,7 +29,7 @@ import { createClaudeAuthService } from '../services/auth/claude-auth';
 import { createClaudeCliEngine } from '../services/agents/claude-cli-engine';
 import { createCodexAuthService } from '../services/auth/codex-auth';
 import { createSessionsService } from '../services/sessions';
-import { createRemoteControlStore } from '../services/sessions/remote-control-store';
+import { createRemoteControlStore, transcriptTitleReader } from '../services/sessions/remote-control-store';
 import { createClaudeService } from '../services/claude';
 import { readEffortPolicy } from '../services/effort-policy';
 import { createUsageService } from '../services/usage';
@@ -503,7 +503,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
       getSetting: (key) => db.getSetting(key),
       saveSetting: (key, value) => { db.saveSetting(key, value); },
       sessionDefaults: (configDir) => accountsService.getAccountByConfigDir(configDir)?.session_defaults,
-      title: (tabId) => sessionLog.meta(tabId)?.title,
+      title: transcriptTitleReader(),
     }),
   );
   sessionsRef = sessionsService;

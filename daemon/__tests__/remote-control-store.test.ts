@@ -1,17 +1,38 @@
 // @vitest-environment node
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { createDatabase } from '../services/database';
-import { createRemoteControlStore } from '../services/sessions/remote-control-store';
+import { encodeProjectId } from '../services/project-paths';
+import { createRemoteControlStore, transcriptTitleReader } from '../services/sessions/remote-control-store';
 
-function setup(defaults: Record<string, { remoteControl?: boolean } | undefined> = {}, titles: Record<string, string> = {}) {
+function setup(defaults: Record<string, { remoteControl?: boolean } | undefined> = {}) {
   const db = createDatabase(':memory:');
   const store = createRemoteControlStore({
     getSetting: (k) => db.getSetting(k),
     saveSetting: (k, v) => { db.saveSetting(k, v); },
     sessionDefaults: (configDir) => defaults[configDir] ?? null,
-    title: (tabId) => titles[tabId] ?? null,
+    title: transcriptTitleReader(),
   });
   return { db, store };
+}
+
+const tmpDirs: string[] = [];
+afterEach(() => {
+  for (const dir of tmpDirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
+});
+
+const projectPath = '/Users/test/proj';
+const sessionId = '11111111-1111-4111-8111-111111111111';
+
+function writeTranscript(records: Record<string, unknown>[], folder = encodeProjectId(projectPath)): string {
+  const configDir = fs.mkdtempSync(path.join(os.tmpdir(), 'omnifex-rc-title-'));
+  tmpDirs.push(configDir);
+  const dir = path.join(configDir, 'projects', folder);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, `${sessionId}.jsonl`), records.map((r) => JSON.stringify(r)).join('\n') + '\n');
+  return configDir;
 }
 
 describe('remote control store', () => {
@@ -37,10 +58,32 @@ describe('remote control store', () => {
     expect(store.accountDefault('/unknown')).toBe(false);
   });
 
-  it("names the session after the tab's title", () => {
-    const { store } = setup({}, { t1: 'Fix the parser' });
-    expect(store.sessionName('t1')).toBe('Fix the parser');
-    expect(store.sessionName('t2')).toBeNull();
+  it("titles the session with the transcript's AI title", async () => {
+    const configDir = writeTranscript([
+      { type: 'user', message: { role: 'user', content: 'hi' } },
+      { type: 'ai-title', aiTitle: 'Fix the parser', sessionId },
+    ]);
+    expect(await setup().store.sessionTitle({ sessionId, configDir, projectPath })).toBe('Fix the parser');
+  });
+
+  it('lets a rename outrank a later AI title, as OmniFex shows it', async () => {
+    const configDir = writeTranscript([
+      { type: 'custom-title', customTitle: 'Parser rewrite', sessionId },
+      { type: 'ai-title', aiTitle: 'Fix the parser', sessionId },
+    ]);
+    expect(await setup().store.sessionTitle({ sessionId, configDir, projectPath })).toBe('Parser rewrite');
+  });
+
+  it('finds a transcript that moved to another project folder', async () => {
+    const configDir = writeTranscript([{ type: 'ai-title', aiTitle: 'Worktree work', sessionId }], '-elsewhere');
+    expect(await setup().store.sessionTitle({ sessionId, configDir, projectPath })).toBe('Worktree work');
+  });
+
+  it('has no title for an untitled or unwritten session', async () => {
+    const configDir = writeTranscript([{ type: 'user', message: { role: 'user', content: 'hi' } }]);
+    const { store } = setup();
+    expect(await store.sessionTitle({ sessionId, configDir, projectPath })).toBeNull();
+    expect(await store.sessionTitle({ sessionId: '22222222-2222-4222-8222-222222222222', configDir, projectPath })).toBeNull();
   });
 
   it('remembers which prompts of a session came from claude.ai, once each', () => {

@@ -1,5 +1,3 @@
-import { basename } from 'node:path';
-
 import { ControlRequestError } from '../agents/types';
 import type { SendToRenderer, SessionHandle } from './types';
 import { REMOTE_CONTROL_OFF, type RemoteControlState } from '../../../src/lib/remoteControl';
@@ -12,7 +10,13 @@ export interface RemoteControlStore {
   remotePrompts(sessionId: string): string[];
   saveRemotePrompt(sessionId: string, uuid: string): void;
   accountDefault(configDir: string): boolean;
-  sessionName(tabId: string): string | null;
+  sessionTitle(session: TitledSession): Promise<string | null>;
+}
+
+export interface TitledSession {
+  sessionId: string;
+  configDir: string;
+  projectPath: string;
 }
 
 export interface RemoteControlDeps {
@@ -56,16 +60,14 @@ function update(
 // The CLI reads any truthy `enabled` as on: only ever send a real boolean.
 export async function enableRemoteControl(handle: SessionHandle, tabId: string, deps: RemoteControlDeps): Promise<void> {
   update(handle, tabId, { wanted: true, status: 'connecting', errorCode: null, error: null }, deps.sendToRenderer);
-  let name: string | null = null;
-  try {
-    name = deps.store?.sessionName(tabId) ?? null;
-  } catch {
-    name = null;
-  }
+  const name = await sessionTitle(handle, deps.store);
+  if (!deps.isCurrent(tabId, handle) || !handle.remoteControl.wanted) return;
   try {
     const res = await handle.engine.sendControlRequest<{ session_url?: unknown } | undefined>(
       'remote_control',
-      { enabled: true, name: name?.trim() || basename(handle.projectPath) },
+      // A name pins the claude.ai title for good: only a rename_session gets past it. Unnamed, claude.ai takes the
+      // CLI's ai-title records, so the title OmniFex generates on the first prompt reaches it. A reattach ignores both.
+      name ? { enabled: true, name } : { enabled: true },
       { timeoutMs: ENABLE_TIMEOUT_MS },
     );
     if (!deps.isCurrent(tabId, handle) || !handle.remoteControl.wanted) return;
@@ -88,6 +90,20 @@ export async function enableRemoteControl(handle: SessionHandle, tabId: string, 
       },
       deps.sendToRenderer,
     );
+  }
+}
+
+async function sessionTitle(handle: SessionHandle, store: RemoteControlStore | null): Promise<string | null> {
+  if (!store || !handle.sessionId) return null;
+  try {
+    return (await store.sessionTitle({
+      sessionId: handle.sessionId,
+      configDir: handle.configDir,
+      projectPath: handle.projectPath,
+    }))?.trim() || null;
+  } catch (err) {
+    console.error('[sessions] remote control title read failed:', err);
+    return null;
   }
 }
 

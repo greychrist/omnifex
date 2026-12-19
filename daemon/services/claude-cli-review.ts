@@ -75,7 +75,13 @@ import { probeBinaryVersion } from './util/exec-text';
  *    bridge_session_id, keeps_session_on_exit}`; `enabled:false` replies
  *    bare success; ANY truthy `enabled` enables (no validation), and each
  *    enable in one process opens a new claude.ai session with epoch + 1.
- *    `name` is the title claude.ai shows. `remoteControlAtStartup` in
+ *    `name` is the title claude.ai shows, and it pins it (probed 2.1.353):
+ *    later ai-title records never reach claude.ai, even with
+ *    `title_generated: true`; only `rename_session` does, and it always
+ *    writes `custom-title`, whatever its `source`. Unnamed, the bridge
+ *    derives a title from message 1 and then follows every ai-title and
+ *    rename. A reattach (`--resume` of a session that had Remote Control)
+ *    keeps the claude.ai title and ignores `name`. `remoteControlAtStartup` in
  *    settings does nothing under stream-json: the host must ask.
  *    Stdout: `system/bridge_state {state: "ready" | "connected",
  *    bridge_epoch?}`, kept out of the transcript (stream-forward.ts).
