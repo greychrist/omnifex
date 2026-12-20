@@ -818,7 +818,6 @@ export function getHandlerMap(services: Services = {}): Record<string, HandlerFn
       if (!sql) return null;
       return database.raw.prepare(sql).all();
     }),
-    storage_reset_database: wrap(() => null),
     get_setting: wrapWith((p: Record<string, unknown>) => database?.getSetting(p?.key as string) ?? null),
     save_setting: wrapWith((p: Record<string, unknown>) => {
       database?.saveSetting(p?.key as string, p?.value as string);

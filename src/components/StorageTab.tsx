@@ -1,12 +1,10 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  Database,
   Search,
   Plus,
   Edit3,
   Trash2,
-  RefreshCw,
   ChevronLeft,
   ChevronRight,
   Terminal,
@@ -20,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
+import { SettingsCard } from "@/components/ui/settings-card";
 import {
   Select,
   SelectContent,
@@ -95,7 +94,6 @@ export const StorageTab: React.FC = () => {
   const [editingRow, setEditingRow] = useState<Record<string, CellValue> | null>(null);
   const [newRow, setNewRow] = useState<Record<string, CellValue> | null>(null);
   const [deletingRow, setDeletingRow] = useState<Record<string, CellValue> | null>(null);
-  const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [showSqlEditor, setShowSqlEditor] = useState(false);
   const [sqlQuery, setSqlQuery] = useState("");
   const [sqlResult, setSqlResult] = useState<QueryResult | null>(null);
@@ -249,29 +247,6 @@ export const StorageTab: React.FC = () => {
     }
   };
 
-  const handleResetDatabase = async () => {
-    try {
-      setLoading(true);
-      await api.storageResetDatabase();
-      await loadTables();
-      setSelectedTable("");
-      setTableData(null);
-      setShowResetConfirm(false);
-      setToast({
-        message: "Database Reset Complete: The database has been restored to its default state with empty tables (agents, agent_runs, app_settings).",
-        type: "success",
-      });
-    } catch (err) {
-      console.error("Failed to reset database:", err);
-      setError("Failed to reset database");
-      setToast({
-        message: "Reset Failed: Failed to reset the database. Please try again.",
-        type: "error",
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const formatCellValue = (value: CellValue, maxLength = 100): string => {
     if (value === null) return "NULL";
@@ -296,35 +271,22 @@ export const StorageTab: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <Card className="p-6">
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <Database className="h-4 w-4 text-primary" />
-              <h3 className="text-sm font-semibold">Database Storage</h3>
-            </div>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => { setShowSqlEditor(true); }}
-                className="gap-2 h-8 text-xs"
-              >
-                <Terminal className="h-3 w-3" />
-                SQL Query
-              </Button>
-              <Button
-                variant="destructive"
-                size="sm"
-                onClick={() => { setShowResetConfirm(true); }}
-                className="gap-2 h-8 text-xs"
-              >
-                <RefreshCw className="h-3 w-3" />
-                Reset DB
-              </Button>
-            </div>
-          </div>
-
+      <SettingsCard
+        title="Database"
+        description="OmniFex's own SQLite tables. Edits here write straight to the database."
+        bodyClassName="py-3"
+        actions={
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => { setShowSqlEditor(true); }}
+            className="gap-2 h-7 text-xs"
+          >
+            <Terminal className="h-3 w-3" />
+            SQL Query
+          </Button>
+        }
+      >
           <div className="flex items-center gap-3">
             <Select value={selectedTable} onValueChange={setSelectedTable}>
               <SelectTrigger className="w-[200px] h-8 text-xs">
@@ -373,8 +335,7 @@ export const StorageTab: React.FC = () => {
               </Button>
             )}
           </div>
-        </div>
-      </Card>
+      </SettingsCard>
 
       {tableData && (
         <Card className="overflow-hidden">
@@ -733,44 +694,6 @@ export const StorageTab: React.FC = () => {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={showResetConfirm} onOpenChange={setShowResetConfirm}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Reset Database</DialogTitle>
-            <DialogDescription>
-              This will delete all data and recreate the database with its default structure 
-              (empty tables for agents, agent_runs, and app_settings). The database will be 
-              restored to the same state as when you first installed the app. This action 
-              cannot be undone.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex items-center gap-3 p-4 rounded-md bg-destructive/10 text-destructive">
-            <AlertTriangle className="h-5 w-5" />
-            <span className="text-sm font-medium">
-              All your agents, runs, and settings will be permanently deleted!
-            </span>
-          </div>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => { setShowResetConfirm(false); }}
-            >
-              Cancel
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={fireAndLog('storage-tab:click', handleResetDatabase)}
-              disabled={loading}
-            >
-              {loading ? (
-                <Spinner />
-              ) : (
-                "Reset Database"
-              )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       <Dialog open={showSqlEditor} onOpenChange={setShowSqlEditor}>
         <DialogContent className="max-w-4xl max-h-[80vh]">

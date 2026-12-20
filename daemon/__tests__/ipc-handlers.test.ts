@@ -1035,9 +1035,8 @@ describe('ipc handlers — storage channels', () => {
     expect(value).toBe('dark');
   });
 
-  it('storage_reset_database is a stubbed no-op', async () => {
-    const result = await invoke(handlers, 'storage_reset_database');
-    expect(result).toBeNull();
+  it('offers no storage_reset_database channel: it reset nothing while claiming to', () => {
+    expect(Object.keys(handlers)).not.toContain('storage_reset_database');
   });
 
   it('missing required params on update/delete/insert resolve to null', async () => {

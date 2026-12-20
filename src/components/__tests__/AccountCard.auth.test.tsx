@@ -231,3 +231,14 @@ describe('AccountCard — usage windows', () => {
     expect(document.querySelector('svg.lucide-calendar-days')).toBeTruthy();
   });
 });
+
+describe('AccountCard — sign out stays quieter than sign in', () => {
+  it('styles Sign out as a quiet, separated action until it is armed', () => {
+    renderCard();
+    const signIn = screen.getByRole('button', { name: /re-authenticate/i });
+    const signOut = screen.getByRole('button', { name: /sign out/i });
+    expect(signOut.dataset.quiet).toBe('true');
+    expect(signIn.dataset.quiet).toBeUndefined();
+    expect(signOut.parentElement).not.toBe(signIn.parentElement);
+  });
+});

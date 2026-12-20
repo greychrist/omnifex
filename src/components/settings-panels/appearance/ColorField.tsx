@@ -27,7 +27,7 @@ export const ColorField: React.FC<{
       />
       <Input
         value={text}
-        placeholder={fallback ? `${capitalize(unsetLabel)} · ${fallback}` : unsetLabel}
+        placeholder={fallback ?? "#rrggbb"}
         onChange={(e) => {
           const v = e.target.value.trim();
           setText(v);
@@ -53,7 +53,3 @@ export const ColorField: React.FC<{
     </div>
   );
 };
-
-function capitalize(s: string): string {
-  return s ? s[0].toUpperCase() + s.slice(1) : s;
-}

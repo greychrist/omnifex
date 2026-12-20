@@ -3,6 +3,7 @@ import { Volume2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { SettingGroup, SettingRow, SettingsCard } from "@/components/ui/settings-card";
+import { formatTokenCount, parseTokenCount } from "@/lib/tokenCount";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -13,7 +14,6 @@ import {
 } from "@/components/ui/select";
 import {
   api,
-  CLI_REVIEW_REPO_DIR_SETTING_KEY,
   CLI_AUTO_UPDATE_SETTING_KEY,
   type ClaudeInstallation,
 } from "@/lib/api";
@@ -85,28 +85,31 @@ export const GeneralSettings: React.FC = () => {
     contextJump,
     setContextJump,
   } = useSessionGauges();
-  const [pressureDraft, setPressureDraft] = useState(String(contextPressure.value));
+  const pressureInTokens = contextPressure.mode !== 'percent';
+  const showPressure = (value: number) => (pressureInTokens ? formatTokenCount(value) : String(value));
+  const [pressureDraft, setPressureDraft] = useState(showPressure(contextPressure.value));
   useEffect(() => {
-    setPressureDraft(String(contextPressure.value));
-  }, [contextPressure.value]);
+    setPressureDraft(pressureInTokens ? formatTokenCount(contextPressure.value) : String(contextPressure.value));
+  }, [contextPressure.value, pressureInTokens]);
 
   const commitPressureValue = () => {
-    const parsed = Number.parseInt(pressureDraft, 10);
-    const next = Number.isFinite(parsed)
+    const parsed = pressureInTokens ? parseTokenCount(pressureDraft) : Number.parseInt(pressureDraft, 10);
+    const next = parsed !== null && Number.isFinite(parsed)
       ? parsed
       : defaultValueForMode(contextPressure.mode);
+    setPressureDraft(showPressure(next));
     if (next === contextPressure.value) return;
     void track(setContextPressure({ ...contextPressure, value: next }));
   };
 
-  const [jumpDraft, setJumpDraft] = useState(String(contextJump.thresholdTokens));
+  const [jumpDraft, setJumpDraft] = useState(formatTokenCount(contextJump.thresholdTokens));
   useEffect(() => {
-    setJumpDraft(String(contextJump.thresholdTokens));
+    setJumpDraft(formatTokenCount(contextJump.thresholdTokens));
   }, [contextJump.thresholdTokens]);
 
   const commitJumpTokens = () => {
-    const parsed = Number.parseInt(jumpDraft, 10);
-    const thresholdTokens = Number.isFinite(parsed) ? parsed : DEFAULT_CONTEXT_JUMP_TOKENS;
+    const thresholdTokens = parseTokenCount(jumpDraft) ?? DEFAULT_CONTEXT_JUMP_TOKENS;
+    setJumpDraft(formatTokenCount(thresholdTokens));
     if (thresholdTokens === contextJump.thresholdTokens) return;
     void track(setContextJump({ ...contextJump, thresholdTokens }));
   };
@@ -119,7 +122,6 @@ export const GeneralSettings: React.FC = () => {
     return `${describe(1_000_000, "1M session")} · ${describe(200_000, "200k session")}.`;
   })();
 
-  const [cliReviewRepoDir, setCliReviewRepoDir] = useState('');
   // Reads `=== 'true'`, not `!== 'false'`: a missing setting must mean off.
   const [cliAutoUpdate, setCliAutoUpdate] = useState(false);
 
@@ -144,8 +146,6 @@ export const GeneralSettings: React.FC = () => {
       const errorRaw = await api.getSetting(NOTIFICATION_SOUND_SETTING_KEYS.error);
       setErrorSound(normalizeNotificationSoundId(errorRaw, DEFAULT_ERROR_SOUND));
       setModNotifications(modNotificationsEnabled(await api.getSetting(MOD_NOTIFICATIONS_SETTING_KEY)));
-      savedCliReviewRepoDir.current = (await api.getSetting(CLI_REVIEW_REPO_DIR_SETTING_KEY)) ?? '';
-      setCliReviewRepoDir(savedCliReviewRepoDir.current);
       setCliAutoUpdate((await api.getSetting(CLI_AUTO_UPDATE_SETTING_KEY)) === 'true');
     })());
   }, []);
@@ -154,24 +154,6 @@ export const GeneralSettings: React.FC = () => {
     if (installation.path === currentBinaryPath) return;
     setCurrentBinaryPath(installation.path);
     void track(api.setClaudeBinaryPath(installation.path));
-  };
-
-  const savedCliReviewRepoDir = React.useRef('');
-
-  const saveCliReviewRepoDir = async (next: string) => {
-    setCliReviewRepoDir(next);
-    if (next === savedCliReviewRepoDir.current) return;
-    savedCliReviewRepoDir.current = next;
-    await track(api.saveSetting(CLI_REVIEW_REPO_DIR_SETTING_KEY, next));
-  };
-
-
-  const browseForCliReviewRepoDir = async () => {
-    const paths = (await window.electronAPI.showOpenDialog({
-      properties: ['openDirectory'],
-      title: 'Select your OmniFex source checkout',
-    })) as string[] | null;
-    if (paths?.[0]) await saveCliReviewRepoDir(paths[0]);
   };
 
   const saveSound = async (
@@ -249,7 +231,7 @@ export const GeneralSettings: React.FC = () => {
           <SettingRow
             label="App font"
             htmlFor="app-font"
-            help="Sidebar, settings, dialogs and the project list. Chat text has its own font under Chats."
+            help="Sidebar, settings, dialogs and the project list. Chat text has its own font under Chat appearance."
           >
             <Select
               value={appFont}
@@ -415,10 +397,11 @@ export const GeneralSettings: React.FC = () => {
               <div className="flex items-center gap-2">
                 <Input
                   id="context-pressure-value"
-                  type="number"
-                  min={contextPressure.mode === 'percent' ? 1 : 1000}
-                  max={contextPressure.mode === 'percent' ? 100 : undefined}
-                  step={contextPressure.mode === 'percent' ? 5 : 10_000}
+                  type={pressureInTokens ? 'text' : 'number'}
+                  inputMode="numeric"
+                  min={pressureInTokens ? undefined : 1}
+                  max={pressureInTokens ? undefined : 100}
+                  step={pressureInTokens ? undefined : 5}
                   className={numberInput}
                   disabled={!contextPressure.enabled}
                   value={pressureDraft}
@@ -449,9 +432,8 @@ export const GeneralSettings: React.FC = () => {
               <div className="flex items-center gap-2">
                 <Input
                   id="context-jump-tokens"
-                  type="number"
-                  min={1000}
-                  step={10_000}
+                  type="text"
+                  inputMode="numeric"
                   className={numberInput}
                   disabled={!contextJump.enabled}
                   value={jumpDraft}
@@ -501,34 +483,6 @@ export const GeneralSettings: React.FC = () => {
                 void track(api.saveSetting(CLI_AUTO_UPDATE_SETTING_KEY, checked ? 'true' : 'false'));
               })}
             />
-          </SettingRow>
-          <SettingRow
-            label="OmniFex checkout"
-            htmlFor="cli-review-repo-dir"
-            help="Where the changelog review runs from the Updates popover."
-          >
-            <div className="flex items-center gap-2">
-              <Input
-                id="cli-review-repo-dir"
-                placeholder="Auto-detect"
-                className="h-8 font-mono text-xs"
-                value={cliReviewRepoDir}
-                onChange={(e) => { setCliReviewRepoDir(e.target.value); }}
-                onBlur={fireAndLog('general-settings:blur', () =>
-                  saveCliReviewRepoDir(cliReviewRepoDir.trim()),
-                )}
-                onKeyDown={blurOnEnter}
-              />
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-8 shrink-0"
-                onClick={fireAndLog('general-settings:click', browseForCliReviewRepoDir)}
-              >
-                Browse…
-              </Button>
-            </div>
           </SettingRow>
         </SettingsCard>
       </div>

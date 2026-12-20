@@ -302,9 +302,10 @@ describe('Modern colors at their defaults', () => {
     expect(swatch('Failed step').value).toBe('#de3b3d');
   });
 
-  it('names the default color in the empty field', async () => {
+  it('shows the default hex in the empty field and names it beside the field, so neither is clipped', async () => {
     await openModern();
-    expect(screen.getByLabelText('User prompt color hex')).toHaveAttribute('placeholder', 'Built-in blue · #0053a5');
+    expect(screen.getByLabelText('User prompt color hex')).toHaveAttribute('placeholder', '#0053a5');
+    expect(screen.getByText('built-in blue')).toBeInTheDocument();
   });
 });
 

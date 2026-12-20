@@ -75,7 +75,7 @@ describe('Settings › Chats', () => {
     fireEvent.click(within(tree()).getByText('Coordinator message'));
     const editor = screen.getByRole('region', { name: 'Coordinator message settings' });
     expect(within(editor).getByLabelText(/color picker/i)).toHaveValue('#f59e0b');
-    expect(within(editor).getByLabelText(/color hex/i)).toHaveAttribute('placeholder', 'Default · #f59e0b');
+    expect(within(editor).getByLabelText(/color hex/i)).toHaveAttribute('placeholder', '#f59e0b');
     expect(within(editor).queryByText(/User's color/)).toBeNull();
     expect(within(editor).getByText(/Hidden by default\./)).toBeInTheDocument();
   });
@@ -85,7 +85,8 @@ describe('Settings › Chats', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Expand all' }));
     fireEvent.click(within(tree()).getByText('Tool result'));
     const editor = screen.getByRole('region', { name: 'Tool result settings' });
-    expect(within(editor).getByLabelText(/color hex/i).getAttribute('placeholder')).toMatch(/^User's color · #/);
+    expect(within(editor).getByLabelText(/color hex/i).getAttribute('placeholder')).toMatch(/^#[0-9a-f]{6}$/i);
+    expect(within(editor).getByText(/User's color/i)).toBeInTheDocument();
   });
 
   it('saves Show in Standard on the kind', async () => {
@@ -222,6 +223,16 @@ describe('Chats toolbar', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Turn preview' }));
     expect(within(screen.getByRole('toolbar', { name: 'Chats actions' })).getAllByRole('button')).toHaveLength(ACTIONS.length);
     expect(screen.getAllByRole('button', { name: 'Export JSON' })).toHaveLength(1);
+  });
+
+  it('sets both resets apart from Save as my default, in their own quiet group', () => {
+    renderSettings();
+    const resets = screen.getByRole('group', { name: 'Reset' });
+    expect(within(resets).getAllByRole('button').map((b) => b.textContent)).toEqual(['Reset to my default', 'Reset to factory']);
+    for (const b of within(resets).getAllByRole('button')) expect(b.dataset.quiet).toBe('true');
+    const save = screen.getByRole('button', { name: 'Save as my default' });
+    expect(resets.contains(save)).toBe(false);
+    expect(save.dataset.quiet).toBeUndefined();
   });
 
   it('keeps Reset to my default disabled until a default is saved', async () => {

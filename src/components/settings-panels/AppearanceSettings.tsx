@@ -342,27 +342,33 @@ export const AppearanceSettings: React.FC<AppearanceSettingsProps> = ({ setToast
         <Save className="h-3.5 w-3.5 mr-1.5" />
         Save as my default
       </Button>
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        onClick={fireAndLog('appearance-settings:click', resetToUserDefault)}
-        disabled={!hasUserDefault}
-        title={hasUserDefault ? "Reset to your saved default" : "No personal default saved yet"}
-      >
-        <RefreshCw className="h-3.5 w-3.5 mr-1.5" />
-        Reset to my default
-      </Button>
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        onClick={resetAll}
-        className="text-muted-foreground hover:text-destructive"
-      >
-        <RotateCcw className="h-3.5 w-3.5 mr-1.5" />
-        Reset to factory
-      </Button>
+      <span role="separator" aria-orientation="vertical" className="mx-1 h-5 w-px self-center bg-border" />
+      <div role="group" aria-label="Reset" className="flex items-center gap-1">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          data-quiet="true"
+          onClick={fireAndLog('appearance-settings:click', resetToUserDefault)}
+          disabled={!hasUserDefault}
+          title={hasUserDefault ? "Reset to your saved default" : "No personal default saved yet"}
+          className="text-muted-foreground"
+        >
+          <RefreshCw className="h-3.5 w-3.5 mr-1.5" />
+          Reset to my default
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          data-quiet="true"
+          onClick={resetAll}
+          className="text-muted-foreground hover:text-destructive"
+        >
+          <RotateCcw className="h-3.5 w-3.5 mr-1.5" />
+          Reset to factory
+        </Button>
+      </div>
     </div>
   );
 

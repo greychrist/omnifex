@@ -201,7 +201,6 @@ export const INVOKE_CHANNELS: readonly string[] = [
   'storage_delete_row',
   'storage_insert_row',
   'storage_execute_sql',
-  'storage_reset_database',
   'get_setting',
   'save_setting',
   'preview_notification_sound',

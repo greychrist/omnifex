@@ -21,7 +21,6 @@ export const RAW_DATABASE_CHANNELS: readonly string[] = [
   'storage_delete_row',
   'storage_insert_row',
   'storage_execute_sql',
-  'storage_reset_database',
 ];
 
 export interface RpcAllowlistOverrides {

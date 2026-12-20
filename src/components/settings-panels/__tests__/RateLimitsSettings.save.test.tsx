@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, waitFor, within } from '@testing-library/react';
 
 const loaded = {
   notifications_enabled: true,
@@ -59,5 +59,31 @@ describe('RateLimitsSettings saving', () => {
       expect(screen.getByRole('status').textContent).toMatch(/Couldn.t save: database is locked/);
     });
     expect(setToast).not.toHaveBeenCalled();
+  });
+});
+
+describe('RateLimitsSettings layout and copy', () => {
+  it('puts each setting in a label-column row of one card', async () => {
+    await renderPanel();
+    const card = await screen.findByRole('region', { name: 'Rate-limit notifications' });
+    expect(card.querySelectorAll('[data-setting-row]')).toHaveLength(4);
+    expect(within(card).getByRole('switch', { name: 'Notify' })).toBeTruthy();
+    expect(within(card).getByRole('switch', { name: '7-day alerts' })).toBeTruthy();
+    expect(within(card).getByLabelText('5-hour thresholds')).toBeTruthy();
+    expect(within(card).getByLabelText('7-day thresholds')).toBeTruthy();
+  });
+
+  it('describes what a switch does, never its default, so the text cannot contradict the switch', async () => {
+    vi.mocked(api.getRateLimitSettings).mockResolvedValue({ ...loaded, seven_day_notifications_enabled: true });
+    await renderPanel();
+    const card = await screen.findByRole('region', { name: 'Rate-limit notifications' });
+    expect(card.textContent).not.toMatch(/by default/i);
+    expect(within(card).getByRole('switch', { name: '7-day alerts' }).getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('says the 5-hour thresholds only fire when a plan reports that window', async () => {
+    await renderPanel();
+    const card = await screen.findByRole('region', { name: 'Rate-limit notifications' });
+    expect(card.textContent).toMatch(/only if your plan reports a 5-hour window/i);
   });
 });

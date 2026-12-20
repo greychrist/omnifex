@@ -39,7 +39,7 @@ describe('SummaryPromptSettings', () => {
   it('renders the heading "Session Summaries"', async () => {
     render(<SummaryPromptSettings />);
     await waitForLoaded();
-    expect(screen.getByRole('heading', { name: 'Session Summaries' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Session summaries' })).toBeTruthy();
   });
 
   it('does not render Save or Cancel buttons (auto-save replaces them)', async () => {
@@ -226,5 +226,15 @@ describe('SummaryPromptSettings', () => {
         expect(screen.getByRole('status').textContent).toMatch(/database is locked/);
       }, { timeout: 2000 });
     });
+  });
+});
+
+describe('SummaryPromptSettings layout', () => {
+  it('puts both switches in label-column rows of the Session summaries card', async () => {
+    render(<SummaryPromptSettings />);
+    await waitForLoaded();
+    const card = screen.getByRole('region', { name: 'Session summaries' });
+    expect(card.querySelectorAll('[data-setting-row]')).toHaveLength(2);
+    expect(card.querySelector('[data-setting-group] [data-setting-row]')).toBeTruthy();
   });
 });

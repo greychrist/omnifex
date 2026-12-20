@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { SettingGroup, SettingRow, SettingsCard } from '@/components/ui/settings-card';
 import { Switch } from '@/components/ui/switch';
 import { logAndForget } from "@/lib/fireAndLog";
 import { api } from '@/lib/api';
@@ -67,91 +67,45 @@ export function ProxySettings({ setToast }: ProxySettingsProps) {
     }));
   };
 
+  const addressRow = (
+    field: Exclude<keyof ProxySettings, 'enabled'>,
+    id: string,
+    label: string,
+    placeholder: string,
+    help?: string,
+  ) => (
+    <SettingRow sub label={label} htmlFor={id} help={help}>
+      <Input
+        id={id}
+        className="h-8 font-mono text-xs"
+        placeholder={placeholder}
+        value={settings[field] || ''}
+        onChange={(e) => { handleInputChange(field, e.target.value); }}
+        onBlur={() => { save(settings); }}
+        disabled={!settings.enabled}
+      />
+    </SettingRow>
+  );
+
   return (
-    <div className="space-y-6">
-      <div>
-        <h3 className="text-lg font-medium">Proxy Settings</h3>
-        <p className="text-sm text-muted-foreground">
-          Configure proxy settings for Claude API requests
-        </p>
-      </div>
-
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <div className="space-y-0.5">
-            <Label htmlFor="proxy-enabled">Enable Proxy</Label>
-            <p className="text-sm text-muted-foreground">
-              Use proxy for all Claude API requests
-            </p>
-          </div>
-          <Switch
-            id="proxy-enabled"
-            checked={settings.enabled}
-            onCheckedChange={(checked) => {
-              const next = { ...settings, enabled: checked };
-              setSettings(next);
-              save(next);
-            }}
-          />
-        </div>
-
-        <div className="space-y-4" style={{ opacity: settings.enabled ? 1 : 0.5 }}>
-          <div className="space-y-2">
-            <Label htmlFor="http-proxy">HTTP Proxy</Label>
-            <Input
-              id="http-proxy"
-              placeholder="http://proxy.example.com:8080"
-              value={settings.http_proxy || ''}
-              onChange={(e) => { handleInputChange('http_proxy', e.target.value); }}
-              onBlur={() => { save(settings); }}
-              disabled={!settings.enabled}
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="https-proxy">HTTPS Proxy</Label>
-            <Input
-              id="https-proxy"
-              placeholder="http://proxy.example.com:8080"
-              value={settings.https_proxy || ''}
-              onChange={(e) => { handleInputChange('https_proxy', e.target.value); }}
-              onBlur={() => { save(settings); }}
-              disabled={!settings.enabled}
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="no-proxy">No Proxy</Label>
-            <Input
-              id="no-proxy"
-              placeholder="localhost,127.0.0.1,.example.com"
-              value={settings.no_proxy || ''}
-              onChange={(e) => { handleInputChange('no_proxy', e.target.value); }}
-              onBlur={() => { save(settings); }}
-              disabled={!settings.enabled}
-            />
-            <p className="text-xs text-muted-foreground">
-              Comma-separated list of hosts that should bypass the proxy
-            </p>
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="all-proxy">All Proxy (Optional)</Label>
-            <Input
-              id="all-proxy"
-              placeholder="socks5://proxy.example.com:1080"
-              value={settings.all_proxy || ''}
-              onChange={(e) => { handleInputChange('all_proxy', e.target.value); }}
-              onBlur={() => { save(settings); }}
-              disabled={!settings.enabled}
-            />
-            <p className="text-xs text-muted-foreground">
-              Proxy URL to use for all protocols if protocol-specific proxies are not set
-            </p>
-          </div>
-        </div>
-
-      </div>
-    </div>
+    <SettingsCard title="Proxy" description="Routes Claude's API requests through a proxy.">
+      <SettingRow label="Use a proxy" htmlFor="proxy-enabled">
+        <Switch
+          id="proxy-enabled"
+          checked={settings.enabled}
+          onCheckedChange={(checked) => {
+            const next = { ...settings, enabled: checked };
+            setSettings(next);
+            save(next);
+          }}
+        />
+      </SettingRow>
+      <SettingGroup>
+        {addressRow('http_proxy', 'http-proxy', 'HTTP Proxy', 'http://proxy.example.com:8080')}
+        {addressRow('https_proxy', 'https-proxy', 'HTTPS Proxy', 'http://proxy.example.com:8080')}
+        {addressRow('no_proxy', 'no-proxy', 'No Proxy', 'localhost,127.0.0.1,.example.com', 'Comma-separated hosts that skip the proxy.')}
+        {addressRow('all_proxy', 'all-proxy', 'All Proxy', 'socks5://proxy.example.com:1080', 'Optional. Used for any protocol without its own proxy above.')}
+      </SettingGroup>
+    </SettingsCard>
   );
 }

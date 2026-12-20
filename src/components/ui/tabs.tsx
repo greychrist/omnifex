@@ -1,7 +1,7 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
-export type TabsVariant = "pill" | "line";
+export type TabsVariant = "pill" | "line" | "framed";
 
 const TabsContext = React.createContext<{
   value: string;
@@ -82,6 +82,10 @@ export interface TabsTriggerProps {
   title?: string;
 }
 
+/** The window tab strip's selected ring (TabManager), so Settings' tabs read as the same control. */
+const FRAMED_SELECTED_RING =
+  "inset 0 0 0 1px color-mix(in oklch, var(--color-muted-foreground) 75%, transparent)";
+
 const TabsTrigger = React.forwardRef<
   HTMLButtonElement,
   TabsTriggerProps
@@ -133,7 +137,11 @@ const TabsTrigger = React.forwardRef<
       style={{
         backgroundColor: isSelected ? "var(--color-background)" : "transparent",
         color: isSelected ? "var(--color-foreground)" : "inherit",
-        boxShadow: isSelected ? "0 1px 2px rgba(0,0,0,0.1)" : "none",
+        boxShadow: !isSelected
+          ? "none"
+          : variant === "framed"
+            ? FRAMED_SELECTED_RING
+            : "0 1px 2px rgba(0,0,0,0.1)",
       }}
       {...props}
     />

@@ -1,8 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Card } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { SettingGroup, SettingRow, SettingsCard } from '@/components/ui/settings-card';
 import { api, type RateLimitSettings } from '@/lib/api';
 import type { SettingsPanelProps } from './types';
 import { useSaveStatus } from './saveStatus';
@@ -85,96 +84,74 @@ export const RateLimitsSettings: React.FC<SettingsPanelProps> = ({ setToast }) =
 
   if (!settings) {
     return (
-      <Card className="p-6">
-        <p className="text-sm text-muted-foreground">Loading rate-limit settings…</p>
-      </Card>
+      <SettingsCard title="Rate-limit notifications">
+        <p className="py-2 text-xs text-muted-foreground">Loading…</p>
+      </SettingsCard>
     );
   }
 
   return (
-    <Card className="p-6 space-y-6">
-      <div>
-        <h3 className="text-heading-4 mb-1">Rate-limit notifications</h3>
-        <p className="text-caption text-muted-foreground">
-          OmniFex captures Anthropic's rate-limit signals from the Claude CLI as your sessions
-          stream. Use these settings to control when you're notified about your 5-hour and 7-day
-          windows.
-        </p>
-      </div>
-
-      <div className="flex items-center justify-between">
-        <div>
-          <Label>Enable rate-limit notifications</Label>
-          <p className="text-caption text-muted-foreground mt-1">
-            Master switch. When off, OmniFex still tracks utilization for the in-app widget but
-            won't fire OS notifications.
-          </p>
-        </div>
+    <SettingsCard
+      title="Rate-limit notifications"
+      description="From the rate-limit signals Claude Code reports as sessions run."
+    >
+      <SettingRow
+        label="Notify"
+        help="Off still tracks usage for the in-app meter; it only stops macOS notifications."
+      >
         <Switch
+          aria-label="Notify"
           checked={settings.notifications_enabled}
           onCheckedChange={(checked) => void persist({ notifications_enabled: checked })}
         />
-      </div>
-
-      <div className="space-y-2">
-        <Label>5-hour window thresholds (%)</Label>
+      </SettingRow>
+      <SettingRow
+        label="5-hour thresholds"
+        htmlFor="rate-limit-five-hour"
+        help={fiveHourError
+          ? <span className="text-destructive">{fiveHourError}</span>
+          : 'Percent of the window, comma-separated. Fires once per threshold, and only if your plan reports a 5-hour window.'}
+      >
         <Input
+          id="rate-limit-five-hour"
           value={fiveHourText}
           onChange={(e) => { setFiveHourText(e.target.value); }}
           onBlur={handleFiveHourBlur}
           placeholder={DEFAULT_THRESHOLDS}
-          className="max-w-sm"
+          className="h-8 w-40"
         />
-        {fiveHourError ? (
-          <p className="text-caption text-destructive">{fiveHourError}</p>
-        ) : (
-          <p className="text-caption text-muted-foreground">
-            Notifies once when your 5-hour window crosses each percent. Defaults to 75, 90.
-          </p>
-        )}
-      </div>
-
-      <div className="flex items-center justify-between">
-        <div>
-          <Label>Enable 7-day notifications</Label>
-          <p className="text-caption text-muted-foreground mt-1">
-            Off by default — most users only need 5-hour alerts.
-          </p>
-        </div>
+      </SettingRow>
+      <SettingRow label="7-day alerts" help="Also notify as the weekly window fills.">
         <Switch
+          aria-label="7-day alerts"
           checked={settings.seven_day_notifications_enabled}
           onCheckedChange={(checked) =>
             void persist({ seven_day_notifications_enabled: checked })
           }
         />
-      </div>
-      <div className="space-y-2">
-        <Label>7-day window thresholds (%)</Label>
-        <Input
-          value={sevenDayText}
-          onChange={(e) => { setSevenDayText(e.target.value); }}
-          onBlur={handleSevenDayBlur}
-          placeholder={DEFAULT_THRESHOLDS}
-          className="max-w-sm"
-          disabled={!settings.seven_day_notifications_enabled}
-        />
-        {sevenDayError ? (
-          <p className="text-caption text-destructive">{sevenDayError}</p>
-        ) : (
-          <p className="text-caption text-muted-foreground">
-            Used only when 7-day notifications are enabled.
-          </p>
-        )}
-      </div>
-
-      <div className="border-t border-border/50 pt-4">
-        <p className="text-caption text-muted-foreground">
-          Whenever the Claude CLI reports an{' '}
-          <code className="font-mono">allowed_warning</code> or{' '}
-          <code className="font-mono">rejected</code> status, you'll get a notification regardless
-          of these thresholds — those are authoritative signals from the API.
-        </p>
-      </div>
-    </Card>
+      </SettingRow>
+      <SettingGroup>
+        <SettingRow
+          sub
+          label="7-day thresholds"
+          htmlFor="rate-limit-seven-day"
+          help={sevenDayError ? <span className="text-destructive">{sevenDayError}</span> : undefined}
+        >
+          <Input
+            id="rate-limit-seven-day"
+            value={sevenDayText}
+            onChange={(e) => { setSevenDayText(e.target.value); }}
+            onBlur={handleSevenDayBlur}
+            placeholder={DEFAULT_THRESHOLDS}
+            className="h-8 w-40"
+            disabled={!settings.seven_day_notifications_enabled}
+          />
+        </SettingRow>
+      </SettingGroup>
+      <p className="border-t border-border/70 py-2 text-xs leading-relaxed text-muted-foreground">
+        An <code className="font-mono">allowed_warning</code> or <code className="font-mono">rejected</code> status
+        from Claude Code always notifies, whatever the thresholds.
+      </p>
+    </SettingsCard>
   );
 };

@@ -11,6 +11,7 @@ import {
 import { usePromptTemplate } from './usePromptTemplate';
 import { PromptTemplateEditor } from './PromptTemplateEditor';
 import { useSaveStatus } from './saveStatus';
+import { SettingGroup, SettingRow, SettingsCard } from '@/components/ui/settings-card';
 
 // Keep in sync with `DEFAULT_SUMMARY_PROMPT` in daemon/services/sessions-summary.ts.
 const DEFAULT_SUMMARY_PROMPT = `You are summarizing a coding-assistant session for a developer's records.
@@ -81,81 +82,60 @@ export const SummaryPromptSettings: React.FC = () => {
   const loading = prompt.loading || switchesLoading;
 
   return (
-    <div className="space-y-4 max-w-3xl">
-      <div>
-        <h2 className="text-heading-3">Session Summaries</h2>
-        <p className="mt-1 text-body-small text-muted-foreground">
-          When enabled, OmniFex summarizes each session and shows the
-          summary on the row instead of the first message. Turn off to
-          fall back to first-message previews and hide the refresh
-          button.
-        </p>
-      </div>
-
+    <SettingsCard
+      title="Session summaries"
+      description="Shown on each session's row in place of its first message."
+      className="max-w-3xl"
+    >
       {loading ? (
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+        <div className="flex items-center gap-2 py-2 text-xs text-muted-foreground">
           <Spinner /> Loading…
         </div>
       ) : (
         <>
-          <div className="flex items-center gap-3">
+          <SettingRow
+            label="Summarize sessions"
+            help="Off shows first-message previews and hides the refresh button."
+          >
             <Switch
               id="sessions-summary-enabled"
               checked={enabled}
               onCheckedChange={fireAndLog('summary-prompt-settings:checked-change', handleEnabledChange)}
               aria-label="Enable session summaries"
             />
-            <label
-              htmlFor="sessions-summary-enabled"
-              className="text-sm cursor-pointer"
-            >
-              Enable session summaries
-            </label>
-          </div>
-
+          </SettingRow>
           <div className={enabled ? '' : 'opacity-50 pointer-events-none'}>
-            <PromptTemplateEditor
-              value={prompt.value}
-              onChange={prompt.edit}
-              onReset={prompt.resetToDefault}
-              isDefault={prompt.isDefault}
-              aria-label="Session summary prompt"
-            />
-
-            <div className="flex items-center gap-3 pt-4">
-              <Switch
-                id="sessions-summary-auto-on-close"
-                checked={autoOnClose}
-                onCheckedChange={fireAndLog('summary-prompt-settings:checked-change', handleAutoOnCloseChange)}
-                aria-label="Generate summaries automatically on session close"
+            <SettingGroup>
+              <SettingRow sub label="On leaving a session" help="Writes the summary without a click.">
+                <Switch
+                  id="sessions-summary-auto-on-close"
+                  checked={autoOnClose}
+                  onCheckedChange={fireAndLog('summary-prompt-settings:checked-change', handleAutoOnCloseChange)}
+                  aria-label="Generate summaries automatically on session close"
+                />
+              </SettingRow>
+            </SettingGroup>
+            <div className="border-t border-border/70 pt-2 pb-1">
+              <PromptTemplateEditor
+                value={prompt.value}
+                onChange={prompt.edit}
+                onReset={prompt.resetToDefault}
+                isDefault={prompt.isDefault}
+                aria-label="Session summary prompt"
               />
-              <label
-                htmlFor="sessions-summary-auto-on-close"
-                className="text-sm cursor-pointer"
-              >
-                Generate summaries automatically when leaving a session
-              </label>
+              <p className="mt-2 text-[11px] text-muted-foreground">
+                The transcript is appended for you, so leave out a
+                <code className="mx-1 px-1 rounded bg-muted/60 font-mono">{'<transcript>'}</code>
+                section. The reply must still use
+                <code className="mx-1 px-1 rounded bg-muted/60 font-mono">{'<headline>'}</code>
+                and
+                <code className="mx-1 px-1 rounded bg-muted/60 font-mono">{'<paragraph>'}</code>
+                tags, or it is treated as malformed and the cached summary stays as it was.
+              </p>
             </div>
           </div>
-
-          <p className="text-[11px] text-muted-foreground">
-            The transcript is appended automatically — don't include the
-            <code className="mx-1 px-1 rounded bg-muted/60 font-mono">
-              {'<transcript>'}
-            </code>
-            section in the template. The model must still respond with
-            <code className="mx-1 px-1 rounded bg-muted/60 font-mono">
-              {'<headline>'}
-            </code>
-            and
-            <code className="mx-1 px-1 rounded bg-muted/60 font-mono">
-              {'<paragraph>'}
-            </code>
-            tags or the response is treated as malformed and the cache stays
-            untouched.
-          </p>
         </>
       )}
-    </div>
+    </SettingsCard>
   );
 };

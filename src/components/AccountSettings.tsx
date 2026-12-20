@@ -16,6 +16,7 @@ import { useAccountVerdict } from "@/hooks/useAccountVerdict";
 import { useLoginExpiry } from "@/hooks/useLoginExpiry";
 import { formatLoginExpiryDate, loginExpiryColor } from "@/lib/loginExpiry";
 import { Plus, ShieldCheck, ShieldAlert, ShieldQuestion, MonitorSmartphone } from "lucide-react";
+import { SettingsCard } from '@/components/ui/settings-card';
 import { cn } from "@/lib/utils";
 import { fireAndLog, logAndForget } from "@/lib/fireAndLog";
 import { useSaveStatus } from "@/components/settings-panels/saveStatus";
@@ -371,30 +372,28 @@ export const AccountSettings: React.FC = () => {
     pathRules.filter((r) => r.account_id === accountId).map((r) => r.path_prefix);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="max-w-xl space-y-1">
-          <h3 className="text-sm font-semibold">Accounts</h3>
-          <p className="text-xs text-muted-foreground">
-            An account is one sign-in with its own config directory. A project uses the account whose folders contain it.
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-8 text-xs"
-            onClick={fireAndLog('account-settings:click', handleScan)}
-          >
-            Scan for accounts
-          </Button>
-          <Button size="sm" className="h-8 text-xs" onClick={openAdd}>
-            <Plus className="w-3 h-3 mr-1" />
-            Add account
-          </Button>
-        </div>
-      </div>
-
+    <div className="space-y-4">
+      <SettingsCard
+        title="Accounts"
+        description="One sign-in each, with its own config folder. A project uses the account whose folders contain it."
+        bodyClassName="space-y-3 py-3"
+        actions={
+          <>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-7 text-xs"
+              onClick={fireAndLog('account-settings:click', handleScan)}
+            >
+              Scan for accounts
+            </Button>
+            <Button size="sm" className="h-7 text-xs" onClick={openAdd}>
+              <Plus className="w-3 h-3 mr-1" />
+              Add account
+            </Button>
+          </>
+        }
+      >
       {scanStatus && (
         <p
           className={cn(
@@ -413,6 +412,7 @@ export const AccountSettings: React.FC = () => {
           <AccountCard key={account.id} account={account} folders={foldersOf(account.id)} onEdit={openEdit} />
         ))}
       </div>
+      </SettingsCard>
 
       {dialogMode !== null && (
         <AccountDialog
@@ -426,11 +426,11 @@ export const AccountSettings: React.FC = () => {
         />
       )}
 
-      <section className="space-y-3 rounded-lg border border-border bg-muted/30 p-4">
-        <div className="space-y-1">
-          <h3 className="text-sm font-semibold">Which account does a folder use?</h3>
-          <p className="text-xs text-muted-foreground">Type a project path to see the account it gets and the reason.</p>
-        </div>
+      <SettingsCard
+        title="Which account does a folder use?"
+        description="Type a project path to see the account it gets and why."
+        bodyClassName="space-y-3 py-3"
+      >
         <div className="flex gap-2">
           <Input
             aria-label="Project path"
@@ -476,7 +476,7 @@ export const AccountSettings: React.FC = () => {
             </div>
           )}
         </div>
-      </section>
+      </SettingsCard>
     </div>
   );
 };

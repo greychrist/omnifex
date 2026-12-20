@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react';
 import type { Account } from '@/lib/api';
 
 // Hoisted: bare consts would land after the hoisted vi.mock factory.
@@ -599,5 +599,16 @@ describe('AccountSettings', () => {
 
       expect(apiMock.accountIdentityVerdict).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('AccountSettings layout', () => {
+  it('groups the accounts and the folder check into their own settings cards', async () => {
+    render(<AccountSettings />);
+    const accounts = await screen.findByRole('region', { name: 'Accounts' });
+    expect(within(accounts).getByRole('button', { name: /Add account/ })).toBeTruthy();
+    expect(within(accounts).getAllByTestId('account-card').length).toBeGreaterThan(0);
+    const check = screen.getByRole('region', { name: 'Which account does a folder use?' });
+    expect(within(check).getByLabelText('Project path')).toBeTruthy();
   });
 });

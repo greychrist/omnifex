@@ -4,11 +4,11 @@ export const SURFACE_BODY_BG = 'bg-[color-mix(in_oklch,var(--color-background)_4
 export const SURFACE_HEADER =
   'bg-muted shadow-[inset_0_-1px_0_0_color-mix(in_oklch,var(--color-muted-foreground)_45%,transparent)]';
 
-/** A 1px ring in the hairline color, as a shadow so it takes no layout. */
-export const SURFACE_RING = 'shadow-[0_0_0_1px_color-mix(in_oklch,var(--color-muted-foreground)_45%,transparent),2px_2px_4px_rgb(0_0_0/0.08)]';
-
 export const ICON_BUTTON_CHROME =
   'p-0 rounded-sm border-0 shadow-[0_0_0_1px_color-mix(in_oklch,var(--color-muted-foreground)_30%,transparent),2px_2px_4px_rgb(0_0_0/0.08)]';
 
-/** The house card: the Lima page's and the sessions popover's. */
-export const SURFACE_CARD = `rounded-md border-0 overflow-hidden ${SURFACE_BODY_BG} ${SURFACE_RING}`;
+/**
+ * The house card: the Lima page's and the sessions popover's. The edge is a real border (`.surface-card-edge`
+ * in styles.css): WebKit drops the sides of a spread box-shadow ring.
+ */
+export const SURFACE_CARD = `rounded-md overflow-hidden surface-card-edge ${SURFACE_BODY_BG} shadow-[2px_2px_4px_rgb(0_0_0/0.08)]`;

@@ -403,6 +403,11 @@ html {
   border-color: var(--color-border);
 }
 
+/* The house card's edge (SURFACE_CARD). Unlayered, so it beats the reset above. */
+.surface-card-edge {
+  border: 1px solid color-mix(in oklch, var(--color-muted-foreground) 45%, transparent);
+}
+
 html {
   color-scheme: dark;
 }

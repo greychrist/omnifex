@@ -2286,15 +2286,6 @@ export const api = {
     }
   },
 
-  async storageResetDatabase(): Promise<void> {
-    try {
-      await apiCall<void>("storage_reset_database"); return;
-    } catch (error) {
-      console.error("Failed to reset database:", error);
-      throw error;
-    }
-  },
-
   async getSetting(key: string): Promise<string | null> {
     try {
       if (typeof window !== 'undefined' && 'localStorage' in window) {

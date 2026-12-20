@@ -227,13 +227,27 @@ describe('GeneralSettings saving', () => {
     await waitFor(() => { expect(api.saveSetting).toHaveBeenCalledWith('autoscroll_follow_px', '450'); });
   });
 
-  it('saves the OmniFex checkout when the field is left', async () => {
+  it('leaves the developer-only OmniFex checkout to the Developer tab', async () => {
     await renderGeneral();
-    const field = screen.getByLabelText('OmniFex checkout');
-    fireEvent.change(field, { target: { value: '  /Users/me/omnifex  ' } });
+    expect(screen.queryByLabelText('OmniFex checkout')).toBeNull();
+  });
+});
+
+describe('GeneralSettings token counts', () => {
+  it('shows token thresholds with thousands separators', async () => {
+    await renderGeneral();
+    expect(screen.getByLabelText<HTMLInputElement>('Flag above').value).toMatch(/^\d{1,3}(,\d{3})+$/);
+    expect(screen.getByLabelText<HTMLInputElement>('Compact at').value).toMatch(/^\d{1,3}(,\d{3})+$/);
+  });
+
+  it('accepts shorthand like 250k and saves the number it means', async () => {
+    await renderGeneral();
+    const field = screen.getByLabelText<HTMLInputElement>('Flag above');
+    fireEvent.change(field, { target: { value: '250k' } });
     fireEvent.blur(field);
     await waitFor(() => {
-      expect(vi.mocked(api.saveSetting).mock.calls.some(([, v]) => v === '/Users/me/omnifex')).toBe(true);
+      expect(vi.mocked(api.saveSetting).mock.calls.some(([, v]) => String(v).includes('250000'))).toBe(true);
     });
+    await waitFor(() => { expect(field.value).toBe('250,000'); });
   });
 });

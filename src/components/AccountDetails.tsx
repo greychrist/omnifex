@@ -77,7 +77,7 @@ export function AccountAuthButtons({
 
   return (
     <>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-4">
         <Button
           variant="outline"
           size="sm"
@@ -89,10 +89,12 @@ export function AccountAuthButtons({
           {signInLabel}
         </Button>
         {signedIn && (
+          <span className="flex items-center border-l border-border/70 pl-3">
           <Button
-            variant={signOutArmed ? "destructive" : "outline"}
+            data-quiet={signOutArmed ? undefined : "true"}
+            variant={signOutArmed ? "destructive" : "ghost"}
             size="sm"
-            className="h-6 px-2 text-[11px]"
+            className={cn("h-6 px-2 text-[11px]", !signOutArmed && "text-muted-foreground")}
             onClick={() => { void handleSignOut(); }}
             disabled={signingOut}
             title="Run `claude auth logout` for this account. Every session on this account loses its credentials."
@@ -100,6 +102,7 @@ export function AccountAuthButtons({
             <LogOut className="w-3 h-3 mr-1" />
             {signingOut ? "Signing out…" : signOutArmed ? "Confirm sign out" : "Sign out"}
           </Button>
+          </span>
         )}
       </div>
       {authError && (

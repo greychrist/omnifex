@@ -11,6 +11,8 @@ import {
 import { usePromptTemplate } from './usePromptTemplate';
 import { PromptTemplateEditor } from './PromptTemplateEditor';
 import { useSaveStatus } from './saveStatus';
+import { SettingRow, SettingsCard } from '@/components/ui/settings-card';
+import { cn } from '@/lib/utils';
 
 /** The switch is the only off: a blank template resolves to the shipped default. */
 export const CompactionPromptSettings: React.FC = () => {
@@ -37,37 +39,29 @@ export const CompactionPromptSettings: React.FC = () => {
   };
 
   return (
-    <div className="space-y-4 max-w-3xl">
-      <div>
-        <h2 className="text-heading-3">Compactions</h2>
-        <p className="mt-1 text-body-small text-muted-foreground">
-          Sent as a fresh turn right after a conversation is compacted — by
-          OmniFex's banner, by a hand-typed <code className="px-1 rounded bg-muted/60 font-mono">/compact</code>,
-          or by the CLI auto-compacting. Compaction replaces the earlier turns
-          with a summary, and a model working from that summary will still
-          answer confidently about specifics it no longer has.
-        </p>
-      </div>
-
+    <SettingsCard
+      title="Compactions"
+      description="A fresh turn sent right after a conversation is compacted."
+      className="max-w-3xl"
+    >
       {loading || enabledLoading ? (
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+        <div className="flex items-center gap-2 py-2 text-xs text-muted-foreground">
           <Spinner /> Loading…
         </div>
       ) : (
         <>
-          <div className="flex items-center gap-3">
+          <SettingRow
+            label="Post-compact prompt"
+            help={<>After OmniFex's banner, a typed <code className="px-1 rounded bg-muted/60 font-mono">/compact</code> or Claude Code auto-compacting. Off sends nothing and keeps your edits.</>}
+          >
             <Switch
               id="post-compact-enabled"
               checked={enabled}
               onCheckedChange={fireAndLog('compaction-prompt-settings:checked-change', handleEnabledChange)}
               aria-label="Send a prompt after compaction"
             />
-            <label htmlFor="post-compact-enabled" className="text-sm cursor-pointer">
-              Send a prompt after compaction
-            </label>
-          </div>
-
-          <div className={enabled ? '' : 'opacity-50 pointer-events-none'}>
+          </SettingRow>
+          <div className={cn('border-t border-border/70 pt-2 pb-1', !enabled && 'opacity-50 pointer-events-none')}>
             <PromptTemplateEditor
               value={value}
               onChange={edit}
@@ -75,22 +69,19 @@ export const CompactionPromptSettings: React.FC = () => {
               isDefault={isDefault}
               aria-label="Post-compaction directive"
             />
+            <p className="mt-2 text-[11px] text-muted-foreground">
+              A compacted conversation is a summary, and a model working from it still answers
+              confidently about specifics it no longer has. This prompt is sent exactly as
+              written, with nothing appended.
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              The default ends by telling the model to carry on if it was mid-task. That also
+              resumes work you deliberately interrupted before compacting; edit that line out to
+              always re-prompt by hand.
+            </p>
           </div>
-
-          <p className="text-[11px] text-muted-foreground">
-            Nothing is appended to this template — it is sent exactly as written,
-            with no session details interpolated. Turn the switch off to send
-            nothing after a compaction; your edits are kept.
-          </p>
-
-          <p className="text-[11px] text-muted-foreground">
-            The shipped default ends by telling the model to carry on if it was
-            mid-task. That is usually what you want, but it will also resume work
-            you deliberately interrupted before compacting — edit that line out if
-            you would rather always re-prompt by hand.
-          </p>
         </>
       )}
-    </div>
+    </SettingsCard>
   );
 };

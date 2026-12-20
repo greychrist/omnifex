@@ -178,3 +178,12 @@ describe('CompactionPromptSettings', () => {
     expect(document.body.textContent).not.toMatch(/clear the box/i);
   });
 });
+
+describe('CompactionPromptSettings layout', () => {
+  it('puts the switch in a label-column row of the Compactions card', async () => {
+    render(<CompactionPromptSettings />);
+    await waitForLoaded();
+    const card = screen.getByRole('region', { name: 'Compactions' });
+    expect(card.querySelectorAll('[data-setting-row]')).toHaveLength(1);
+  });
+});
