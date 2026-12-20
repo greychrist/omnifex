@@ -5,6 +5,31 @@ All notable changes to OmniFex (formerly GreyChrist) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.102] — 2026-12-20
+
+### Added
+
+- Pricing has its own Settings tab: one table of every built-in rate with your rows on top, inherited values dimmed, All / Yours / Built-in filters and a search box. Add a row, override a built-in row or edit your own inline, in the table.
+- Settings tabs have icons; Developer and Log sit after an Advanced divider.
+- Token thresholds in General accept shorthand like `300k` or `1.5m` and show thousands separators.
+
+### Changed
+
+- Proxy, Rate Limits, System Prompts, Accounts and Developer use the same card layout as General: a label column, the control beside it, help under the control.
+- The selected Settings tab is framed like the window's own tabs.
+- "Chats" is now "Chat appearance". Storage is now Developer, and holds the OmniFex checkout setting that used to be in General.
+- Reset buttons on Chat appearance and Sign out on Accounts are quieter and set apart from the main actions.
+- Rate-limit help describes what each switch does, and notes that 5-hour alerts need a plan that reports a 5-hour window.
+- Color fields show the default hex in the box and name the default beside it, so neither is cut off.
+
+### Fixed
+
+- Settings, Lima and session-status cards no longer lose their side borders.
+
+### Removed
+
+- Reset DB in Storage. It deleted nothing while reporting that the database had been reset.
+
 ## [0.5.101] — 2026-12-20
 
 ### Changed
