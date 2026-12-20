@@ -4,6 +4,7 @@ import { Atom, GitBranch, Activity, Bot, ListChecks, Database, Copy, Check, Unpl
 import { api, type TabStatusSummary } from '@/lib/api';
 import { useTabContext } from '@/contexts/TabContext';
 import { cn } from '@/lib/utils';
+import { SURFACE_CARD, SURFACE_HEADER } from '@/lib/surfaceStyles';
 import { hasGitChanges } from '@/lib/gitStatusStyle';
 import { GitChangeCounts } from '@/components/shared/GitChangeCounts';
 import { TITLEBAR_LABEL } from '@/lib/titlebar';
@@ -113,11 +114,11 @@ const TabStatusCard: React.FC<TabStatusCardProps> = ({ summary, branchColor, bra
       : undefined;
 
   return (
-    <div className="rounded-md border-0 bg-[color-mix(in_oklch,var(--color-background)_40%,var(--color-muted))] overflow-hidden shadow-[0_0_0_1px_color-mix(in_oklch,var(--color-muted-foreground)_45%,transparent),2px_2px_4px_rgb(0_0_0/0.08)]">
+    <div className={SURFACE_CARD}>
       <button
         type="button"
         onClick={onClick}
-        className="w-full flex items-center justify-between gap-3 px-3 py-2 bg-muted shadow-[inset_0_-1px_0_0_color-mix(in_oklch,var(--color-muted-foreground)_45%,transparent)] hover:bg-accent/40 transition-colors text-left app-no-drag"
+        className={cn("w-full flex items-center justify-between gap-3 px-3 py-2 hover:bg-accent/40 transition-colors text-left app-no-drag", SURFACE_HEADER)}
       >
         <div className="flex items-center gap-2 min-w-0">
           {(() => {

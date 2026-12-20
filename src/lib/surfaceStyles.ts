@@ -9,3 +9,6 @@ export const SURFACE_RING = 'shadow-[0_0_0_1px_color-mix(in_oklch,var(--color-mu
 
 export const ICON_BUTTON_CHROME =
   'p-0 rounded-sm border-0 shadow-[0_0_0_1px_color-mix(in_oklch,var(--color-muted-foreground)_30%,transparent),2px_2px_4px_rgb(0_0_0/0.08)]';
+
+/** The house card: the Lima page's and the sessions popover's. */
+export const SURFACE_CARD = `rounded-md border-0 overflow-hidden ${SURFACE_BODY_BG} ${SURFACE_RING}`;

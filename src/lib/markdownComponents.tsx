@@ -45,7 +45,7 @@ function linkKind(href: string | undefined): LinkKind {
 const logOpenFailure = (err: unknown): void => { console.error("[markdown-link]", err); };
 
 /** Never navigate the app window. A relative file link resolves against the session's project directory. */
-function MarkdownLink({ node: _node, href, children, ...props }: ComponentProps<"a"> & ExtraProps): React.JSX.Element {
+export function MarkdownLink({ node: _node, href, children, ...props }: ComponentProps<"a"> & ExtraProps): React.JSX.Element {
   const session = useSessionActions();
   const kind = linkKind(href);
   if (kind === "other" || !href) return <a href={href} {...props}>{children}</a>;

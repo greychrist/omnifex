@@ -3,6 +3,10 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { SideChatPanel } from '../SideChatPanel';
 import type { SideChat, SideChatExchange } from '@/lib/sideChat';
+import { SessionActionsProvider, type SessionActions } from '@/contexts/SessionActionsContext';
+
+const signIn = vi.hoisted(() => ({ openSignInLink: vi.fn(async () => {}) }));
+vi.mock('@/lib/signInBrowser', () => signIn);
 
 const chat = (exchanges: SideChatExchange[]): SideChat => ({ exchanges });
 const ex = (over: Partial<SideChatExchange>): SideChatExchange => ({
@@ -24,6 +28,17 @@ describe('SideChatPanel', () => {
     expect(screen.getByText('boom')).toBeTruthy();
     expect(screen.getByText('Thinking…')).toBeTruthy();
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Send' }).disabled).toBe(true);
+  });
+
+  it("opens a link in an answer in the browser chosen for the session's account", () => {
+    const session = { configDir: '/Users/me/.claude-work', projectPath: '/p' } as SessionActions;
+    render(
+      <SessionActionsProvider value={session}>
+        <SideChatPanel askError={null} onAsk={vi.fn()} onClose={vi.fn()} sideChat={chat([ex({ answer: 'See [docs](https://example.com/x).' })])} />
+      </SessionActionsProvider>,
+    );
+    fireEvent.click(screen.getByRole('link', { name: 'docs' }));
+    expect(signIn.openSignInLink).toHaveBeenCalledWith('https://example.com/x', '/Users/me/.claude-work');
   });
 
   it('Enter sends and clears; Shift+Enter does not send', async () => {

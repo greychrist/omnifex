@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, waitFor, within } from '@testing-library/react';
 
 vi.mock('@/lib/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/api')>();
@@ -132,7 +132,7 @@ describe('GeneralSettings saving', () => {
 
   it('does not save a typed field that was left unchanged', async () => {
     await renderGeneral();
-    const field = screen.getByLabelText(/Follow new messages within/);
+    const field = screen.getByLabelText('Auto-scroll');
     fireEvent.focus(field);
     fireEvent.blur(field);
     await new Promise((r) => setTimeout(r, 0));
@@ -142,7 +142,7 @@ describe('GeneralSettings saving', () => {
 
   it('saves a changed typed field on blur', async () => {
     await renderGeneral();
-    const field = screen.getByLabelText(/Follow new messages within/);
+    const field = screen.getByLabelText('Auto-scroll');
     fireEvent.change(field, { target: { value: '600' } });
     fireEvent.blur(field);
     await waitFor(() => { expect(api.saveSetting).toHaveBeenCalledWith('autoscroll_follow_px', '600'); });
@@ -160,5 +160,80 @@ describe('GeneralSettings saving', () => {
         key === 'message_rendering_config_v6' && String(value).includes('"defaultViewMode":"expanded"'))).toBe(true);
     });
     await waitFor(() => { expect(status().textContent).toMatch(/Saved/); });
+  });
+
+  it('lays the settings out as titled cards', async () => {
+    await renderGeneral();
+    const titles = screen.getAllByRole('region').map((r) => r.querySelector('h3')?.textContent);
+    expect(titles).toEqual([
+      'Appearance', 'Tabs', 'Tab status indicators',
+      'Chat', 'Notifications', 'Context & cache', 'Claude Code',
+    ]);
+  });
+
+  it('puts the context warning switch on the Context budget row and disables its sub-settings when off', async () => {
+    await renderGeneral();
+    const row = screen.getByRole('group', { name: 'Context budget' });
+    const toggle = within(row).getByRole('switch', { name: 'Warn when context fills up' });
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByLabelText<HTMLInputElement>('Compact at').disabled).toBe(false);
+    fireEvent.click(toggle);
+    await waitFor(() => { expect(screen.getByLabelText<HTMLInputElement>('Compact at').disabled).toBe(true); });
+    expect(screen.getByLabelText<HTMLInputElement>('Flag above').disabled).toBe(false);
+  });
+
+  it('keeps the computed budget caption under the threshold', async () => {
+    await renderGeneral();
+    expect(screen.getByText(/1M session: amber at .+, compact at .+ · 200k session: amber at/)).toBeTruthy();
+  });
+  it('saves each switch and segmented control at once', async () => {
+    await renderGeneral();
+    fireEvent.click(screen.getByRole('switch', { name: /welcome intro/i }));
+    await waitFor(() => { expect(api.saveSetting).toHaveBeenCalledWith('startup_intro_enabled', 'false'); });
+
+    const remember = screen.getByRole('switch', { name: /Remember open tabs/i });
+    const before = remember.getAttribute('aria-checked');
+    fireEvent.click(remember);
+    await waitFor(() => { expect(remember.getAttribute('aria-checked')).not.toBe(before); });
+
+    fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Tab strip' })).getByRole('radio', { name: 'Compact' }));
+    await waitFor(() => {
+      expect(vi.mocked(api.saveSetting).mock.calls.some(([, v]) => String(v).includes('"density":"compact"'))).toBe(true);
+    });
+
+    fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Theme' })).getByRole('radio', { name: 'Light' }));
+    await waitFor(() => {
+      expect(within(screen.getByRole('radiogroup', { name: 'Theme' })).getByRole('radio', { name: 'Light' }).getAttribute('aria-checked')).toBe('true');
+    });
+
+    const growth = screen.getByRole('switch', { name: /Track per-turn context growth/i });
+    const was = growth.getAttribute('aria-checked');
+    fireEvent.click(growth);
+    await waitFor(() => { expect(growth.getAttribute('aria-checked')).not.toBe(was); });
+  });
+
+  it('plays the chosen sound from its row', async () => {
+    await renderGeneral();
+    fireEvent.click(screen.getByRole('button', { name: 'Play success' }));
+    await waitFor(() => { expect(api.previewNotificationSound).toHaveBeenCalled(); });
+  });
+
+  it('commits a typed field on Enter', async () => {
+    await renderGeneral();
+    const field = screen.getByLabelText<HTMLInputElement>('Auto-scroll');
+    field.focus();
+    fireEvent.change(field, { target: { value: '450' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    await waitFor(() => { expect(api.saveSetting).toHaveBeenCalledWith('autoscroll_follow_px', '450'); });
+  });
+
+  it('saves the OmniFex checkout when the field is left', async () => {
+    await renderGeneral();
+    const field = screen.getByLabelText('OmniFex checkout');
+    fireEvent.change(field, { target: { value: '  /Users/me/omnifex  ' } });
+    fireEvent.blur(field);
+    await waitFor(() => {
+      expect(vi.mocked(api.saveSetting).mock.calls.some(([, v]) => v === '/Users/me/omnifex')).toBe(true);
+    });
   });
 });

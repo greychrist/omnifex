@@ -101,7 +101,7 @@ export const ChainOfThought = React.memo(function ChainOfThought({
             {foldDesignRuns(shown).map((entry) =>
               entry.type === 'design'
                 ? <DesignStep key={entry.key} run={entry} live={live} configDir={ctx.configDir} />
-                : <Step key={entry.key} entry={entry} live={live} />)}
+                : <Step key={entry.key} entry={entry} live={live} configDir={ctx.configDir} />)}
             {thought}
           </Trace>
         </TraceCollapsibleContent>
@@ -172,7 +172,7 @@ function KindIcon({ kind, color }: { kind: StepKind | 'thought'; color?: string 
 
 type ToolEntry = Extract<WorkEntry, { type: 'tool' }>;
 
-function Step({ entry, live }: { entry: WorkEntry; live: boolean }) {
+function Step({ entry, live, configDir }: { entry: WorkEntry; live: boolean; configDir?: string | null }) {
   if (entry.type === 'thinking') {
     return (
       <HoverActionsRow data-step raw={rawOf([entry.node])} copy={() => entry.text}>
@@ -180,16 +180,16 @@ function Step({ entry, live }: { entry: WorkEntry; live: boolean }) {
       </HoverActionsRow>
     );
   }
-  return <ToolStep entry={entry} live={live} />;
+  return <ToolStep entry={entry} live={live} configDir={configDir} />;
 }
 
-function ToolStep({ entry, live }: { entry: ToolEntry; live: boolean }) {
+function ToolStep({ entry, live, configDir }: { entry: ToolEntry; live: boolean; configDir?: string | null }) {
   const state: StepState = entry.status === 'error' ? 'error' : entry.status === 'pending' ? 'running' : 'done';
   const status: TraceStatus | undefined =
     entry.status === 'error' ? 'error' : entry.status === 'pending' ? (live ? 'running' : 'pending') : undefined;
   const text = describeToolStep(entry.name, entry.input, state);
   const tooltip = entry.name === 'Bash' && typeof entry.input.description === 'string' ? entry.input.description : undefined;
-  const body = stepBody(entry);
+  const body = stepBody(entry, configDir);
   const kind = stepKind(entry.name, entry.input);
   const kindColor = useStepColor(kind);
   const color = status === 'error' ? undefined : kindColor;
@@ -255,7 +255,7 @@ function DesignStep({ run, live, configDir }: { run: DesignRun; live: boolean; c
         </div>
         <TraceCollapsibleContent ruleColor={color}>
           <Trace>
-            {run.entries.map((entry) => <Step key={entry.key} entry={entry} live={live} />)}
+            {run.entries.map((entry) => <Step key={entry.key} entry={entry} live={live} configDir={configDir} />)}
           </Trace>
         </TraceCollapsibleContent>
       </TraceCollapsible>
@@ -291,7 +291,7 @@ function str(v: unknown): string {
   return typeof v === 'string' ? v : '';
 }
 
-function stepBody(entry: ToolEntry): React.ReactNode {
+function stepBody(entry: ToolEntry, configDir?: string | null): React.ReactNode {
   const result = entry.resultText?.replace(/<\/?tool_use_error>/g, '').trim();
   if (entry.status === 'error') {
     return result ? <StepOutput text={result} tone="error" /> : null;
@@ -316,7 +316,7 @@ function stepBody(entry: ToolEntry): React.ReactNode {
     case 'WebFetch':
     case 'WebSearch': {
       const sources = webSources(entry.name, input, entry.resultText);
-      if (sources.length > 0) return <SourceList sources={sources} />;
+      if (sources.length > 0) return <SourceList sources={sources} configDir={configDir} />;
       break;
     }
     case 'Skill':
@@ -402,7 +402,7 @@ function StepOutput({ text, tone = 'default' }: { text: string; tone?: 'default'
   );
 }
 
-function SourceList({ sources }: { sources: { title: string; url: string }[] }) {
+function SourceList({ sources, configDir }: { sources: { title: string; url: string }[]; configDir?: string | null }) {
   return (
     <Trace className="gap-1">
       {sources.map((s) => (
@@ -411,7 +411,7 @@ function SourceList({ sources }: { sources: { title: string; url: string }[] }) 
           href={s.url}
           onClick={(e) => {
             e.preventDefault();
-            void window.electronAPI?.openExternal?.(s.url);
+            void openSignInLink(s.url, configDir);
           }}
           className="flex w-fit max-w-full min-w-0 items-center gap-2 text-muted-foreground transition-colors hover:text-foreground"
         >

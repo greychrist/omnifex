@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Download, RotateCcw, Upload, Save, RefreshCw } from "lucide-react";
 import { api } from "@/lib/api";
-import { Card } from "@/components/ui/card";
+import { SettingsCard } from "@/components/ui/settings-card";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
@@ -24,7 +24,7 @@ import { KindEditor } from "./appearance/KindEditor";
 import { TextEditor } from "./appearance/TextEditor";
 import { StepEditor } from "./appearance/StepEditor";
 import { MODERN_ITEM_KINDS } from "@/lib/renderingConfigMigration";
-import { ModernEditor } from "./appearance/ModernEditor";
+import { ModernEditor, ModernSample } from "./appearance/ModernEditor";
 import { CardShapeEditor } from "./appearance/CardShapeEditor";
 import { ModernTurnPreview } from "./appearance/ModernTurnPreview";
 import type { SettingsPanelProps } from "./types";
@@ -314,44 +314,97 @@ export const AppearanceSettings: React.FC<AppearanceSettingsProps> = ({ setToast
     return categoryEditor(selected.type === "category" ? selected.id : "user");
   }, [selected, config, updateCategory, resetCategory, updateKind, clearKindField, resetKind]);
 
+  const toolbar = (
+    <div role="toolbar" aria-label="Chats actions" className="ml-auto flex flex-wrap items-center gap-1.5">
+      <Button type="button" variant="outline" size="sm" onClick={exportConfig}>
+        <Download className="h-3.5 w-3.5 mr-1.5" />
+        Export JSON
+      </Button>
+      <input
+        ref={importInputRef}
+        type="file"
+        accept="application/json"
+        className="hidden"
+        onChange={fireAndLog('appearance-settings:change', importConfig)}
+      />
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={() => importInputRef.current?.click()}
+      >
+        <Upload className="h-3.5 w-3.5 mr-1.5" />
+        Import JSON
+      </Button>
+      {/* `bg-border`, not a border: the unlayered `* { border-color }` reset beats border-color utilities. */}
+      <span role="separator" aria-orientation="vertical" className="mx-1 h-5 w-px self-center bg-border" />
+      <Button type="button" variant="outline" size="sm" onClick={fireAndLog('appearance-settings:click', saveAsUserDefault)}>
+        <Save className="h-3.5 w-3.5 mr-1.5" />
+        Save as my default
+      </Button>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={fireAndLog('appearance-settings:click', resetToUserDefault)}
+        disabled={!hasUserDefault}
+        title={hasUserDefault ? "Reset to your saved default" : "No personal default saved yet"}
+      >
+        <RefreshCw className="h-3.5 w-3.5 mr-1.5" />
+        Reset to my default
+      </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        onClick={resetAll}
+        className="text-muted-foreground hover:text-destructive"
+      >
+        <RotateCcw className="h-3.5 w-3.5 mr-1.5" />
+        Reset to factory
+      </Button>
+    </div>
+  );
+
   return (
     <div className="space-y-4">
-      <Tabs value={activeTab} onValueChange={setActiveTab} variant="line" className="w-full">
-        <TabsList>
-          <TabsTrigger value="messages">Messages</TabsTrigger>
-          <TabsTrigger value="turns">Turn preview</TabsTrigger>
-        </TabsList>
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+        <div className="flex flex-wrap items-center gap-2">
+          <TabsList>
+            <TabsTrigger value="messages">Messages</TabsTrigger>
+            <TabsTrigger value="turns">Turn preview</TabsTrigger>
+          </TabsList>
+          {toolbar}
+        </div>
 
         <TabsContent value="messages" className="mt-4 space-y-4">
-          <Card className="p-6">
-            <ModernEditor config={config} onChange={setModern} />
-          </Card>
-
-          <Card className="p-6">
-            <CardShapeEditor
-              cardBorderOpacity={config.cardBorderOpacity}
-              cardBorderRadius={config.cardBorderRadius}
-              onCardBorderOpacity={setCardBorderOpacity}
-              onCardBorderRadius={setCardBorderRadius}
-            />
-          </Card>
-
-          <Card className="p-6">
-            <div className="mb-4">
-              <h3 className="text-heading-4">Steps, messages and text</h3>
-              <p className="text-caption text-muted-foreground mt-1">
-                Everything the chat draws: the steps of the work timeline, the records drawn
-                as a line — their icon, color, and whether Standard shows them; set a{" "}
-                <strong>category</strong> for every kind in it, or a <strong>kind</strong> to
-                override it — and the text. Expanded shows every record.
-              </p>
+          <div className="flex flex-wrap items-start gap-4">
+            <div className="flex min-w-0 flex-[3_1_560px] flex-col gap-4">
+              <ModernEditor config={config} onChange={setModern} />
+              <CardShapeEditor
+                cardBorderOpacity={config.cardBorderOpacity}
+                cardBorderRadius={config.cardBorderRadius}
+                onCardBorderOpacity={setCardBorderOpacity}
+                onCardBorderRadius={setCardBorderRadius}
+              />
             </div>
+            <div className="min-w-0 flex-[2_1_380px]">
+              <SettingsCard title="Live preview" description="Modern format" bodyClassName="py-2.5">
+                <ModernSample config={config} />
+              </SettingsCard>
+            </div>
+          </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-[300px_minmax(0,1fr)] gap-6">
-              <div className="lg:border-r lg:pr-4 lg:border-border lg:max-h-[70vh] lg:overflow-y-auto">
+          <SettingsCard
+            title="Steps, messages and text"
+            description="Pick a category to style every kind in it, or a kind to override it."
+            bodyClassName="p-0"
+          >
+            <div className="grid grid-cols-1 lg:grid-cols-[250px_minmax(0,1fr)]">
+              <div className="p-2 lg:max-h-[70vh] lg:overflow-y-auto lg:border-r lg:border-border/70">
                 <MessageKindTree config={config} selected={selected} onSelect={setSelected} />
               </div>
-              <div className="min-w-0">
+              <div className="min-w-0 px-4 py-2.5">
                 {selected.type === "step" ? (
                   <StepEditor
                     kind={selected.id}
@@ -368,84 +421,30 @@ export const AppearanceSettings: React.FC<AppearanceSettingsProps> = ({ setToast
                     onModern={setModern}
                   />
                 ) : (
-                <KindEditor
-                  mode={editor.mode}
-                  label={editor.label}
-                  description={editor.description}
-                  style={editor.style}
-                  override={editor.override}
-                  inheritedCategoryLabel={editor.inheritedCategoryLabel}
-                  builtIn={editor.builtIn}
-                  onChange={editor.onChange}
-                  onClearField={editor.onClearField}
-                  onReset={editor.onReset}
-                  offersStandard={editor.offersStandard}
-                  offersColor={editor.offersColor}
-                />
+                  <KindEditor
+                    mode={editor.mode}
+                    label={editor.label}
+                    description={editor.description}
+                    style={editor.style}
+                    override={editor.override}
+                    inheritedCategoryLabel={editor.inheritedCategoryLabel}
+                    builtIn={editor.builtIn}
+                    onChange={editor.onChange}
+                    onClearField={editor.onClearField}
+                    onReset={editor.onReset}
+                    offersStandard={editor.offersStandard}
+                    offersColor={editor.offersColor}
+                  />
                 )}
               </div>
             </div>
-          </Card>
+          </SettingsCard>
         </TabsContent>
 
         <TabsContent value="turns" className="mt-4">
-          <Card className="p-6">
-            <ModernTurnPreview config={config} />
-          </Card>
+          <ModernTurnPreview config={config} />
         </TabsContent>
-
       </Tabs>
-
-      <Card className="p-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" variant="outline" size="sm" onClick={exportConfig}>
-            <Download className="h-3.5 w-3.5 mr-1.5" />
-            Export JSON
-          </Button>
-          <input
-            ref={importInputRef}
-            type="file"
-            accept="application/json"
-            className="hidden"
-            onChange={fireAndLog('appearance-settings:change', importConfig)}
-          />
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => importInputRef.current?.click()}
-          >
-            <Upload className="h-3.5 w-3.5 mr-1.5" />
-            Import JSON
-          </Button>
-          <div className="ml-auto" />
-          <Button type="button" variant="outline" size="sm" onClick={fireAndLog('appearance-settings:click', saveAsUserDefault)}>
-            <Save className="h-3.5 w-3.5 mr-1.5" />
-            Save as my default
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={fireAndLog('appearance-settings:click', resetToUserDefault)}
-            disabled={!hasUserDefault}
-            title={hasUserDefault ? "Reset to your saved default" : "No personal default saved yet"}
-          >
-            <RefreshCw className="h-3.5 w-3.5 mr-1.5" />
-            Reset to my default
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={resetAll}
-            className="text-muted-foreground hover:text-destructive"
-          >
-            <RotateCcw className="h-3.5 w-3.5 mr-1.5" />
-            Reset to factory
-          </Button>
-        </div>
-      </Card>
 
       <p className="text-caption text-muted-foreground text-center">
         Changes save automatically.

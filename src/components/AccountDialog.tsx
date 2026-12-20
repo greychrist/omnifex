@@ -15,6 +15,8 @@ import { buildThemedColors } from "@/components/AccountBadge";
 import { useOptionalTheme } from "@/contexts/ThemeContext";
 import { IconPicker, ICON_MAP } from "./IconPicker";
 import { SessionDefaultsRow } from "@/components/shared/SessionDefaultsRow";
+import { SettingsCard, SettingRow } from "@/components/ui/settings-card";
+import { cn } from "@/lib/utils";
 import { platform, type BrowserInfo } from "@/lib/platform";
 import { getSignInBrowser, setSignInBrowser } from "@/lib/signInBrowser";
 import { CodexSignInModal } from "@/components/codex/CodexSignInModal";
@@ -73,6 +75,37 @@ const ENGINE_DEFAULTS: Record<
   claude: { permission: "acceptEdits", effort: "high" },
   codex: { permission: "workspace-edit", effort: "medium" },
 };
+
+// Draws the divider itself: a wrapped row is its wrapper's first child, so the row's own top border is dropped.
+function RowBox({ testId, children }: { testId: string; children: React.ReactNode }): React.JSX.Element {
+  return <div data-testid={testId} className="border-t border-border/70 first:border-t-0">{children}</div>;
+}
+
+function StatusBarShows({ hasCost, onChange }: { hasCost: boolean; onChange: (hasCost: boolean) => void }): React.JSX.Element {
+  const options = [
+    { label: "Usage limits", value: false },
+    { label: "Cost", value: true },
+  ];
+  return (
+    <div role="radiogroup" aria-label="Status bar shows" className="inline-flex w-fit items-center gap-0.5 rounded-md border border-border bg-background p-0.5">
+      {options.map((o) => (
+        <button
+          key={o.label}
+          type="button"
+          role="radio"
+          aria-checked={hasCost === o.value}
+          onClick={() => { onChange(o.value); }}
+          className={cn(
+            "h-6 rounded px-3 text-xs transition-colors",
+            hasCost === o.value ? "bg-muted text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 export const AccountDialog: React.FC<AccountDialogProps> = ({
   mode,
@@ -236,307 +269,301 @@ export const AccountDialog: React.FC<AccountDialogProps> = ({
       }}
     >
       <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{mode === "add" ? "Add account" : "Edit account"}</DialogTitle>
-          <DialogDescription>
-            One sign-in, its config directory, how it looks, and what its new sessions start with.
-          </DialogDescription>
+        <DialogHeader data-account-dialog-header className="flex-row items-start gap-4 space-y-0 pr-8">
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+            <DialogTitle>{mode === "add" ? "Add account" : "Edit account"}</DialogTitle>
+            <DialogDescription>
+              One sign-in, its config directory, how it looks, and what its new sessions start with.
+            </DialogDescription>
+          </div>
+          <span
+            data-testid="account-look-preview"
+            className="inline-flex shrink-0 items-center gap-1 rounded border px-2 py-0.5 text-xs font-medium whitespace-nowrap"
+            style={buildThemedColors(color, theme)}
+          >
+            {IconComponent ? <IconComponent className="h-[15px] w-[15px]" strokeWidth={2.2} /> : null}
+            <span>{name.trim() || "Account"}</span>
+            {subscriptionLabel.trim() && <span className="opacity-70">: {subscriptionLabel.trim()}</span>}
+          </span>
         </DialogHeader>
 
-        <div className="grid gap-x-6 gap-y-4 py-2 md:grid-cols-2">
-          <section className="space-y-3">
-          <h3 className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Identity</h3>
-          {mode === "add" && (
-          <fieldset className="space-y-1">
-            <legend className="text-xs text-muted-foreground">Engine</legend>
-            <div className="flex items-center gap-4">
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="radio"
-                  name="account-engine"
-                  aria-label="Claude"
-                  checked={engine === "claude"}
-                  onChange={() => { setEngine("claude"); }}
-                />
-                Claude
-              </label>
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="radio"
-                  name="account-engine"
-                  aria-label="Codex"
-                  checked={engine === "codex"}
-                  onChange={() => { setEngine("codex"); }}
-                />
-                Codex
-              </label>
-            </div>
-          </fieldset>
-          )}
-          <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-1">
-            <label htmlFor="account-name" className="text-xs text-muted-foreground">
-              Name
-            </label>
-            <Input
-              id="account-name"
-              placeholder="Account name (e.g., personal)"
-              value={name}
-              onChange={(e) => { setName(e.target.value); }}
-              className="h-8 text-sm"
-            />
-          </div>
-          <div className="space-y-1">
-            <label htmlFor="account-subscription" className="text-xs text-muted-foreground">
-              Subscription label
-            </label>
-            <Input
-              id="account-subscription"
-              placeholder="e.g., Max, Pro, Plus"
-              value={subscriptionLabel}
-              onChange={(e) => { setSubscriptionLabel(e.target.value); }}
-              className="h-8 text-sm"
-            />
-          </div>
-          </div>
-          <div className="space-y-1">
-            <label htmlFor="account-config-dir" className="text-xs text-muted-foreground">
-              Config directory
-            </label>
-            <div className="flex gap-1">
-              <Input
-                id="account-config-dir"
-                placeholder="Config directory (e.g., ~/.claude-personal)"
-                value={configDir}
-                onChange={(e) => { setConfigDir(e.target.value); }}
-                className="h-8 text-sm flex-1"
-              />
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-8 px-2"
-                title="Browse..."
-                onClick={() => {
-                  void pickFolder(configDir || undefined).then((folder) => {
-                    if (folder) setConfigDir(folder);
-                  });
-                }}
-              >
-                <FolderOpen className="w-3.5 h-3.5" />
-              </Button>
-            </div>
-          </div>
-          {engine === "claude" && (
-            <div className="space-y-1">
-              <label htmlFor="account-email" className="text-xs text-muted-foreground">
-                Expected email
-              </label>
-              <div className="flex gap-2">
+        <div className="grid items-start gap-4 md:grid-cols-2">
+          <div className="flex min-w-0 flex-col gap-4">
+            <SettingsCard title="Identity">
+              {mode === "add" && (
+                <SettingRow label="Engine">
+                  <div className="flex items-center gap-4">
+                    <label className="flex items-center gap-2 text-sm">
+                      <input
+                        type="radio"
+                        name="account-engine"
+                        aria-label="Claude"
+                        checked={engine === "claude"}
+                        onChange={() => { setEngine("claude"); }}
+                      />
+                      Claude
+                    </label>
+                    <label className="flex items-center gap-2 text-sm">
+                      <input
+                        type="radio"
+                        name="account-engine"
+                        aria-label="Codex"
+                        checked={engine === "codex"}
+                        onChange={() => { setEngine("codex"); }}
+                      />
+                      Codex
+                    </label>
+                  </div>
+                </SettingRow>
+              )}
+              <SettingRow label="Name" htmlFor="account-name">
                 <Input
-                  id="account-email"
-                  placeholder="you@example.com"
-                  value={expectedEmail}
-                  onChange={(e) => { setExpectedEmail(e.target.value); }}
-                  autoComplete="off"
-                  spellCheck={false}
+                  id="account-name"
+                  placeholder="e.g., Personal"
+                  value={name}
+                  onChange={(e) => { setName(e.target.value); }}
                   className="h-8 text-sm"
+                />
+              </SettingRow>
+              <SettingRow label="Subscription label" htmlFor="account-subscription">
+                <Input
+                  id="account-subscription"
+                  placeholder="e.g., Max, Pro, Plus"
+                  value={subscriptionLabel}
+                  onChange={(e) => { setSubscriptionLabel(e.target.value); }}
+                  className="h-8 text-sm"
+                />
+              </SettingRow>
+            </SettingsCard>
+
+            <SettingsCard title="Sign-in">
+              <SettingRow label="Config directory" htmlFor="account-config-dir">
+                <div className="flex min-w-0 gap-1.5">
+                  <Input
+                    id="account-config-dir"
+                    placeholder="~/.claude-personal"
+                    value={configDir}
+                    onChange={(e) => { setConfigDir(e.target.value); }}
+                    title={configDir || undefined}
+                    className="h-8 min-w-0 flex-1 font-mono text-xs"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-8 shrink-0 px-2"
+                    title="Browse..."
+                    aria-label="Choose folder"
+                    onClick={() => {
+                      void pickFolder(configDir || undefined).then((folder) => {
+                        if (folder) setConfigDir(folder);
+                      });
+                    }}
+                  >
+                    <FolderOpen className="w-3.5 h-3.5" />
+                  </Button>
+                </div>
+              </SettingRow>
+              {engine === "claude" && (
+                <SettingRow
+                  label="Expected email"
+                  htmlFor="account-email"
+                  help={detectError ?? "Warns when signed in as someone else. Blank skips the check."}
+                >
+                  <div className="flex min-w-0 gap-1.5">
+                    <Input
+                      id="account-email"
+                      placeholder="you@example.com"
+                      value={expectedEmail}
+                      onChange={(e) => { setExpectedEmail(e.target.value); }}
+                      autoComplete="off"
+                      spellCheck={false}
+                      className="h-8 min-w-0 flex-1 text-sm"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-8 shrink-0"
+                      onClick={handleDetect}
+                      disabled={detecting || !configDir}
+                    >
+                      {detecting ? "Checking…" : "Use current"}
+                    </Button>
+                  </div>
+                  {detected && (
+                    <p data-testid="account-email-result" className="text-xs text-foreground/80">{detected}</p>
+                  )}
+                </SettingRow>
+              )}
+              {showSignInBrowser && (
+                <SettingRow
+                  label="Account-associated browser"
+                  htmlFor="account-sign-in-browser"
+                  help="Sign-in, MCP auth, claude.ai and transcript links open here."
+                >
+                  <select
+                    id="account-sign-in-browser"
+                    value={signInBrowser}
+                    onChange={(e) => { setSignInBrowserChoice(e.target.value); }}
+                    className="h-8 w-full rounded-md border border-border bg-background px-2 text-sm"
+                  >
+                    <option value="">Default browser</option>
+                    {browsers.map((b) => (
+                      <option key={b.bundleId} value={b.bundleId}>{b.name}</option>
+                    ))}
+                    {signInBrowser && !browsers.some((b) => b.bundleId === signInBrowser) && browsers.length > 0 && (
+                      <option value={signInBrowser}>{`${signInBrowser} (not installed)`}</option>
+                    )}
+                  </select>
+                </SettingRow>
+              )}
+              {showCodexRow && (
+                <SettingRow
+                  label="Codex sign-in"
+                  help="OPENAI_API_KEY env var, if set, applies machine-wide to every Codex account."
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="min-w-0 flex-1 truncate">
+                      {codexAuth?.authenticated ? (
+                        <span className="text-sm font-medium">
+                          {codexAuth.email ?? `Signed in (${codexAuth.mode ?? "oauth"})`}
+                        </span>
+                      ) : (
+                        <span className="text-sm text-muted-foreground">Not authenticated</span>
+                      )}
+                    </div>
+                    {codexAuth?.authenticated ? (
+                      <Button variant="outline" size="sm" className="h-7 px-2 text-xs" onClick={handleSignOut}>
+                        <LogOut className="w-3 h-3 mr-1" />
+                        Sign out
+                      </Button>
+                    ) : (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-7 px-2 text-xs"
+                        onClick={() => { setShowCodexSignIn(true); }}
+                      >
+                        <LogIn className="w-3 h-3 mr-1" />
+                        Sign in
+                      </Button>
+                    )}
+                  </div>
+                </SettingRow>
+              )}
+            </SettingsCard>
+          </div>
+
+          <div className="flex min-w-0 flex-col gap-4">
+            <SettingsCard title="Appearance">
+              <SettingRow label="Badge">
+                <div className="flex items-center gap-1.5">
+                  <ColorWell label="Account color" value={color} onChange={setColor} />
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    aria-label={`Icon: ${icon}`}
+                    onClick={() => { setShowIconPicker(true); }}
+                    className="h-8 px-2"
+                  >
+                    {IconComponent ? <IconComponent className="w-4 h-4" /> : null}
+                    <span className="ml-1.5 text-xs capitalize">{icon}</span>
+                  </Button>
+                </div>
+              </SettingRow>
+              <RowBox testId="account-has-cost">
+                <SettingRow label="Status bar shows" className="border-t-0">
+                  <StatusBarShows hasCost={hasCost} onChange={setHasCost} />
+                </SettingRow>
+              </RowBox>
+            </SettingsCard>
+
+            <SettingsCard title="New sessions start with">
+              <SessionDefaultsRow
+                engine={engine}
+                model={model}
+                setModel={setModel}
+                effort={effort}
+                setEffort={setEffort}
+                permissionMode={permission}
+                setPermissionMode={setPermission}
+                configDir={configDir || undefined}
+              />
+              {engine === 'claude' && (
+                <RowBox testId="account-remote-default">
+                  <SettingRow
+                    className="border-t-0"
+                    label={
+                      <span className="inline-flex items-center gap-1.5">
+                        <MonitorSmartphone aria-hidden="true" className="h-3.5 w-3.5 text-emerald-400" />
+                        <span>Remote Control</span>
+                      </span>
+                    }
+                    help="Lists each new session on claude.ai so a phone can reach it."
+                  >
+                    <Switch
+                      aria-label="Remote Control on"
+                      checked={remoteControl}
+                      onCheckedChange={setRemoteControl}
+                    />
+                  </SettingRow>
+                </RowBox>
+              )}
+            </SettingsCard>
+          </div>
+        </div>
+
+        <div data-testid="account-folders">
+          <SettingsCard title="Folders" description="Projects inside these folders use this account.">
+            <div className="flex flex-col gap-1.5 py-1">
+              {folders.map((folder) => (
+                <div key={folder} className="flex h-8 items-center gap-3 pl-0.5">
+                  <code className="min-w-0 flex-1 truncate text-xs">{folder}</code>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 px-2 text-xs text-muted-foreground hover:text-destructive"
+                    aria-label={`Remove ${folder}`}
+                    onClick={() => { setFolders(folders.filter((f) => f !== folder)); }}
+                  >
+                    Remove
+                  </Button>
+                </div>
+              ))}
+              <div className="flex gap-1.5">
+                <Input
+                  aria-label="Folder to add"
+                  placeholder="~/path/where/repos/sit"
+                  value={newFolder}
+                  onChange={(e) => { setNewFolder(e.target.value); }}
+                  onKeyDown={(e) => { if (e.key === "Enter") addFolder(); }}
+                  className="h-8 min-w-0 flex-1 font-mono text-xs"
                 />
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="h-8 shrink-0"
-                  onClick={handleDetect}
-                  disabled={detecting || !configDir}
+                  className="h-8 shrink-0 px-2"
+                  title="Browse..."
+                  aria-label="Browse for a folder to add"
+                  onClick={() => {
+                    void pickFolder(newFolder || undefined).then((folder) => {
+                      if (folder) setNewFolder(folder);
+                    });
+                  }}
                 >
-                  {detecting ? "Checking…" : "Use current sign-in"}
+                  <FolderOpen className="w-3.5 h-3.5" />
+                </Button>
+                <Button type="button" variant="outline" size="sm" className="h-8 shrink-0" disabled={!newFolder.trim()} onClick={addFolder}>
+                  Add
                 </Button>
               </div>
-              {detected && (
-                <p data-testid="account-email-result" className="text-xs text-foreground/80">{detected}</p>
-              )}
-              <p className="text-xs text-muted-foreground">
-                {detectError ??
-                  "Sessions warn if this config dir is signed in as someone else. Leave blank to skip the check."}
-              </p>
             </div>
-          )}
-          {showSignInBrowser && (
-            <div className="space-y-1">
-              <label htmlFor="account-sign-in-browser" className="text-xs text-muted-foreground">
-                Sign-in browser
-              </label>
-              <select
-                id="account-sign-in-browser"
-                value={signInBrowser}
-                onChange={(e) => { setSignInBrowserChoice(e.target.value); }}
-                className="h-8 w-full rounded-md border border-border bg-background px-2 text-sm"
-              >
-                <option value="">Default browser</option>
-                {browsers.map((b) => (
-                  <option key={b.bundleId} value={b.bundleId}>{b.name}</option>
-                ))}
-                {signInBrowser && !browsers.some((b) => b.bundleId === signInBrowser) && browsers.length > 0 && (
-                  <option value={signInBrowser}>{`${signInBrowser} (not installed)`}</option>
-                )}
-              </select>
-              <p className="text-[11px] text-muted-foreground">
-                Claude and MCP sign-in pages for this account open here — pick the browser it is signed in with.
-              </p>
-            </div>
-          )}
-          </section>
-
-          <section className="space-y-3">
-          <h3 className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Appearance</h3>
-          <div className="flex items-center gap-3">
-            <ColorWell label="Account color" value={color} onChange={setColor} />
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              aria-label={`Icon: ${icon}`}
-              onClick={() => { setShowIconPicker(true); }}
-              className="h-8 px-2"
-            >
-              {IconComponent ? <IconComponent className="w-4 h-4" /> : null}
-              <span className="ml-2 text-xs">Icon: {icon}</span>
-            </Button>
-            <span
-              data-testid="account-look-preview"
-              className="ml-auto inline-flex items-center gap-1 rounded border px-2 py-0.5 text-xs font-medium whitespace-nowrap"
-              style={buildThemedColors(color, theme)}
-            >
-              {IconComponent ? <IconComponent className="h-[15px] w-[15px]" strokeWidth={2.2} /> : null}
-              <span>{name.trim() || "Account"}</span>
-              {subscriptionLabel.trim() && <span className="opacity-70">: {subscriptionLabel.trim()}</span>}
-            </span>
-          </div>
-          <div data-testid="account-has-cost" className="flex items-center justify-between gap-3 text-sm">
-            <span>Show cost, not usage limits</span>
-            <Switch aria-label="Show cost, not usage limits" checked={hasCost} onCheckedChange={setHasCost} />
-          </div>
-          <h3 className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground pt-1">New sessions start with</h3>
-          <SessionDefaultsRow
-            engine={engine}
-            model={model}
-            setModel={setModel}
-            effort={effort}
-            setEffort={setEffort}
-            permissionMode={permission}
-            setPermissionMode={setPermission}
-            configDir={configDir || undefined}
-          />
-          {engine === 'claude' && (
-            <div className="space-y-1">
-              <div data-testid="account-remote-default" className="flex items-center justify-between gap-3 text-sm">
-                <span className="flex items-center gap-2">
-                  <MonitorSmartphone aria-hidden="true" className="h-4 w-4 text-emerald-400" />
-                  <span>Remote Control on</span>
-                </span>
-                <Switch
-                  aria-label="Remote Control on"
-                  checked={remoteControl}
-                  onCheckedChange={setRemoteControl}
-                />
-              </div>
-              <p className="text-[11px] text-muted-foreground">
-                Lists each new session on claude.ai so a phone can reach it.
-              </p>
-            </div>
-          )}
-          {showCodexRow && (
-            <div className="space-y-2 pt-2">
-              <div className="flex items-center gap-3 px-3 py-2.5 rounded-lg border border-border bg-muted/30">
-                <div className="flex-1 min-w-0">
-                  {codexAuth?.authenticated ? (
-                    <span className="text-sm font-medium truncate">
-                      {codexAuth.email ?? `Signed in (${codexAuth.mode ?? "oauth"})`}
-                    </span>
-                  ) : (
-                    <span className="text-sm text-muted-foreground">Not authenticated</span>
-                  )}
-                </div>
-                {codexAuth?.authenticated ? (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-7 px-2 text-xs"
-                    onClick={handleSignOut}
-                  >
-                    <LogOut className="w-3 h-3 mr-1" />
-                    Sign out
-                  </Button>
-                ) : (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-7 px-2 text-xs"
-                    onClick={() => { setShowCodexSignIn(true); }}
-                  >
-                    <LogIn className="w-3 h-3 mr-1" />
-                    Sign in
-                  </Button>
-                )}
-              </div>
-              <p className="text-[11px] text-muted-foreground">
-                OPENAI_API_KEY env var, if set, applies machine-wide to every
-                Codex account.
-              </p>
-            </div>
-          )}
-          </section>
+          </SettingsCard>
         </div>
-
-        <section className="space-y-2 pt-3" data-testid="account-folders">
-          <div className="flex items-baseline gap-3">
-            <h3 className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Folders</h3>
-            <span className="text-[11px] text-muted-foreground">Projects inside these folders use this account.</span>
-          </div>
-          {folders.map((folder) => (
-            <div key={folder} className="flex items-center gap-2 rounded-md bg-muted/30 py-1 pl-3 pr-1">
-              <code className="min-w-0 flex-1 truncate text-xs">{folder}</code>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="h-7 px-2 text-xs text-muted-foreground hover:text-destructive"
-                aria-label={`Remove ${folder}`}
-                onClick={() => { setFolders(folders.filter((f) => f !== folder)); }}
-              >
-                Remove
-              </Button>
-            </div>
-          ))}
-          <div className="flex gap-1">
-            <Input
-              aria-label="Folder to add"
-              placeholder="~/path/where/repos/sit"
-              value={newFolder}
-              onChange={(e) => { setNewFolder(e.target.value); }}
-              onKeyDown={(e) => { if (e.key === "Enter") addFolder(); }}
-              className="h-8 flex-1 font-mono text-xs"
-            />
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-8 px-2"
-              title="Browse..."
-              aria-label="Browse for a folder to add"
-              onClick={() => {
-                void pickFolder(newFolder || undefined).then((folder) => {
-                  if (folder) setNewFolder(folder);
-                });
-              }}
-            >
-              <FolderOpen className="w-3.5 h-3.5" />
-            </Button>
-            <Button type="button" variant="outline" size="sm" className="h-8" disabled={!newFolder.trim()} onClick={addFolder}>
-              Add
-            </Button>
-          </div>
-        </section>
 
         <DialogFooter className="sm:justify-between">
           {mode === "edit" && onDelete ? (

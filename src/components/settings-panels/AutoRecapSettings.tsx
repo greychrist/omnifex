@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { SettingGroup, SettingRow } from "@/components/ui/settings-card";
 import { api } from "@/lib/api";
 import { fireAndLog } from "@/lib/fireAndLog";
 import {
@@ -45,44 +45,41 @@ export function AutoRecapSettings() {
   };
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <div className="space-y-1">
-          <Label htmlFor="auto-recap-enabled">Recap idle sessions</Label>
-          <p className="text-caption text-muted-foreground">
-            When a turn finishes and you haven&apos;t replied, run <code>/recap</code> once,
-            so the tab says where things stand when you come back. Each recap is a
-            short model call on the session&apos;s model.
-          </p>
-        </div>
+    <>
+      <SettingRow
+        label="Recap idle sessions"
+        help={<>Runs <code>/recap</code> once when a turn ends and you haven&apos;t replied. One short call on the session&apos;s model.</>}
+      >
         <Switch
-          id="auto-recap-enabled"
+          aria-label="Recap idle sessions"
           checked={enabled}
           onCheckedChange={fireAndLog('auto-recap-settings:checked-change', (checked: boolean) => {
             setEnabled(checked);
             void track(api.saveSetting(AUTO_RECAP_ENABLED_KEY, checked ? 'true' : 'false'));
           })}
         />
-      </div>
-      <div className="flex items-center justify-between gap-3">
-        <Label htmlFor="auto-recap-minutes" className="text-body-small">
-          Minutes before the recap
-        </Label>
-        <Input
-          id="auto-recap-minutes"
-          type="number"
-          min={1}
-          step={1}
-          className="w-32"
-          disabled={!enabled}
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onBlur={commitMinutes}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") e.currentTarget.blur();
-          }}
-        />
-      </div>
-    </div>
+      </SettingRow>
+      <SettingGroup>
+        <SettingRow sub label="Wait before recap" htmlFor="auto-recap-minutes">
+          <div className="flex items-center gap-2">
+            <Input
+              id="auto-recap-minutes"
+              type="number"
+              min={1}
+              step={1}
+              className="h-8 w-24 font-mono text-xs"
+              disabled={!enabled}
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onBlur={commitMinutes}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") e.currentTarget.blur();
+              }}
+            />
+            <span className="text-xs text-muted-foreground">minutes</span>
+          </div>
+        </SettingRow>
+      </SettingGroup>
+    </>
   );
 }

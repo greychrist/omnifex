@@ -7,7 +7,7 @@ import { Popover } from '@/components/ui/popover';
 import { POPOVER_SECTION } from '@/components/ui/popover-list';
 import { ReadoutLabel } from '@/components/ui/readout-label';
 import { Switch } from '@/components/ui/switch';
-import { platform } from '@/lib/platform';
+import { openSignInLink } from '@/lib/signInBrowser';
 import { remoteControlLabel, remoteControlReason, type RemoteControlState } from '@/lib/remoteControl';
 import { cn } from '@/lib/utils';
 
@@ -28,6 +28,8 @@ export interface RemoteControlStatusItemProps {
   title: string | null;
   /** A rename with the same title: claude.ai keeps its title on a reconnect, and only a rename reaches it. */
   onSendTitle: (title: string) => Promise<boolean>;
+  /** The session's account: claude.ai must open in the browser signed in to it. */
+  configDir: string | null;
 }
 
 type SendState = 'idle' | 'sending' | 'sent' | 'failed';
@@ -39,6 +41,7 @@ export function RemoteControlStatusItem({
   onToggle,
   title,
   onSendTitle,
+  configDir,
 }: RemoteControlStatusItemProps): React.JSX.Element {
   const [open, setOpen] = React.useState(false);
   const [send, setSend] = React.useState<SendState>('idle');
@@ -123,7 +126,7 @@ export function RemoteControlStatusItem({
                 variant="outline"
                 size="sm"
                 className="h-6 px-2 text-[11px]"
-                onClick={() => { void platform.openExternal(url).catch(() => {}); }}
+                onClick={() => { void openSignInLink(url, configDir).catch(() => {}); }}
               >
                 Open
               </Button>

@@ -266,8 +266,8 @@ describe('AccountStatusItem', () => {
 
     it('shows the dollars spent on a cost-based account', () => {
       render(<AccountStatusItem {...base} hasCost usage={{ ...usage, sessionCost: cost(1.234) }} />);
-      expect(screen.getByTestId('account-item-usage').textContent).toBe('1.23');
-      expect(usageButton().querySelector('svg.lucide-dollar-sign')).toBeTruthy();
+      expect(screen.getByTestId('account-item-usage').textContent).toBe('$1.23');
+      expect(usageButton().querySelector('svg.lucide-dollar-sign')).toBeNull();
       expect(usageButton().querySelector('svg.lucide-clock')).toBeNull();
       expect(screen.queryByTestId('account-item-usage-week')).toBeNull();
     });

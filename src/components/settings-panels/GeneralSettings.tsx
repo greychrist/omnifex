@@ -1,12 +1,8 @@
 import React, { useState, useEffect } from "react";
-import {
-  Check,
-  Volume2,
-} from "lucide-react";
-import { Label } from "@/components/ui/label";
+import { Volume2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { Card } from "@/components/ui/card";
+import { SettingGroup, SettingRow, SettingsCard } from "@/components/ui/settings-card";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -21,10 +17,10 @@ import {
   CLI_AUTO_UPDATE_SETTING_KEY,
   type ClaudeInstallation,
 } from "@/lib/api";
-import { cn } from "@/lib/utils";
 import { AutoRecapSettings } from "./AutoRecapSettings";
 import { ClaudeVersionSelector } from "@/components/ClaudeVersionSelector";
 import { useTheme } from "@/hooks";
+import type { ThemeMode } from "@/contexts/ThemeContext";
 import { useAppFont } from "@/contexts/AppFontContext";
 import { useAutoScroll } from "@/contexts/AutoScrollContext";
 import { useSessionGauges } from "@/contexts/SessionGaugesContext";
@@ -41,6 +37,7 @@ import type { ViewMode } from "@/lib/messageRenderingConfig";
 import { TabIndicatorsEditor } from "./TabIndicatorsEditor";
 import { TabDensityControl } from "./TabDensityControl";
 import { TabMaxWidthControl } from "./TabMaxWidthControl";
+import { Segmented } from "./appearance/Segmented";
 import { useSaveStatus } from "./saveStatus";
 import { fireAndLog, logAndForget } from "@/lib/fireAndLog";
 import {
@@ -54,14 +51,10 @@ import {
   type NotificationSoundId,
 } from "@/lib/notificationSounds";
 
-function SettingsSection({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="space-y-4">
-      <h4 className="text-caption font-semibold uppercase tracking-wide text-muted-foreground">{title}</h4>
-      {children}
-    </section>
-  );
-}
+const THEMES: { value: ThemeMode; label: string }[] = [
+  { value: "gray", label: "Gray" },
+  { value: "light", label: "Light" },
+];
 
 const CHAT_FORMATS: { value: ViewMode; label: string }[] = [
   { value: "standard", label: "Standard" },
@@ -192,542 +185,353 @@ export const GeneralSettings: React.FC = () => {
     }
   };
 
+  const numberInput = "h-8 w-24 font-mono text-xs";
+  const blurOnEnter = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter") e.currentTarget.blur();
+  };
+
+  const soundRow = (
+    kind: 'success' | 'error',
+    label: string,
+    value: NotificationSoundId,
+    fallback: NotificationSoundId,
+    setValue: (next: NotificationSoundId) => void,
+  ) => (
+    <SettingRow sub label={label} htmlFor={`notif-sound-${kind}`}>
+      <div className="flex items-center gap-1.5">
+        <Select
+          value={value}
+          onValueChange={fireAndLog('general-settings:value-change', (v) => {
+            const next = normalizeNotificationSoundId(v, fallback);
+            setValue(next);
+            void saveSound(kind, next);
+          })}
+        >
+          <SelectTrigger id={`notif-sound-${kind}`} className="h-8 w-48">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {NOTIFICATION_SOUND_CHOICES.map((c) => (
+              <SelectItem key={c.id} value={c.id}>
+                {c.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="h-8 w-8 p-0"
+          disabled={value === 'none'}
+          onClick={fireAndLog('general-settings:click', () => api.previewNotificationSound(value))}
+          title="Play test sound"
+          aria-label={`Play ${kind}`}
+        >
+          <Volume2 className="h-4 w-4" />
+        </Button>
+      </div>
+    </SettingRow>
+  );
+
   return (
-    <Card className="p-6 space-y-6">
-      <div>
-        <h3 className="text-heading-4 mb-4">General Settings</h3>
+    <div className="flex flex-wrap items-start gap-4">
+      <div className="flex min-w-0 flex-[1_1_460px] flex-col gap-4">
+        <SettingsCard title="Appearance">
+          <SettingRow label="Theme">
+            <Segmented
+              label="Theme"
+              value={theme}
+              options={THEMES}
+              onChange={(next) => { void track(setTheme(next)); }}
+            />
+          </SettingRow>
+          <SettingRow
+            label="App font"
+            htmlFor="app-font"
+            help="Sidebar, settings, dialogs and the project list. Chat text has its own font under Chats."
+          >
+            <Select
+              value={appFont}
+              onValueChange={(v) => { void track(setAppFont(v)); }}
+              disabled={appFontLoading}
+            >
+              <SelectTrigger id="app-font" className="h-8 w-48">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {APP_FONT_CHOICES.map((t) => (
+                  <SelectItem key={t.id} value={t.id}>
+                    <span style={{ fontFamily: t.cssFamily }}>{t.label}</span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </SettingRow>
+          <SettingRow
+            label="Default chat view"
+            help="The view a new session opens in. Each session can still switch."
+          >
+            <Segmented
+              label="Default chat view"
+              value={config.defaultViewMode}
+              options={CHAT_FORMATS}
+              onChange={(defaultViewMode) => { void track(setConfig({ ...config, defaultViewMode })); }}
+            />
+          </SettingRow>
+        </SettingsCard>
 
-        <div className="space-y-6">
-          <SettingsSection title="Appearance">
-            <div className="flex items-center justify-between">
-              <div>
-                <Label>Theme</Label>
-                <p className="text-caption text-muted-foreground mt-1">
-                  Choose your preferred color theme
-                </p>
-              </div>
-              <div className="flex items-center gap-1 p-1 bg-muted/30 rounded-lg">
-                <button
-                  onClick={() => { void track(setTheme('gray')); }}
-                  className={cn(
-                    "flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-all",
-                    theme === 'gray'
-                      ? "bg-background shadow-sm"
-                      : "hover:bg-background/50"
-                  )}
-                >
-                  {theme === 'gray' && <Check className="h-3 w-3" />}
-                  Gray
-                </button>
-                <button
-                  onClick={() => { void track(setTheme('light')); }}
-                  className={cn(
-                    "flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-all",
-                    theme === 'light'
-                      ? "bg-background shadow-sm"
-                      : "hover:bg-background/50"
-                  )}
-                >
-                  {theme === 'light' && <Check className="h-3 w-3" />}
-                  Light
-                </button>
-              </div>
+        <SettingsCard title="Tabs">
+          <SettingRow label="Remember open tabs" help="Restore your tabs when the app restarts.">
+            <Switch
+              aria-label="Remember open tabs"
+              checked={tabPersistenceEnabled}
+              onCheckedChange={(checked) => {
+                setTabPersistenceEnabled(checked);
+                void track(() => { TabPersistenceService.setEnabled(checked); });
+              }}
+            />
+          </SettingRow>
+          <SettingRow label="Welcome intro" help="A brief animation when the app launches.">
+            <Switch
+              aria-label="Show welcome intro on startup"
+              checked={startupIntroEnabled}
+              onCheckedChange={(checked) => {
+                setStartupIntroEnabled(checked);
+                void track(api.saveSetting('startup_intro_enabled', checked ? 'true' : 'false'));
+              }}
+            />
+          </SettingRow>
+          <SettingRow label="Tab strip" help="Compact is one line; the session name moves to the tooltip.">
+            <TabDensityControl
+              density={config.tabs.density}
+              onChange={(density) => { void track(setConfig({ ...config, tabs: { ...config.tabs, density } })); }}
+            />
+          </SettingRow>
+          <SettingRow label="Max tab width" help="Tabs grow to fit their names up to this width.">
+            <TabMaxWidthControl
+              maxWidth={config.tabs.maxWidth}
+              onChange={(maxWidth) => { void track(setConfig({ ...config, tabs: { ...config.tabs, maxWidth } })); }}
+            />
+          </SettingRow>
+        </SettingsCard>
+
+        <SettingsCard title="Tab status indicators" description="The glyph in each tab. They always flash.">
+          <TabIndicatorsEditor
+            indicators={config.tabIndicators}
+            onChange={(next) => { void track(setConfig({ ...config, tabIndicators: next })); }}
+          />
+        </SettingsCard>
+      </div>
+
+      <div className="flex min-w-0 flex-[1_1_460px] flex-col gap-4">
+        <SettingsCard title="Chat">
+          <SettingRow
+            label="Auto-scroll"
+            htmlFor="autoscroll-follow"
+            help="Follows new messages while you are this close to the bottom."
+          >
+            <div className="flex items-center gap-2">
+              <Input
+                id="autoscroll-follow"
+                type="number"
+                min={0}
+                step={50}
+                className={numberInput}
+                value={followDraft}
+                onChange={(e) => setFollowDraft(e.target.value)}
+                onBlur={() => commitFollowPx(Number.parseInt(followDraft, 10) || 0)}
+                onKeyDown={blurOnEnter}
+              />
+              <span className="text-xs text-muted-foreground">px from the bottom</span>
             </div>
+          </SettingRow>
+          <AutoRecapSettings />
+        </SettingsCard>
 
-            <div className="flex items-center justify-between">
-              <div>
-                <Label>App font</Label>
-                <p className="text-caption text-muted-foreground mt-1">
-                  Global UI typeface — sidebar, settings, dialogs, project list
-                </p>
-              </div>
-              <div className="w-48">
-                <Select
-                  value={appFont}
-                  onValueChange={(v) => { void track(setAppFont(v)); }}
-                  disabled={appFontLoading}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {APP_FONT_CHOICES.map((t) => (
-                      <SelectItem key={t.id} value={t.id}>
-                        <span style={{ fontFamily: t.cssFamily }}>{t.label}</span>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
+        <SettingsCard title="Notifications">
+          <SettingRow label="Sounds">
+            <span className="text-xs text-muted-foreground">
+              Played when a task finishes. Changing one previews it.
+            </span>
+          </SettingRow>
+          <SettingGroup>
+            {soundRow('success', 'Success', successSound, DEFAULT_SUCCESS_SOUND, setSuccessSound)}
+            {soundRow('error', 'Error', errorSound, DEFAULT_ERROR_SOUND, setErrorSound)}
+          </SettingGroup>
+          <SettingRow
+            label="Mod notifications"
+            help="Lets mods raise macOS notifications. Off drops new ones."
+          >
+            <Switch
+              aria-label="Notifications from mods"
+              checked={modNotifications}
+              onCheckedChange={(checked) => {
+                setModNotifications(checked);
+                void track(api.saveSetting(MOD_NOTIFICATIONS_SETTING_KEY, checked ? 'true' : 'false'));
+              }}
+            />
+          </SettingRow>
+        </SettingsCard>
 
-            <div className="flex items-center justify-between">
-              <div>
-                <Label>Default chat view</Label>
-                <p className="text-caption text-muted-foreground mt-1">
-                  The view a new session opens in. Each session can still switch its own.
-                </p>
-              </div>
-              <div
-                role="radiogroup"
-                aria-label="Default chat view"
-                className="flex items-center gap-1 p-1 bg-muted/30 rounded-lg"
-              >
-                {CHAT_FORMATS.map((f) => {
-                  const checked = config.defaultViewMode === f.value;
-                  return (
-                    <button
-                      key={f.value}
-                      type="button"
-                      role="radio"
-                      aria-checked={checked}
-                      onClick={() => { void track(setConfig({ ...config, defaultViewMode: f.value })); }}
-                      className={cn(
-                        "flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-all",
-                        checked ? "bg-background shadow-sm" : "hover:bg-background/50",
-                      )}
-                    >
-                      {checked && <Check className="h-3 w-3" />}
-                      {f.label}
-                    </button>
-                  );
+        <SettingsCard title="Context & cache">
+          <SettingRow
+            label="Context budget"
+            help={<>Meter turns amber at 80% of the budget; a <code>/compact</code> prompt appears at 100%.</>}
+          >
+            <Switch
+              aria-label="Warn when context fills up"
+              checked={contextPressure.enabled}
+              onCheckedChange={fireAndLog('general-settings:checked-change', (checked) => {
+                void track(setContextPressure({ ...contextPressure, enabled: checked }));
+              })}
+            />
+          </SettingRow>
+          <SettingGroup>
+            <SettingRow sub label="Measured in" htmlFor="context-pressure-mode">
+              <Select
+                value={contextPressure.mode}
+                disabled={!contextPressure.enabled}
+                onValueChange={fireAndLog('general-settings:value-change', (v) => {
+                  const mode = v === 'percent' ? 'percent' : 'tokens';
+                  // Swap in that mode's default: the old number means nothing in the new unit.
+                  void track(setContextPressure({
+                    ...contextPressure,
+                    mode,
+                    value: defaultValueForMode(mode),
+                  }));
                 })}
-              </div>
-            </div>
-          </SettingsSection>
-
-          <div className="border-t border-border" />
-          <SettingsSection title="Tabs">
-            <div className="flex items-center justify-between">
-              <div className="space-y-1">
-                <Label htmlFor="tab-persistence">Remember Open Tabs</Label>
-                <p className="text-caption text-muted-foreground">
-                  Restore your tabs when you restart the app
-                </p>
-              </div>
-              <Switch
-                id="tab-persistence"
-                checked={tabPersistenceEnabled}
-                onCheckedChange={(checked) => {
-                  setTabPersistenceEnabled(checked);
-                  void track(() => { TabPersistenceService.setEnabled(checked); });
-                }}
-              />
-            </div>
-
-            <div className="flex items-center justify-between">
-              <div className="space-y-1">
-                <Label htmlFor="startup-intro">Show Welcome Intro on Startup</Label>
-                <p className="text-caption text-muted-foreground">
-                  Display a brief welcome animation when the app launches
-                </p>
-              </div>
-              <Switch
-                id="startup-intro"
-                checked={startupIntroEnabled}
-                onCheckedChange={(checked) => {
-                  setStartupIntroEnabled(checked);
-                  void track(api.saveSetting('startup_intro_enabled', checked ? 'true' : 'false'));
-                }}
-              />
-            </div>
-
-            <div className="flex items-center justify-between">
-              <div>
-                <Label>Tab strip</Label>
-                <p className="text-caption text-muted-foreground mt-1">
-                  Expanded puts the session name under the project name. Compact is
-                  a single line — the session name moves to the hover tooltip.
-                </p>
-              </div>
-              <TabDensityControl
-                density={config.tabs.density}
-                onChange={(density) => { void track(setConfig({ ...config, tabs: { ...config.tabs, density } })); }}
-              />
-            </div>
-
-            <div className="flex items-center justify-between">
-              <div>
-                <Label>Max tab width</Label>
-                <p className="text-caption text-muted-foreground mt-1">
-                  Tabs size to their names up to this width, then truncate with an
-                  ellipsis.
-                </p>
-              </div>
-              <TabMaxWidthControl
-                maxWidth={config.tabs.maxWidth}
-                onChange={(maxWidth) => { void track(setConfig({ ...config, tabs: { ...config.tabs, maxWidth } })); }}
-              />
-            </div>
-
-            <div className="space-y-3">
-              <TabIndicatorsEditor
-                indicators={config.tabIndicators}
-                onChange={(next) => { void track(setConfig({ ...config, tabIndicators: next })); }}
-              />
-            </div>
-          </SettingsSection>
-
-          <div className="border-t border-border" />
-          <SettingsSection title="Chat">
-            <div className="space-y-3">
-              <div>
-                <Label>Chat auto-scroll</Label>
-                <p className="text-caption text-muted-foreground mt-1">
-                  The chat follows new messages while you are within this
-                  distance of the bottom. Scroll further up and it stops; scroll
-                  back within it and it resumes. Default: 300px.
-                </p>
-              </div>
-
-              <div className="flex items-center justify-between gap-3">
-                <Label htmlFor="autoscroll-follow" className="text-body-small">
-                  Follow new messages within (px) of bottom
-                </Label>
-                <Input
-                  id="autoscroll-follow"
-                  type="number"
-                  min={0}
-                  step={50}
-                  className="w-32"
-                  value={followDraft}
-                  onChange={(e) => setFollowDraft(e.target.value)}
-                  onBlur={() => commitFollowPx(Number.parseInt(followDraft, 10) || 0)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") e.currentTarget.blur();
-                  }}
-                />
-              </div>
-            </div>
-
-            <AutoRecapSettings />
-          </SettingsSection>
-
-          <div className="border-t border-border" />
-          <SettingsSection title="Notifications">
-            <div className="space-y-3">
-              <div>
-                <Label>Notification Sounds</Label>
-                <p className="text-caption text-muted-foreground mt-1">
-                  Choose what plays when a task finishes. Changing a sound
-                  previews it; the test button replays the current choice.
-                </p>
-              </div>
-
-              <div className="flex items-center justify-between gap-3">
-                <Label htmlFor="notif-sound-success" className="text-body-small">
-                  Success sound
-                </Label>
-                <div className="flex items-center gap-2">
-                  <div className="w-48">
-                    <Select
-                      value={successSound}
-                      onValueChange={fireAndLog(
-                        'general-settings:value-change',
-                        (v) => {
-                          const next = normalizeNotificationSoundId(v, DEFAULT_SUCCESS_SOUND);
-                          setSuccessSound(next);
-                          void saveSound('success', next);
-                        },
-                      )}
-                    >
-                      <SelectTrigger id="notif-sound-success">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {NOTIFICATION_SOUND_CHOICES.map((c) => (
-                          <SelectItem key={c.id} value={c.id}>
-                            {c.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={successSound === 'none'}
-                    onClick={fireAndLog('general-settings:click', () =>
-                      api.previewNotificationSound(successSound),
-                    )}
-                    title="Play test sound"
-                    aria-label="Play test success sound"
-                  >
-                    <Volume2 className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between gap-3">
-                <Label htmlFor="notif-sound-error" className="text-body-small">
-                  Error sound
-                </Label>
-                <div className="flex items-center gap-2">
-                  <div className="w-48">
-                    <Select
-                      value={errorSound}
-                      onValueChange={fireAndLog(
-                        'general-settings:value-change',
-                        (v) => {
-                          const next = normalizeNotificationSoundId(v, DEFAULT_ERROR_SOUND);
-                          setErrorSound(next);
-                          void saveSound('error', next);
-                        },
-                      )}
-                    >
-                      <SelectTrigger id="notif-sound-error">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {NOTIFICATION_SOUND_CHOICES.map((c) => (
-                          <SelectItem key={c.id} value={c.id}>
-                            {c.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={errorSound === 'none'}
-                    onClick={fireAndLog('general-settings:click', () =>
-                      api.previewNotificationSound(errorSound),
-                    )}
-                    title="Play test sound"
-                    aria-label="Play test error sound"
-                  >
-                    <Volume2 className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between">
-              <div className="space-y-1">
-                <Label htmlFor="mod-notifications">Notifications from mods</Label>
-                <p className="text-caption text-muted-foreground">
-                  Let mods raise macOS notifications. Turning this off drops new
-                  ones; ones already scheduled still fire.
-                </p>
-              </div>
-              <Switch
-                id="mod-notifications"
-                checked={modNotifications}
-                onCheckedChange={(checked) => {
-                  setModNotifications(checked);
-                  void track(api.saveSetting(MOD_NOTIFICATIONS_SETTING_KEY, checked ? 'true' : 'false'));
-                }}
-              />
-            </div>
-          </SettingsSection>
-
-          <div className="border-t border-border" />
-          <SettingsSection title="Context & cache">
-            <div className="space-y-3">
-              <div>
-                <Label>Context budget</Label>
-                <p className="text-caption text-muted-foreground mt-1">
-                  Tints the session's context meter amber at 80% of your budget,
-                  and raises a <code>/compact</code> prompt above the composer at
-                  100%.
-                </p>
-              </div>
-
-              <div className="flex items-center justify-between">
-                <Label htmlFor="context-pressure-enabled" className="text-body-small">
-                  Warn when context fills up
-                </Label>
-                <Switch
-                  id="context-pressure-enabled"
-                  checked={contextPressure.enabled}
-                  onCheckedChange={fireAndLog('general-settings:checked-change', (checked) => {
-                    void track(setContextPressure({ ...contextPressure, enabled: checked }));
-                  })}
-                />
-              </div>
-
-              <div className="flex items-center justify-between gap-3">
-                <Label className="text-body-small">Budget measured in</Label>
-                <div className="w-48">
-                  <Select
-                    value={contextPressure.mode}
-                    disabled={!contextPressure.enabled}
-                    onValueChange={fireAndLog('general-settings:value-change', (v) => {
-                      const mode = v === 'percent' ? 'percent' : 'tokens';
-                      // Swap in that mode's default: the old number means nothing in the new unit.
-                      void track(setContextPressure({
-                        ...contextPressure,
-                        mode,
-                        value: defaultValueForMode(mode),
-                      }));
-                    })}
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="tokens">Absolute tokens</SelectItem>
-                      <SelectItem value="percent">Percent of window</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between gap-3">
-                <Label htmlFor="context-pressure-value" className="text-body-small">
-                  {contextPressure.mode === 'percent'
-                    ? 'Compact threshold (% of window)'
-                    : 'Compact threshold (tokens)'}
-                </Label>
+              >
+                <SelectTrigger id="context-pressure-mode" className="h-8 w-48">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="tokens">Absolute tokens</SelectItem>
+                  <SelectItem value="percent">Percent of window</SelectItem>
+                </SelectContent>
+              </Select>
+            </SettingRow>
+            <SettingRow sub label="Compact at" htmlFor="context-pressure-value" help={pressureExplanation}>
+              <div className="flex items-center gap-2">
                 <Input
                   id="context-pressure-value"
                   type="number"
                   min={contextPressure.mode === 'percent' ? 1 : 1000}
                   max={contextPressure.mode === 'percent' ? 100 : undefined}
                   step={contextPressure.mode === 'percent' ? 5 : 10_000}
-                  className="w-32"
+                  className={numberInput}
                   disabled={!contextPressure.enabled}
                   value={pressureDraft}
                   onChange={(e) => setPressureDraft(e.target.value)}
                   onBlur={commitPressureValue}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") e.currentTarget.blur();
-                  }}
+                  onKeyDown={blurOnEnter}
                 />
+                <span className="text-xs text-muted-foreground">
+                  {contextPressure.mode === 'percent' ? '% of window' : 'tokens'}
+                </span>
               </div>
-
-              <p className="text-caption text-muted-foreground">
-                {pressureExplanation}
-              </p>
-
-              <div className="flex items-center justify-between">
-                <div className="space-y-1">
-                  <Label htmlFor="context-jump-enabled">Track per-turn context growth</Label>
-                  <p className="text-caption text-muted-foreground">
-                    Logs what each turn added to context, in the transcript gutter
-                    and the session widget, and highlights any turn past the
-                    threshold below — usually a skill or file load. A turn-count
-                    habit can’t catch these; only a delta can.
-                  </p>
-                </div>
-                <Switch
-                  id="context-jump-enabled"
-                  checked={contextJump.enabled}
-                  onCheckedChange={fireAndLog('general-settings:checked-change', (checked) => {
-                    void track(setContextJump({ ...contextJump, enabled: checked }));
-                  })}
-                />
-              </div>
-
-              <div className="flex items-center justify-between gap-3">
-                <Label htmlFor="context-jump-tokens" className="text-body-small">
-                  Flag turns adding more than (tokens)
-                </Label>
+            </SettingRow>
+          </SettingGroup>
+          <SettingRow
+            label="Per-turn growth"
+            help="Logs what each turn added and flags turns past the threshold, usually a skill or file load."
+          >
+            <Switch
+              aria-label="Track per-turn context growth"
+              checked={contextJump.enabled}
+              onCheckedChange={fireAndLog('general-settings:checked-change', (checked) => {
+                void track(setContextJump({ ...contextJump, enabled: checked }));
+              })}
+            />
+          </SettingRow>
+          <SettingGroup>
+            <SettingRow sub label="Flag above" htmlFor="context-jump-tokens">
+              <div className="flex items-center gap-2">
                 <Input
                   id="context-jump-tokens"
                   type="number"
                   min={1000}
                   step={10_000}
-                  className="w-32"
+                  className={numberInput}
                   disabled={!contextJump.enabled}
                   value={jumpDraft}
                   onChange={(e) => setJumpDraft(e.target.value)}
                   onBlur={commitJumpTokens}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") e.currentTarget.blur();
-                  }}
+                  onKeyDown={blurOnEnter}
                 />
+                <span className="text-xs text-muted-foreground">tokens</span>
               </div>
+            </SettingRow>
+          </SettingGroup>
+          <SettingRow
+            label="Cache countdown"
+            help="Time left on the prompt cache, under the context gauge. TTL comes from the CLI’s last turn."
+          >
+            <Switch
+              aria-label="Prompt cache countdown"
+              checked={cacheTimerEnabled}
+              onCheckedChange={fireAndLog('general-settings:checked-change', (checked) => {
+                void track(setCacheTimerEnabled(checked));
+              })}
+            />
+          </SettingRow>
+        </SettingsCard>
 
-              <div className="flex items-center justify-between">
-                <div className="space-y-1">
-                  <Label htmlFor="cache-timer-enabled">Prompt cache countdown</Label>
-                  <p className="text-caption text-muted-foreground">
-                    Shows how long the prompt cache has left under the context
-                    gauge, and flags the tab as it runs out. The cache TTL is read
-                    from what the CLI actually reported on the last turn.
-                  </p>
-                </div>
-                <Switch
-                  id="cache-timer-enabled"
-                  checked={cacheTimerEnabled}
-                  onCheckedChange={fireAndLog('general-settings:checked-change', (checked) => {
-                    void track(setCacheTimerEnabled(checked));
-                  })}
-                />
-              </div>
-            </div>
-          </SettingsSection>
-
-          <div className="border-t border-border" />
-          <SettingsSection title="Claude Code">
-            <div className="space-y-3">
-              <ClaudeVersionSelector
-                selectedPath={currentBinaryPath}
-                onSelect={selectClaudeInstallation}
-                simplified={true}
-                // Saved on pick, so never auto-pick: a late auto-pick overwrote the saved path.
-                autoSelect={false}
+        <SettingsCard title="Claude Code">
+          <SettingRow label="Installation" htmlFor="claude-installation">
+            <ClaudeVersionSelector
+              selectedPath={currentBinaryPath}
+              onSelect={selectClaudeInstallation}
+              simplified={true}
+              triggerId="claude-installation"
+              // Saved on pick, so never auto-pick: a late auto-pick overwrote the saved path.
+              autoSelect={false}
+            />
+          </SettingRow>
+          {/* Off by default: it mutates a toolchain OmniFex doesn't own. */}
+          <SettingRow
+            label="Auto-update on launch"
+            help={<>Runs <code>claude update</code> at startup. The CLI only updates itself in a terminal.</>}
+          >
+            <Switch
+              aria-label="Auto-update Claude Code on launch"
+              checked={cliAutoUpdate}
+              onCheckedChange={fireAndLog('general-settings:checked-change', (checked) => {
+                setCliAutoUpdate(checked);
+                void track(api.saveSetting(CLI_AUTO_UPDATE_SETTING_KEY, checked ? 'true' : 'false'));
+              })}
+            />
+          </SettingRow>
+          <SettingRow
+            label="OmniFex checkout"
+            htmlFor="cli-review-repo-dir"
+            help="Where the changelog review runs from the Updates popover."
+          >
+            <div className="flex items-center gap-2">
+              <Input
+                id="cli-review-repo-dir"
+                placeholder="Auto-detect"
+                className="h-8 font-mono text-xs"
+                value={cliReviewRepoDir}
+                onChange={(e) => { setCliReviewRepoDir(e.target.value); }}
+                onBlur={fireAndLog('general-settings:blur', () =>
+                  saveCliReviewRepoDir(cliReviewRepoDir.trim()),
+                )}
+                onKeyDown={blurOnEnter}
               />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-8 shrink-0"
+                onClick={fireAndLog('general-settings:click', browseForCliReviewRepoDir)}
+              >
+                Browse…
+              </Button>
             </div>
-
-            {/* Off by default: it mutates a toolchain OmniFex doesn't own. */}
-            <div className="flex items-center justify-between gap-4">
-              <div>
-                <Label htmlFor="cli-auto-update">Auto-update Claude Code on launch</Label>
-                <p className="text-caption text-muted-foreground mt-1">
-                  Run <code>claude update</code> at startup when a newer release is
-                  available. The CLI only self-updates when launched in a terminal,
-                  so OmniFex-only use otherwise falls behind.
-                </p>
-              </div>
-              <Switch
-                id="cli-auto-update"
-                checked={cliAutoUpdate}
-                onCheckedChange={fireAndLog('general-settings:checked-change', (checked) => {
-                  setCliAutoUpdate(checked);
-                  void track(api.saveSetting(CLI_AUTO_UPDATE_SETTING_KEY, checked ? 'true' : 'false'));
-                })}
-              />
-            </div>
-
-            <div className="space-y-3">
-              <div>
-                <Label htmlFor="cli-review-repo-dir">OmniFex checkout</Label>
-                <p className="text-caption text-muted-foreground mt-1">
-                  Where to run the Claude Code changelog review when you click the
-                  drift warning in the Updates popover. Leave blank to auto-detect.
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <Input
-                  id="cli-review-repo-dir"
-                  placeholder="Auto-detect"
-                  value={cliReviewRepoDir}
-                  onChange={(e) => { setCliReviewRepoDir(e.target.value); }}
-                  onBlur={fireAndLog('general-settings:blur', () =>
-                    saveCliReviewRepoDir(cliReviewRepoDir.trim()),
-                  )}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') e.currentTarget.blur();
-                  }}
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={fireAndLog('general-settings:click', browseForCliReviewRepoDir)}
-                >
-                  Browse…
-                </Button>
-              </div>
-            </div>
-          </SettingsSection>
-        </div>
+          </SettingRow>
+        </SettingsCard>
       </div>
-    </Card>
+    </div>
   );
 };

@@ -209,3 +209,73 @@ describe('Messages — User prompt kind', () => {
     expect(within(editor).queryByRole('switch', { name: 'Show in Standard' })).toBeNull();
   });
 });
+
+describe('Chats toolbar', () => {
+  const ACTIONS = ['Export JSON', 'Import JSON', 'Save as my default', 'Reset to my default', 'Reset to factory'];
+
+  it('puts the view switch and every action above the content, on both tabs', () => {
+    renderSettings();
+    const toolbar = screen.getByRole('toolbar', { name: 'Chats actions' });
+    expect(within(toolbar).getAllByRole('button').map((b) => b.textContent)).toEqual(ACTIONS);
+    expect(toolbar.compareDocumentPosition(screen.getByRole('region', { name: 'Work timeline' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Messages' }).compareDocumentPosition(toolbar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: 'Turn preview' }));
+    expect(within(screen.getByRole('toolbar', { name: 'Chats actions' })).getAllByRole('button')).toHaveLength(ACTIONS.length);
+    expect(screen.getAllByRole('button', { name: 'Export JSON' })).toHaveLength(1);
+  });
+
+  it('keeps Reset to my default disabled until a default is saved', async () => {
+    renderSettings();
+    const reset = screen.getByRole('button', { name: 'Reset to my default' });
+    expect(reset).toBeDisabled();
+    expect(reset).toHaveAttribute('title', 'No personal default saved yet');
+    fireEvent.click(screen.getByRole('button', { name: 'Save as my default' }));
+    await waitFor(() => { expect(reset).not.toBeDisabled(); });
+    expect(reset).toHaveAttribute('title', 'Reset to your saved default');
+  });
+
+  it('asks before resetting to factory', () => {
+    const setToast = vi.fn();
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    render(
+      <MessageRenderingProvider>
+        <AppearanceSettings setToast={setToast} />
+      </MessageRenderingProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Reset to factory' }));
+    expect(confirm).toHaveBeenCalled();
+    expect(setToast).not.toHaveBeenCalled();
+    confirm.mockReturnValue(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Reset to factory' }));
+    expect(setToast).toHaveBeenCalledWith({ message: 'Appearance settings reset to defaults', type: 'success' });
+    confirm.mockRestore();
+  });
+});
+
+describe('Steps, messages and text card', () => {
+  it('holds the tree and an editor laid out in labeled rows', () => {
+    renderSettings();
+    const card = screen.getByRole('region', { name: 'Steps, messages and text' });
+    expect(within(card).getByRole('tree', { name: 'Message kinds' })).toBeInTheDocument();
+    const editor = within(card).getByRole('region', { name: 'User settings' });
+    expect(within(within(editor).getByRole('group', { name: 'Icon' })).getByRole('button', { name: 'Icon' })).toBeInTheDocument();
+    expect(within(within(editor).getByRole('group', { name: 'Color' })).getByLabelText('User color picker')).toBeInTheDocument();
+    expect(within(within(editor).getByRole('group', { name: 'Show in Standard' })).getByRole('switch', { name: 'Show in Standard' })).toBeChecked();
+  });
+
+  it('lays the step and text editors out in rows too', () => {
+    renderSettings();
+    fireEvent.click(screen.getByRole('button', { name: 'Expand all' }));
+    fireEvent.click(within(tree()).getByText('Command'));
+    const step = screen.getByRole('region', { name: 'Command step settings' });
+    expect(within(step).getByRole('group', { name: 'Icon' })).toBeInTheDocument();
+    expect(within(step).getByRole('group', { name: 'Color' })).toBeInTheDocument();
+    fireEvent.click(within(tree()).getByText('Text'));
+    const text = screen.getByRole('region', { name: 'Text settings' });
+    expect(within(within(text).getByRole('group', { name: 'Answer font' })).getByRole('radiogroup', { name: 'Font' })).toBeInTheDocument();
+    expect(within(within(text).getByRole('group', { name: 'Answer size' })).getByRole('radiogroup', { name: 'Answer size' })).toBeInTheDocument();
+    for (const name of ['Typeface', 'Size', 'Weight']) {
+      expect(within(text).getByLabelText(name)).toHaveRole('combobox');
+    }
+  });
+});

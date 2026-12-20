@@ -49,4 +49,18 @@ describe('ClaudeVersionSelector', () => {
     expect(await screen.findByText('(2.1.280)')).toBeTruthy();
     expect(onSelect).not.toHaveBeenCalled();
   });
+
+  it('leaves the label to its caller in simplified mode and offers Reveal in Finder', async () => {
+    render(
+      <>
+        <label htmlFor="cli-pick">Installation</label>
+        <ClaudeVersionSelector selectedPath={INSTALLS[1].path} onSelect={vi.fn()} simplified autoSelect={false} triggerId="cli-pick" />
+      </>,
+    );
+    expect(await screen.findByText('(2.1.280)')).toBeTruthy();
+    expect(screen.getByLabelText('Installation').id).toBe('cli-pick');
+    expect(screen.queryByText(/Claude Installation/)).toBeNull();
+    expect(screen.getByText(INSTALLS[1].path)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Reveal in Finder' })).toBeTruthy();
+  });
 });

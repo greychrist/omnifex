@@ -4,6 +4,8 @@ import { render, cleanup, screen, fireEvent, waitFor } from '@testing-library/re
 
 const platform = vi.hoisted(() => ({ openExternal: vi.fn(async () => {}) }));
 vi.mock('@/lib/platform', () => ({ platform }));
+const signIn = vi.hoisted(() => ({ openSignInLink: vi.fn(async () => {}) }));
+vi.mock('@/lib/signInBrowser', () => signIn);
 
 import { RemoteControlStatusItem } from '@/components/RemoteControlStatusItem';
 import { REMOTE_CONTROL_OFF, type RemoteControlState } from '@/lib/remoteControl';
@@ -11,7 +13,7 @@ import { REMOTE_CONTROL_OFF, type RemoteControlState } from '@/lib/remoteControl
 const URL_1 = 'https://claude.ai/code/session_01abc';
 const ON: RemoteControlState = { wanted: true, status: 'on', sessionUrl: URL_1, errorCode: null, error: null, notices: [] };
 
-afterEach(() => { cleanup(); platform.openExternal.mockClear(); });
+afterEach(() => { cleanup(); platform.openExternal.mockClear(); signIn.openSignInLink.mockClear(); });
 
 function show(
   state: RemoteControlState,
@@ -21,6 +23,7 @@ function show(
     onToggle?: (e: boolean) => void;
     title?: string | null;
     onSendTitle?: (title: string) => Promise<boolean>;
+    configDir?: string | null;
   } = {},
 ) {
   const onToggle = over.onToggle ?? vi.fn();
@@ -33,6 +36,7 @@ function show(
       onToggle={onToggle}
       title={over.title ?? null}
       onSendTitle={onSendTitle}
+      configDir={over.configDir ?? null}
     />,
   );
   return { onToggle, onSendTitle };
@@ -96,12 +100,13 @@ describe('RemoteControlStatusItem', () => {
     expect(document.querySelector('[data-remote-needs-session]')).not.toBeNull();
   });
 
-  it('shows the claude.ai link once there is one, and opens it in the browser', () => {
-    show(ON);
+  it("shows the claude.ai link once there is one, and opens it in the account's sign-in browser", () => {
+    show(ON, { configDir: '/Users/me/.claude-personal' });
     open();
     expect(document.querySelector('[data-remote-link]')?.textContent).toContain('claude.ai/code/session_01abc');
     fireEvent.click(screen.getByRole('button', { name: 'Open' }));
-    expect(platform.openExternal).toHaveBeenCalledWith(URL_1);
+    expect(signIn.openSignInLink).toHaveBeenCalledWith(URL_1, '/Users/me/.claude-personal');
+    expect(platform.openExternal).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Copy link' })).toBeTruthy();
   });
 

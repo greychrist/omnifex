@@ -1,5 +1,4 @@
 import React from "react";
-import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -12,7 +11,7 @@ import {
 import { TYPEFACE_CATALOG, type FamilyTag, type Typeface } from "@/lib/typefaceCatalog";
 
 interface TypefacePickerProps {
-  label?: string;
+  id?: string;
   value: Typeface;
   onChange: (next: Typeface) => void;
   /** e.g. `['mono']` for the terminal: non-mono fonts break xterm's column grid. */
@@ -28,7 +27,7 @@ const GROUP_ORDER: { tag: FamilyTag; label: string }[] = [
 ];
 
 export const TypefacePicker: React.FC<TypefacePickerProps> = ({
-  label = "Font",
+  id,
   value,
   onChange,
   families,
@@ -37,10 +36,8 @@ export const TypefacePicker: React.FC<TypefacePickerProps> = ({
     ? GROUP_ORDER.filter((g) => families.includes(g.tag))
     : GROUP_ORDER;
   return (
-    <div>
-      <Label className="mb-1 block text-caption">{label}</Label>
-      <Select value={value} onValueChange={(v) => { onChange(v as Typeface); }}>
-        <SelectTrigger>
+    <Select value={value} onValueChange={(v) => { onChange(v as Typeface); }}>
+        <SelectTrigger id={id}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -60,6 +57,5 @@ export const TypefacePicker: React.FC<TypefacePickerProps> = ({
           })}
         </SelectContent>
       </Select>
-    </div>
   );
 };

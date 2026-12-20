@@ -5,7 +5,7 @@ export const TabMaxWidthControl: React.FC<{
   maxWidth: number;
   onChange: (maxWidth: number) => void;
 }> = ({ maxWidth, onChange }) => (
-  <div className="flex items-center gap-2 w-56">
+  <div className="flex w-full max-w-64 items-center gap-2">
     <input
       aria-label="Max tab width"
       type="range"

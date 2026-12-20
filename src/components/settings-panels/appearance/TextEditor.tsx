@@ -1,5 +1,5 @@
 import React from "react";
-import { Label } from "@/components/ui/label";
+import { SettingRow } from "@/components/ui/settings-card";
 import {
   Select,
   SelectContent,
@@ -19,6 +19,7 @@ import {
 import type { Typeface } from "@/lib/typefaceCatalog";
 import { TypefacePicker } from "./TypefacePicker";
 import { Segmented } from "./Segmented";
+import { EditorHeader } from "./KindEditor";
 
 interface TextEditorProps {
   typography: Typography;
@@ -52,97 +53,56 @@ const WEIGHTS: { value: FontWeight; label: string }[] = [
   { value: "black", label: "Black" },
 ];
 
-interface TextColumnProps {
-  title: string;
-  description: string;
-  style: TypographyStyle;
-  onChange: (next: TypographyStyle) => void;
-}
-
-const TextColumn: React.FC<TextColumnProps> = ({
-  title,
-  description,
-  style,
-  onChange,
-}) => (
-  <div className="space-y-3">
-    <div>
-      <Label>{title}</Label>
-      <p className="text-caption text-muted-foreground mt-1">{description}</p>
-    </div>
-    <TypefacePicker
-      value={style.typeface}
-      onChange={(next: Typeface) => { onChange({ ...style, typeface: next }); }}
-    />
-    <div>
-      <Label className="mb-1 block text-caption">Size</Label>
-      <Select
-        value={style.size}
-        onValueChange={(v) => { onChange({ ...style, size: v as FontSize }); }}
-      >
-        <SelectTrigger>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {SIZES.map((o) => (
-            <SelectItem key={o.value} value={o.value}>
-              {o.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
-    <div>
-      <Label className="mb-1 block text-caption">Weight</Label>
-      <Select
-        value={style.weight}
-        onValueChange={(v) => { onChange({ ...style, weight: v as FontWeight }); }}
-      >
-        <SelectTrigger>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {WEIGHTS.map((o) => (
-            <SelectItem key={o.value} value={o.value}>
-              {o.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
-  </div>
-);
-
-export const TextEditor: React.FC<TextEditorProps> = ({ typography, onTypography, modern, onModern }) => (
-  <section role="region" aria-label="Text settings" className="space-y-5">
-    <div>
-      <h4 className="text-sm font-medium">Text</h4>
-      <p className="text-caption text-muted-foreground mt-0.5">
-        The text the chat is set in. The App font controls the rest of the app.
-      </p>
-    </div>
-    <div className="flex flex-wrap items-center gap-6">
-      <div className="space-y-1">
-        <Label>Answer font</Label>
+export const TextEditor: React.FC<TextEditorProps> = ({ typography, onTypography, modern, onModern }) => {
+  const style = typography.content;
+  const set = (next: TypographyStyle) => { onTypography({ ...typography, content: next }); };
+  return (
+    <section role="region" aria-label="Text settings">
+      <EditorHeader label="Text" description="The text the chat is set in. The App font controls the rest of the app." />
+      <SettingRow label="Answer font">
         <Segmented label="Font" value={modern.font} options={FONT_OPTIONS} onChange={(font) => { onModern({ ...modern, font }); }} />
-      </div>
-      <div className="space-y-1">
-        <Label>Answer size</Label>
+      </SettingRow>
+      <SettingRow label="Answer size">
         <Segmented
           label="Answer size"
           value={modern.answerSize}
           options={MODERN_ANSWER_SIZES.map((s) => ({ value: s, label: `${String(s)}px` }))}
           onChange={(answerSize) => { onModern({ ...modern, answerSize }); }}
         />
-      </div>
-    </div>
-    <div className="max-w-sm">
-      <TextColumn
-        title="Chat text"
-        description="Prompts and Claude's markdown."
-        style={typography.content}
-        onChange={(next) => { onTypography({ ...typography, content: next }); }}
-      />
-    </div>
-  </section>
-);
+      </SettingRow>
+      <SettingRow label="Typeface" htmlFor="chat-text-typeface" help="Chat text: prompts and Claude's markdown.">
+        <div className="w-56 max-w-full">
+          <TypefacePicker id="chat-text-typeface" value={style.typeface} onChange={(next: Typeface) => { set({ ...style, typeface: next }); }} />
+        </div>
+      </SettingRow>
+      <SettingRow label="Size" htmlFor="chat-text-size">
+        <div className="w-56 max-w-full">
+          <Select value={style.size} onValueChange={(v) => { set({ ...style, size: v as FontSize }); }}>
+            <SelectTrigger id="chat-text-size">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {SIZES.map((o) => (
+                <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </SettingRow>
+      <SettingRow label="Weight" htmlFor="chat-text-weight">
+        <div className="w-56 max-w-full">
+          <Select value={style.weight} onValueChange={(v) => { set({ ...style, weight: v as FontWeight }); }}>
+            <SelectTrigger id="chat-text-weight">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {WEIGHTS.map((o) => (
+                <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </SettingRow>
+    </section>
+  );
+};

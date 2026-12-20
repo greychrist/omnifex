@@ -97,6 +97,15 @@ describe('Modern chain of thought — shadcn Trace steps', () => {
     expect(screen.getByRole('link', { name: /pnpm install/ })).toHaveAttribute('href', 'https://pnpm.io/cli/install');
   });
 
+  it("opens a web search's source in the browser chosen for the session's account", () => {
+    const text = 'Links: [{"title":"pnpm install","url":"https://pnpm.io/cli/install"}]';
+    render(<ChainOfThought entries={[tool('WebSearch', { query: 'pnpm' }, text)]} nodes={[]} live={false} ctx={{ ...ctx, configDir: '/Users/me/.claude-work' }} />);
+    fireEvent.click(screen.getByRole('button', { name: /Worked in/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Searched the web/ }));
+    fireEvent.click(screen.getByRole('link', { name: /pnpm install/ }));
+    expect(openSignInLink).toHaveBeenCalledWith('https://pnpm.io/cli/install', '/Users/me/.claude-work');
+  });
+
   it('opens a subagent onto its reply', () => {
     open([tool('Agent', { description: 'Review the diff' }, 'Looks good.')]);
     fireEvent.click(screen.getByRole('button', { name: /Review the diff/ }));

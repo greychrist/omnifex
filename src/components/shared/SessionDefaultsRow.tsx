@@ -14,6 +14,7 @@ import {
 } from '@/components/ControlBar';
 import { FormModelPicker } from '@/components/ModelPicker';
 import { useModelCatalog, pickModelOption } from '@/lib/modelCatalog';
+import { SettingRow } from '@/components/ui/settings-card';
 
 export interface SessionDefaultsRowProps {
   engine: AccountEngine;
@@ -24,17 +25,6 @@ export interface SessionDefaultsRowProps {
   permissionMode: string;
   setPermissionMode: (v: string) => void;
   configDir?: string;
-  direction?: 'row' | 'column';
-  className?: string;
-}
-
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex flex-col min-w-0 flex-1 gap-1">
-      <span className="text-xs text-muted-foreground">{label}</span>
-      {children}
-    </div>
-  );
 }
 
 interface DropdownProps {
@@ -47,15 +37,12 @@ interface DropdownProps {
 
 function Dropdown({ id, label, value, onChange, options }: DropdownProps) {
   return (
-    <div className="flex flex-col gap-1 min-w-0 flex-1">
-      <label htmlFor={id} className="text-xs text-muted-foreground">
-        {label}
-      </label>
+    <SettingRow label={label} htmlFor={id}>
       <select
         id={id}
         value={value}
         onChange={(e) => { onChange(e.target.value); }}
-        className="h-8 rounded-md border border-input bg-background px-2 text-sm"
+        className="h-8 w-full rounded-md border border-input bg-background px-2 text-sm"
       >
         {options.map((opt) => (
           <option key={opt.id} value={opt.id} title={opt.description}>
@@ -63,7 +50,7 @@ function Dropdown({ id, label, value, onChange, options }: DropdownProps) {
           </option>
         ))}
       </select>
-    </div>
+    </SettingRow>
   );
 }
 
@@ -76,12 +63,7 @@ export function SessionDefaultsRow({
   permissionMode,
   setPermissionMode,
   configDir,
-  direction = 'row',
-  className,
 }: SessionDefaultsRowProps) {
-  const layout = direction === 'column'
-    ? 'flex flex-col items-stretch gap-2'
-    : 'flex items-end gap-2';
   const [modelOpen, setModelOpen] = useState(false);
   const [effortOpen, setEffortOpen] = useState(false);
   const [permsOpen, setPermsOpen] = useState(false);
@@ -93,10 +75,10 @@ export function SessionDefaultsRow({
     const selectedModelData = pickModelOption(model, models);
     const selectedRawModel = modelCatalogRaw.find((m) => m.value === model);
     const wrap = (label: string, node: React.ReactNode) => (
-      <Field label={label}>{node}</Field>
+      <SettingRow label={label}>{node}</SettingRow>
     );
     return (
-      <div className={`${layout} ${className ?? ''}`}>
+      <>
         {wrap('Model', (
           <FormModelPicker
             selectedModelData={selectedModelData}
@@ -128,12 +110,12 @@ export function SessionDefaultsRow({
             variant="form"
           />
         ))}
-      </div>
+      </>
     );
   }
 
   return (
-    <div className={`${layout} ${className ?? ''}`}>
+    <>
       <Dropdown
         id="session-defaults-model"
         label="Model"
@@ -155,6 +137,6 @@ export function SessionDefaultsRow({
         onChange={setPermissionMode}
         options={PERMISSION_OPTIONS[engine]}
       />
-    </div>
+    </>
   );
 }

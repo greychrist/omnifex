@@ -565,7 +565,7 @@ import { probeBinaryVersion } from './util/exec-text';
  *      covered by Bash(cmd *). Expect more can_use_tool asks. The card
  *      takes them; buildDefaultRule invents no Bash rule. (a).
  *    - /compact no longer tells Claude to carry on and ask nothing: the
- *      post-compact mod (~/.claude-all-accounts) now sole directive. Inert.
+ *      post-compact mod (~/Repos/claude-skills/mods) now sole directive. Inert.
  *    - Mods keep routine load/reload lines out of the transcript: fewer
  *      ui_log rows (MOD_LINE_SUBTYPES). In our favor.
  *    - $N is one digit in skills/commands: OmniFex substitutes none
@@ -2923,7 +2923,7 @@ import { probeBinaryVersion } from './util/exec-text';
  *    same `Yd()` gate as `ui_panes`/`ui_log`, both of which reach us. It
  *    is absent from SYSTEM_SUBTYPES, so it would draw an orange
  *    "Unrecognized record: system" card. No mod we run calls `$.ui.place`
- *    (bundled omnifex-mod and ~/.claude-all-accounts grepped). FIXED the
+ *    (bundled omnifex-mod and ~/Repos/claude-skills/mods grepped). FIXED the
  *    same day with the ui_* pattern: SystemSubtype, SYSTEM_SUBTYPES,
  *    STREAM_BOOKKEEPING_SUBTYPES, and a default-Never kind in
  *    messageRenderingConfig. `placed` is the

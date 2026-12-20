@@ -18,14 +18,14 @@ import { MessageRenderingPreviewProvider } from "@/contexts/MessageRenderingCont
 import { ModernTranscriptItem, type ModernRowContext } from "@/components/transcript-modern/ModernTranscriptItem";
 import type { TurnFooter } from "@/lib/modernTurnFooter";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { SettingRow, SettingsCard } from "@/components/ui/settings-card";
 import { ColorField } from "./ColorField";
 
 const TIMELINE_OPTIONS: { value: TimelineOpen; label: string }[] = [
-  { value: "while-running", label: "Open while running" },
-  { value: "always", label: "Always open" },
-  { value: "never", label: "Always folded" },
+  { value: "while-running", label: "While running" },
+  { value: "always", label: "Always" },
+  { value: "never", label: "Never (folded)" },
 ];
 
 const ANSWER_STYLE_OPTIONS: { value: ModernAnswerStyle; label: string }[] = [
@@ -43,28 +43,10 @@ function PercentField({ name, label, value, builtIn, disabled = false, onChange 
   onChange: (next: number) => void;
 }) {
   const what = label.toLowerCase();
-  const id = `modern-${what}-${name.toLowerCase().replace(/\s+/g, "-")}`;
   return (
-    <div className="space-y-1">
-      <div className="flex items-center justify-between gap-2">
-        <Label htmlFor={id} className="text-caption text-muted-foreground">{label}</Label>
-        {value !== builtIn ? (
-          <button
-            type="button"
-            onClick={() => { onChange(builtIn); }}
-            className="inline-flex items-center gap-1 text-[10px] text-muted-foreground hover:text-foreground underline underline-offset-2"
-            aria-label={`Reset ${name.toLowerCase()} ${what}`}
-          >
-            <Undo2 className="h-3 w-3" />
-            Reset to {builtIn}%
-          </button>
-        ) : (
-          <span className="text-[10px] text-muted-foreground/70 italic">built-in</span>
-        )}
-      </div>
+    <div className="flex min-w-0 flex-col gap-0.5">
       <div className="flex items-center gap-2">
         <input
-          id={id}
           type="range"
           min={0}
           max={MODERN_PERCENT_MAX}
@@ -73,33 +55,47 @@ function PercentField({ name, label, value, builtIn, disabled = false, onChange 
           aria-label={`${name} ${what}`}
           disabled={disabled}
           onChange={(e) => { onChange(parseInt(e.target.value, 10)); }}
-          className="flex-1 cursor-pointer accent-foreground disabled:cursor-not-allowed disabled:opacity-50"
+          className="min-w-0 flex-1 cursor-pointer accent-foreground disabled:cursor-not-allowed disabled:opacity-50"
         />
-        <span className="font-mono text-caption text-muted-foreground w-10 text-right">{value}%</span>
+        <span className="w-9 text-right font-mono text-xs text-muted-foreground">{value}%</span>
       </div>
+      {value !== builtIn ? (
+        <button
+          type="button"
+          onClick={() => { onChange(builtIn); }}
+          className="inline-flex w-fit items-center gap-1 text-[11px] text-muted-foreground underline underline-offset-2 hover:text-foreground"
+          aria-label={`Reset ${name.toLowerCase()} ${what}`}
+        >
+          <Undo2 className="h-3 w-3" />
+          Reset to {builtIn}%
+        </button>
+      ) : (
+        <span className="text-[11px] italic text-muted-foreground/70">built-in</span>
+      )}
     </div>
   );
 }
 
-
-function ShadowField({ name, checked, disabled = false, onChange }: { name: string; checked: boolean; disabled?: boolean; onChange: (next: boolean) => void }) {
-  const id = `modern-shadow-${name.toLowerCase().replace(/\s+/g, "-")}`;
+function None() {
   return (
-    <div className="flex items-center gap-3">
-      <Switch id={id} aria-label={`${name} drop shadow`} checked={checked} disabled={disabled} onCheckedChange={onChange} />
-      <Label htmlFor={id} className="text-caption">Drop shadow</Label>
-    </div>
+    <>
+      <span aria-hidden="true" className="text-xs text-muted-foreground/60">—</span>
+      <span className="sr-only">None</span>
+    </>
   );
 }
 
-function SectionHeading({ id, children }: { id?: string; children: React.ReactNode }) {
-  return <h4 id={id} className="text-body font-semibold">{children}</h4>;
-}
+const COLOR_COLUMNS = ["User prompt", "Answer card", "Failed step"] as const;
 
-
-/** `bg-border`, not a border: the unlayered `* { border-color }` reset in styles.css beats border-color utilities. */
-function SectionRule() {
-  return <div role="separator" className="h-px w-full bg-border" />;
+function MatrixRow({ label, cells }: { label: string; cells: [React.ReactNode, React.ReactNode, React.ReactNode] }) {
+  return (
+    <tr className="border-t border-border/70 first:border-t-0">
+      <th scope="row" className="py-2 pr-2.5 text-left align-middle text-[13px] font-medium text-foreground/90">{label}</th>
+      {cells.map((cell, i) => (
+        <td key={COLOR_COLUMNS[i]} className="min-w-0 px-1.5 py-2 align-middle">{cell ?? <None />}</td>
+      ))}
+    </tr>
+  );
 }
 
 const node = (uuid: string) => ({ kind: "assistant", raw: { uuid } }) as unknown as JsonlNode;
@@ -132,31 +128,30 @@ const SAMPLE_FOOTER: TurnFooter = { ms: 252_000, steps: 4, usd: 0.38 };
 
 function RemoteNoteField({ value, onChange }: { value: string; onChange: (next: string) => void }) {
   return (
-    <div className="space-y-1">
-      <div className="flex items-center justify-between gap-2">
-        <Label htmlFor="modern-remote-note" className="text-caption text-muted-foreground">Remote prompt note</Label>
+    <SettingRow label="Remote prompt note" htmlFor="modern-remote-note" help="Shown above a prompt sent from claude.ai.">
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          id="modern-remote-note"
+          value={value}
+          placeholder={DEFAULT_REMOTE_NOTE}
+          onChange={(e) => { onChange(e.target.value); }}
+          className="h-8 w-60 max-w-full text-xs"
+        />
         {value !== DEFAULT_REMOTE_NOTE ? (
           <button
             type="button"
             onClick={() => { onChange(DEFAULT_REMOTE_NOTE); }}
-            className="inline-flex items-center gap-1 text-[10px] text-muted-foreground hover:text-foreground underline underline-offset-2"
+            className="inline-flex items-center gap-1 text-[11px] text-muted-foreground underline underline-offset-2 hover:text-foreground"
             aria-label="Reset remote prompt note"
           >
             <Undo2 className="h-3 w-3" />
             Reset to built-in
           </button>
         ) : (
-          <span className="text-[10px] text-muted-foreground/70 italic">built-in</span>
+          <span className="text-[11px] italic text-muted-foreground/70">built-in</span>
         )}
       </div>
-      <Input
-        id="modern-remote-note"
-        value={value}
-        placeholder={DEFAULT_REMOTE_NOTE}
-        onChange={(e) => { onChange(e.target.value); }}
-        className="h-8 text-xs"
-      />
-    </div>
+    </SettingRow>
   );
 }
 
@@ -165,7 +160,7 @@ const SAMPLE_ORIGIN_OPTIONS: { value: "local" | "remote"; label: string }[] = [
   { value: "remote", label: "From claude.ai" },
 ];
 
-const ModernSample: React.FC<{ config: MessageRenderingConfig }> = ({ config }) => {
+export const ModernSample: React.FC<{ config: MessageRenderingConfig }> = ({ config }) => {
   const [origin, setOrigin] = React.useState<"local" | "remote">("local");
   const items = origin === "remote"
     ? SAMPLE_ITEMS.map((item) => (item.kind === "prompt" ? { ...item, remote: true } : item))
@@ -175,7 +170,7 @@ const ModernSample: React.FC<{ config: MessageRenderingConfig }> = ({ config }) 
   ) as React.CSSProperties;
   return (
     <MessageRenderingPreviewProvider config={config}>
-      <div className="space-y-2">
+      <div className="space-y-3">
       <Segmented label="Sample prompt" value={origin} options={SAMPLE_ORIGIN_OPTIONS} onChange={setOrigin} />
       <div
         role="region"
@@ -200,106 +195,123 @@ interface ModernEditorProps {
 export const ModernEditor: React.FC<ModernEditorProps> = ({ config, onChange }) => {
   const m = config.modern;
   const patch = (p: Partial<ModernStyle>) => { onChange({ ...m, ...p }); };
+  const promptOff = !m.promptColorEnabled || m.promptStyle === "line";
+  const answerOff = !m.answerCardColorEnabled || m.answerStyle === "line";
 
   return (
-    <div data-testid="modern-editor" className="space-y-6">
-      <div>
-        <h3 className="text-heading-4">Modern</h3>
-        <p className="text-caption text-muted-foreground mt-1">
-          How the Modern chat format looks. Message kinds and Turn preview style the other formats.
-        </p>
-      </div>
-
-      <ModernSample config={config} />
-
-
-      <section className="space-y-3">
-        <SectionHeading>Work timeline</SectionHeading>
-        <p className="text-caption text-muted-foreground">
-          The folding run of thoughts and tool calls between your prompt and Claude's answer.
-        </p>
-        <Segmented
-          label="Work timeline"
-          value={m.timelineOpen}
-          options={TIMELINE_OPTIONS}
-          onChange={(v) => { patch({ timelineOpen: v }); }}
-        />
-        <div className="flex items-center gap-3">
+    <div data-testid="modern-editor" className="flex flex-col gap-4">
+      <SettingsCard title="Work timeline" description="Thoughts and tool calls between prompt and answer.">
+        <SettingRow label="Open">
+          <Segmented
+            label="Work timeline open"
+            value={m.timelineOpen}
+            options={TIMELINE_OPTIONS}
+            onChange={(v) => { patch({ timelineOpen: v }); }}
+          />
+        </SettingRow>
+        <SettingRow label="Show thoughts">
           <Switch
-            id="modern-show-thoughts"
             aria-label="Show thoughts"
             checked={m.showThoughts}
             onCheckedChange={(v) => { patch({ showThoughts: v }); }}
           />
-          <Label htmlFor="modern-show-thoughts" className="text-caption">Show thoughts</Label>
+        </SettingRow>
+      </SettingsCard>
+
+      <SettingsCard title="Colors" description="Saturation, brightness and shadow apply to the Card style.">
+        <table className="w-full table-fixed border-collapse">
+          <colgroup>
+            <col className="w-[6.875rem]" />
+            <col />
+            <col />
+            <col />
+          </colgroup>
+          <thead>
+            <tr>
+              <td />
+              {COLOR_COLUMNS.map((name) => (
+                <th key={name} scope="col" className="px-1.5 pt-1 pb-1.5 text-left text-xs font-medium text-foreground">{name}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            <MatrixRow
+              label="Color"
+              cells={[
+                <ColorField
+                  key="prompt"
+                  name="User prompt"
+                  unsetLabel="built-in blue"
+                  fallback={MODERN_DEFAULT_COLORS.prompt}
+                  value={m.promptTint}
+                  onChange={(v) => { patch({ promptTint: v }); }}
+                  disabled={!m.promptColorEnabled}
+                />,
+                <ColorField
+                  key="answer"
+                  name="Answer card"
+                  unsetLabel="built-in green"
+                  fallback={MODERN_DEFAULT_COLORS.answerCard}
+                  value={m.answerCardColor}
+                  onChange={(v) => { patch({ answerCardColor: v }); }}
+                  disabled={!m.answerCardColorEnabled}
+                />,
+                <ColorField
+                  key="failed"
+                  name="Failed step"
+                  unsetLabel="theme red"
+                  fallback={MODERN_DEFAULT_COLORS.failed}
+                  value={m.failedColor}
+                  onChange={(v) => { patch({ failedColor: v }); }}
+                />,
+              ]}
+            />
+            <MatrixRow
+              label="Enabled"
+              cells={[
+                <Switch key="prompt" aria-label="User prompt color enabled" checked={m.promptColorEnabled} onCheckedChange={(v) => { patch({ promptColorEnabled: v }); }} />,
+                <Switch key="answer" aria-label="Answer card color enabled" checked={m.answerCardColorEnabled} onCheckedChange={(v) => { patch({ answerCardColorEnabled: v }); }} />,
+                null,
+              ]}
+            />
+            <MatrixRow
+              label="Style"
+              cells={[
+                <Segmented key="prompt" label="User prompt style" value={m.promptStyle} options={ANSWER_STYLE_OPTIONS} onChange={(v) => { patch({ promptStyle: v }); }} />,
+                <Segmented key="answer" label="Answer style" value={m.answerStyle} options={ANSWER_STYLE_OPTIONS} onChange={(v) => { patch({ answerStyle: v }); }} />,
+                null,
+              ]}
+            />
+            <MatrixRow
+              label="Saturation"
+              cells={[
+                <PercentField key="prompt" name="User prompt" label="Saturation" value={m.promptSaturation} builtIn={DEFAULT_MODERN.promptSaturation} disabled={promptOff} onChange={(v) => { patch({ promptSaturation: v }); }} />,
+                <PercentField key="answer" name="Answer card" label="Saturation" value={m.answerCardSaturation} builtIn={DEFAULT_MODERN.answerCardSaturation} disabled={answerOff} onChange={(v) => { patch({ answerCardSaturation: v }); }} />,
+                null,
+              ]}
+            />
+            <MatrixRow
+              label="Brightness"
+              cells={[
+                <PercentField key="prompt" name="User prompt" label="Brightness" value={m.promptBrightness} builtIn={DEFAULT_MODERN.promptBrightness} disabled={promptOff} onChange={(v) => { patch({ promptBrightness: v }); }} />,
+                <PercentField key="answer" name="Answer card" label="Brightness" value={m.answerCardBrightness} builtIn={DEFAULT_MODERN.answerCardBrightness} disabled={answerOff} onChange={(v) => { patch({ answerCardBrightness: v }); }} />,
+                null,
+              ]}
+            />
+            <MatrixRow
+              label="Drop shadow"
+              cells={[
+                <Switch key="prompt" aria-label="User prompt drop shadow" checked={m.promptShadow} disabled={promptOff} onCheckedChange={(v) => { patch({ promptShadow: v }); }} />,
+                <Switch key="answer" aria-label="Answer card drop shadow" checked={m.answerCardShadow} disabled={answerOff} onCheckedChange={(v) => { patch({ answerCardShadow: v }); }} />,
+                null,
+              ]}
+            />
+          </tbody>
+        </table>
+        <div className="border-t border-border/70">
+          <RemoteNoteField value={m.remoteNote} onChange={(v) => { patch({ remoteNote: v }); }} />
         </div>
-      </section>
-
-      <SectionRule />
-
-      <section role="region" aria-labelledby="modern-colors-heading" className="space-y-3">
-        <SectionHeading id="modern-colors-heading">Colors</SectionHeading>
-        <p className="text-caption text-muted-foreground">
-          Your prompt, the answer that ends a turn, and a failed step in the work timeline.
-        </p>
-        <div data-testid="modern-colors" className="grid grid-cols-1 gap-6 md:grid-cols-3">
-          <div className="space-y-3">
-            <ColorField
-              name="User prompt"
-              title="User prompt"
-              unsetLabel="built-in blue"
-              fallback={MODERN_DEFAULT_COLORS.prompt}
-              value={m.promptTint}
-              onChange={(v) => { patch({ promptTint: v }); }}
-              enabled={m.promptColorEnabled}
-              onEnabledChange={(v) => { patch({ promptColorEnabled: v }); }}
-            />
-            <Segmented
-              label="User prompt style"
-              value={m.promptStyle}
-              options={ANSWER_STYLE_OPTIONS}
-              onChange={(v) => { patch({ promptStyle: v }); }}
-            />
-            <PercentField name="User prompt" label="Saturation" value={m.promptSaturation} builtIn={DEFAULT_MODERN.promptSaturation} disabled={!m.promptColorEnabled || m.promptStyle === "line"} onChange={(v) => { patch({ promptSaturation: v }); }} />
-            <PercentField name="User prompt" label="Brightness" value={m.promptBrightness} builtIn={DEFAULT_MODERN.promptBrightness} disabled={!m.promptColorEnabled || m.promptStyle === "line"} onChange={(v) => { patch({ promptBrightness: v }); }} />
-            <RemoteNoteField value={m.remoteNote} onChange={(v) => { patch({ remoteNote: v }); }} />
-            <ShadowField name="User prompt" checked={m.promptShadow} disabled={!m.promptColorEnabled || m.promptStyle === "line"} onChange={(v) => { patch({ promptShadow: v }); }} />
-          </div>
-          <div className="space-y-3">
-            <ColorField
-              name="Answer card"
-              title="Answer card"
-              unsetLabel="built-in green"
-              fallback={MODERN_DEFAULT_COLORS.answerCard}
-              value={m.answerCardColor}
-              onChange={(v) => { patch({ answerCardColor: v }); }}
-              enabled={m.answerCardColorEnabled}
-              onEnabledChange={(v) => { patch({ answerCardColorEnabled: v }); }}
-            />
-            <Segmented
-              label="Answer style"
-              value={m.answerStyle}
-              options={ANSWER_STYLE_OPTIONS}
-              onChange={(v) => { patch({ answerStyle: v }); }}
-            />
-            <PercentField name="Answer card" label="Saturation" value={m.answerCardSaturation} builtIn={DEFAULT_MODERN.answerCardSaturation} disabled={!m.answerCardColorEnabled || m.answerStyle === "line"} onChange={(v) => { patch({ answerCardSaturation: v }); }} />
-            <PercentField name="Answer card" label="Brightness" value={m.answerCardBrightness} builtIn={DEFAULT_MODERN.answerCardBrightness} disabled={!m.answerCardColorEnabled || m.answerStyle === "line"} onChange={(v) => { patch({ answerCardBrightness: v }); }} />
-            <ShadowField name="Answer card" checked={m.answerCardShadow} disabled={!m.answerCardColorEnabled || m.answerStyle === "line"} onChange={(v) => { patch({ answerCardShadow: v }); }} />
-          </div>
-          <div className="space-y-3">
-            <ColorField
-              name="Failed step"
-              title="Failed step"
-              unsetLabel="theme red"
-              fallback={MODERN_DEFAULT_COLORS.failed}
-              value={m.failedColor}
-              onChange={(v) => { patch({ failedColor: v }); }}
-            />
-          </div>
-        </div>
-      </section>
-
-
+      </SettingsCard>
     </div>
   );
 };

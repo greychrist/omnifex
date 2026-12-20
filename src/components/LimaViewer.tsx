@@ -4,7 +4,7 @@ import { api, type LimaVm, type LimaDockerContainer, type LimaContainerStats, ty
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { HeaderLabel } from './HeaderLabel';
-import { SURFACE_BODY_BG, SURFACE_HEADER, SURFACE_RING } from '@/lib/surfaceStyles';
+import { SURFACE_CARD, SURFACE_HEADER } from '@/lib/surfaceStyles';
 import { fireAndLog } from "@/lib/fireAndLog";
 import { useSurfaceVisible } from '@/hooks/useSurfaceVisible';
 import { parseDockerPorts } from '@/lib/dockerPorts';
@@ -36,7 +36,7 @@ function containerPillPalette(state: string, pending: 'starting' | 'stopping' | 
   return 'text-muted-foreground bg-muted/40';
 }
 
-const CARD_SHELL = cn('rounded-md border-0 overflow-hidden', SURFACE_BODY_BG, SURFACE_RING);
+const CARD_SHELL = SURFACE_CARD;
 
 const CARD_HEADER = cn('w-full flex items-center justify-between gap-3 px-3 py-2 transition-colors text-left', SURFACE_HEADER);
 

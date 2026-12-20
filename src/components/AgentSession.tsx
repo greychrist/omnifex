@@ -90,6 +90,7 @@ import { AccountCard } from "./AccountCard";
 import { SessionCard } from "./SessionCard";
 import { SessionStatusItem } from "@/components/SessionStatusItem";
 import { RemoteControlStatusItem } from "@/components/RemoteControlStatusItem";
+import { openSignInLink } from "@/lib/signInBrowser";
 import { RemoteControlNoticeDialog } from "@/components/RemoteControlNoticeDialog";
 import { AccountStatusItem } from "@/components/AccountStatusItem";
 import { NewSessionButton } from "@/components/NewSessionButton";
@@ -2064,6 +2065,7 @@ export const AgentSession: React.FC<AgentSessionProps> = ({
                   onToggle={remoteControl.toggle}
                   title={sessionTitle}
                   onSendTitle={handleRenameSession}
+                  configDir={accountConfigDir}
                 />
               ) : undefined
             }
@@ -2454,7 +2456,7 @@ export const AgentSession: React.FC<AgentSessionProps> = ({
         {sessionStarted && <ErrorBoundary>
           <ElicitationDialog
             request={elicitationRequest}
-            openUrl={(url) => window.electronAPI.openExternal(url)}
+            openUrl={(url) => openSignInLink(url, accountConfigDir)}
             onAccept={(requestId, content) => {
               logAndForget('claude-code-session:respond-elicitation', api.respondElicitation(tabIdRef.current, 'accept', content, requestId));
               setElicitationRequest(null);
@@ -2610,13 +2612,15 @@ export const AgentSession: React.FC<AgentSessionProps> = ({
       </div>
         <AnimatePresence>
           {sideChatVisible && (
-            <SideChatPanel
-              sideChat={sideChat.sideChat}
-              askError={sideChat.askError}
-              onAsk={sideChat.ask}
-              onClose={closeSideChat}
-              focusRequest={sideChatFocus}
-            />
+            <SessionActionsProvider value={sessionActions}>
+              <SideChatPanel
+                sideChat={sideChat.sideChat}
+                askError={sideChat.askError}
+                onAsk={sideChat.ask}
+                onClose={closeSideChat}
+                focusRequest={sideChatFocus}
+              />
+            </SessionActionsProvider>
           )}
         </AnimatePresence>
       </div>

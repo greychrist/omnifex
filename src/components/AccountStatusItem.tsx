@@ -1,6 +1,6 @@
 import * as React from "react";
 import { ReadoutLabel } from '@/components/ui/readout-label';
-import { User, Clock, CalendarDays, CalendarClock, DollarSign } from "lucide-react";
+import { User, Clock, CalendarDays, CalendarClock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { RateLimitSnapshot } from "@/lib/api";
 import { useAccounts } from "@/contexts/AccountsContext";
@@ -199,9 +199,8 @@ function CostReadout({
       className={cn(USAGE_BUTTON, loading && "opacity-60")}
     >
       <UsageLabel text="cost" />
-      <DollarSign className="h-3.5 w-3.5" />
       <span data-testid="account-item-usage">
-        {cost ? `${cost.estimated ? "~" : ""}${formatCost(cost.totalUsd).slice(1)}` : "—"}
+        {cost ? `${cost.estimated ? "~" : ""}${formatCost(cost.totalUsd)}` : "—"}
       </span>
     </button>
   );

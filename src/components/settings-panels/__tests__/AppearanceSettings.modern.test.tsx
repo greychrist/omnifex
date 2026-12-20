@@ -77,7 +77,9 @@ describe('AppearanceSettings — Modern', () => {
 
   it('saves the timeline setting', async () => {
     const editor = await openModern();
-    fireEvent.click(within(editor).getByRole('radio', { name: 'Always open' }));
+    const card = within(editor).getByRole('region', { name: 'Work timeline' });
+    const row = within(card).getByRole('group', { name: 'Open' });
+    fireEvent.click(within(within(row).getByRole('radiogroup', { name: 'Work timeline open' })).getByRole('radio', { name: 'Always' }));
     await waitFor(() => { expect(savedModern().some((m) => m.timelineOpen === 'always')).toBe(true); });
   });
 
@@ -166,19 +168,32 @@ describe('AppearanceSettings — Modern', () => {
     expect(within(editor).queryByRole('slider', { name: /failed step/i })).toBeNull();
   });
 
-  it('sets the three colors on one row under a Colors heading, after Show thoughts', async () => {
+  it('lays the colors out as a matrix: a column per color, a row per setting, after Work timeline', async () => {
     const editor = await openModern();
     const section = within(editor).getByRole('region', { name: 'Colors' });
-    expect(within(section).getByText('Colors')).toBeInTheDocument();
-    const grid = within(section).getByTestId('modern-colors');
-    expect(grid.className).toMatch(/\bmd:grid-cols-3\b/);
-    expect(grid.children).toHaveLength(3);
-    const order = ['User prompt', 'Answer card', 'Failed step'];
-    order.forEach((name, i) => {
-      expect(within(grid.children[i] as HTMLElement).getByLabelText(`${name} color hex`)).toBeInTheDocument();
+    const table = within(section).getByRole('table');
+    expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['User prompt', 'Answer card', 'Failed step']);
+    expect(within(table).getAllByRole('rowheader').map((h) => h.textContent)).toEqual(
+      ['Color', 'Enabled', 'Style', 'Saturation', 'Brightness', 'Drop shadow'],
+    );
+    const cells = (rowName: string) => {
+      const row = within(table).getByRole('rowheader', { name: rowName }).closest('tr') as HTMLElement;
+      return within(row).getAllByRole('cell');
+    };
+    ['User prompt', 'Answer card', 'Failed step'].forEach((name, i) => {
+      expect(within(cells('Color')[i]).getByLabelText(`${name} color hex`)).toBeInTheDocument();
     });
-    const thoughts = within(editor).getByRole('switch', { name: 'Show thoughts' });
-    expect(thoughts.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    for (const rowName of ['Enabled', 'Style', 'Saturation', 'Brightness', 'Drop shadow']) {
+      const failed = cells(rowName)[2];
+      expect(failed).toHaveTextContent('—');
+      expect(within(failed).queryByRole('switch')).toBeNull();
+      expect(within(failed).queryByRole('slider')).toBeNull();
+      expect(within(failed).queryByRole('radiogroup')).toBeNull();
+    }
+    const note = within(section).getByRole('textbox', { name: 'Remote prompt note' });
+    expect(table.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const timeline = within(editor).getByRole('region', { name: 'Work timeline' });
+    expect(timeline.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('switches the user prompt between a card and a bar on the left, card by default', async () => {
@@ -216,18 +231,18 @@ describe('AppearanceSettings — Modern', () => {
     const editor = await openModern();
     const section = within(editor).getByRole('region', { name: 'Colors' });
     for (const name of ['User prompt', 'Failed step', 'Answer card']) {
-      expect(within(section).getByText(name, { selector: 'label' })).toBeInTheDocument();
+      expect(within(section).getByRole('columnheader', { name })).toBeInTheDocument();
       expect(within(section).queryByText(`${name} color`)).toBeNull();
     }
     expect(editor.textContent).not.toMatch(/colour/i);
   });
 
-  it('has an Enabled checkbox beside the prompt and answer card color titles, on by default', async () => {
+  it('has an Enabled switch under the prompt and answer card colors, on by default', async () => {
     const editor = await openModern();
-    for (const [name, key] of [['User prompt', 'promptColorEnabled'], ['Answer card', 'answerCardColorEnabled']] as const) {
-      const box = within(editor).getByRole('checkbox', { name: `${name} color enabled` });
-      expect(box).toBeChecked();
-      expect(box.closest('div')?.querySelector('label')?.textContent).toBe(name);
+    const enabledRow = within(editor).getByRole('rowheader', { name: 'Enabled' }).closest('tr') as HTMLElement;
+    for (const [i, name, key] of [[0, 'User prompt', 'promptColorEnabled'], [1, 'Answer card', 'answerCardColorEnabled']] as const) {
+      const box = within(within(enabledRow).getAllByRole('cell')[i]).getByRole('switch', { name: `${name} color enabled` });
+      expect(box).toHaveAttribute('aria-checked', 'true');
       fireEvent.click(box);
       await waitFor(() => { expect(savedModern().at(-1)?.[key]).toBe(false); });
       expect(within(editor).getByLabelText(`${name} color hex`)).toBeDisabled();
@@ -238,17 +253,18 @@ describe('AppearanceSettings — Modern', () => {
       expect(shadow).toBeDisabled();
       expect(shadow).toHaveAttribute('aria-checked', 'true');
     }
-    expect(within(editor).queryByRole('checkbox', { name: 'Failed step color enabled' })).toBeNull();
+    expect(within(editor).queryByRole('switch', { name: 'Failed step color enabled' })).toBeNull();
   });
 
-  it('separates the Work timeline and Colors sections with a line', async () => {
-    const editor = await openModern();
-    const seps = within(editor).getAllByRole('separator');
-    expect(seps).toHaveLength(1);
-    const thoughts = within(editor).getByRole('switch', { name: 'Show thoughts' });
-    const colors = within(editor).getByRole('region', { name: 'Colors' });
-    expect(thoughts.compareDocumentPosition(seps[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(seps[0].compareDocumentPosition(colors) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  it('stacks Work timeline, Colors and Card shape cards beside a Live preview card holding the sample', async () => {
+    await openModern();
+    const order = ['Work timeline', 'Colors', 'Card shape'].map((name) => screen.getByRole('region', { name }));
+    expect(order[0].compareDocumentPosition(order[1]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(order[1].compareDocumentPosition(order[2]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const preview = screen.getByRole('region', { name: 'Live preview' });
+    expect(within(preview).getByRole('region', { name: 'Modern sample' })).toBeInTheDocument();
+    expect(within(preview).getByRole('radiogroup', { name: 'Sample prompt' })).toBeInTheDocument();
+    for (const card of order) expect(preview.contains(card)).toBe(false);
   });
 
   it('lists every kind of step under Timeline steps', async () => {

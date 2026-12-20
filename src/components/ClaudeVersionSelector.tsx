@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Label } from "@/components/ui/label";
 import { api, type ClaudeInstallation } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { CheckCircle, FolderOpen, HardDrive, Settings, Terminal, Info } from "lucide-react";
+import { CheckCircle, FolderOpen, HardDrive, Settings, Terminal } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
 import { fireAndLog, logAndForget } from "@/lib/fireAndLog";
 
@@ -17,7 +17,9 @@ interface ClaudeVersionSelectorProps {
   showSaveButton?: boolean;
   onSave?: () => void;
   isSaving?: boolean;
+  /** Simplified mode renders no label of its own: the caller labels the trigger through this id. */
   simplified?: boolean;
+  triggerId?: string;
   /** Off in Settings: it saves on every `onSelect`, so an auto-pick is a write the user never made. */
   autoSelect?: boolean;
 }
@@ -30,6 +32,7 @@ export const ClaudeVersionSelector: React.FC<ClaudeVersionSelectorProps> = ({
   onSave,
   isSaving = false,
   simplified = false,
+  triggerId = "claude-installation",
   autoSelect = true,
 }) => {
   const [installations, setInstallations] = useState<ClaudeInstallation[]>([]);
@@ -121,11 +124,8 @@ export const ClaudeVersionSelector: React.FC<ClaudeVersionSelectorProps> = ({
   if (loading) {
     if (simplified) {
       return (
-        <div className="space-y-2">
-          <Label className="text-sm font-medium">Claude Installation</Label>
-          <div className="flex items-center justify-center py-3 border rounded-lg">
-            <Spinner className="text-primary" />
-          </div>
+        <div className="flex h-8 items-center justify-center rounded-md border">
+          <Spinner className="text-primary" />
         </div>
       );
     }
@@ -147,14 +147,11 @@ export const ClaudeVersionSelector: React.FC<ClaudeVersionSelectorProps> = ({
   if (error) {
     if (simplified) {
       return (
-        <div className="space-y-2">
-          <Label className="text-sm font-medium">Claude Installation</Label>
-          <div className="p-3 border border-destructive/50 rounded-lg bg-destructive/10">
-            <p className="text-sm text-destructive mb-2">{error}</p>
-            <Button onClick={fireAndLog('claude-version-selector:click', loadInstallations)} variant="outline" size="sm">
-              Retry
-            </Button>
-          </div>
+        <div className="rounded-md border border-destructive/50 bg-destructive/10 p-2.5">
+          <p className="mb-2 text-xs text-destructive">{error}</p>
+          <Button onClick={fireAndLog('claude-version-selector:click', loadInstallations)} variant="outline" size="sm">
+            Retry
+          </Button>
         </div>
       );
     }
@@ -179,16 +176,9 @@ export const ClaudeVersionSelector: React.FC<ClaudeVersionSelectorProps> = ({
 
   if (simplified) {
     return (
-      <div className={cn("space-y-3", className)}>
-        <div>
-          <Label htmlFor="claude-installation" className="text-sm font-medium">Claude Installation</Label>
-          <p className="text-xs text-muted-foreground">
-            Select which version of Claude to use
-          </p>
-        </div>
-        
+      <div className={cn("flex min-w-0 flex-col gap-1", className)}>
         <Select value={selectedInstallation?.path || ""} onValueChange={handleInstallationChange}>
-          <SelectTrigger id="claude-installation" className="w-full">
+          <SelectTrigger id={triggerId} className="h-8 w-full">
             <SelectValue placeholder={autoSelect ? "Choose Claude installation" : "Automatic — the best installation found"}>
               {selectedInstallation && (
                 <div className="flex items-center gap-2">
@@ -232,21 +222,17 @@ export const ClaudeVersionSelector: React.FC<ClaudeVersionSelectorProps> = ({
         </Select>
         
         {selectedInstallation && (
-          <div className="flex items-center gap-2 p-2 bg-muted/50 rounded-md">
-            <Info className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
-            <div className="text-xs text-muted-foreground flex-1 min-w-0">
-              <span className="font-medium">Path:</span> <code className="font-mono truncate">{selectedInstallation.path}</code>
-            </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-6 w-6 p-0 flex-shrink-0"
+          <p className="min-w-0 text-xs leading-relaxed text-muted-foreground">
+            Path: <code className="break-all font-mono text-[11px] text-foreground/80">{selectedInstallation.path}</code>
+            {" · "}
+            <button
+              type="button"
+              className="text-primary hover:underline"
               onClick={fireAndLog('claude-version-selector:click', () => handleRevealInFinder(selectedInstallation.path))}
-              title="Reveal in Finder"
             >
-              <FolderOpen className="h-3.5 w-3.5" />
-            </Button>
-          </div>
+              Reveal in Finder
+            </button>
+          </p>
         )}
       </div>
     );

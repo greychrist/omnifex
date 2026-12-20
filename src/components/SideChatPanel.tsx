@@ -5,10 +5,12 @@ import { Loader2, SendHorizontal } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ResizableSidePanel } from '@/components/ResizableSidePanel';
 import { cn } from '@/lib/utils';
+import { MarkdownLink } from '@/lib/markdownComponents';
 import type { SideChat, SideChatExchange } from '@/lib/sideChat';
 
 // ReactMarkdown re-renders if `remarkPlugins` is a new array each call.
 const REMARK_PLUGINS = [remarkGfm];
+const MARKDOWN_COMPONENTS = { a: MarkdownLink };
 const MAX_INPUT_HEIGHT = 160;
 
 export interface SideChatPanelProps {
@@ -145,7 +147,7 @@ function Exchange({
       <p className="whitespace-pre-wrap rounded-md bg-muted px-2 py-1.5 text-muted-foreground">{exchange.question}</p>
       {exchange.status === 'answered' && (
         <div className="prose prose-sm max-w-none dark:prose-invert">
-          <ReactMarkdown remarkPlugins={REMARK_PLUGINS}>{exchange.answer ?? ''}</ReactMarkdown>
+          <ReactMarkdown remarkPlugins={REMARK_PLUGINS} components={MARKDOWN_COMPONENTS}>{exchange.answer ?? ''}</ReactMarkdown>
         </div>
       )}
       {exchange.status === 'pending' && (

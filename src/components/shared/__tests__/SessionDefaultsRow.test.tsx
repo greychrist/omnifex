@@ -46,30 +46,18 @@ describe('SessionDefaultsRow', () => {
   });
 
   it("engine='claude' uses the stylized pickers (no plain labeled selects)", () => {
-    render(<Harness engine="claude" />);
-    expect(screen.queryByLabelText(/model/i)).toBeNull();
+    const { container } = render(<Harness engine="claude" />);
+    expect(container.querySelector('select')).toBeNull();
     expect(screen.getByText('Sonnet')).toBeTruthy();
     expect(screen.getByText('Default')).toBeTruthy();
   });
 
-  it("direction='column' stacks the fields vertically", () => {
-    const { container } = render(
-      <TooltipProvider>
-        <SessionDefaultsRow
-          engine="claude"
-          model="sonnet"
-          setModel={() => {}}
-          effort="high"
-          setEffort={() => {}}
-          permissionMode="default"
-          setPermissionMode={() => {}}
-          direction="column"
-        />
-      </TooltipProvider>,
-    );
-    const root = container.firstElementChild as HTMLElement;
-    expect(root.className).toContain('flex-col');
-    expect(root.className).toContain('items-stretch');
+  it('renders one label-column setting row per field', () => {
+    const { container } = render(<Harness engine="claude" />);
+    expect(container.querySelectorAll('[data-setting-row]')).toHaveLength(3);
+    for (const name of ['Model', 'Effort', 'Permissions']) {
+      expect(screen.getByRole('group', { name })).toBeTruthy();
+    }
   });
 
   it("engine='claude' model picker lists the fallback catalog incl. Fable 5", () => {
