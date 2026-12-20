@@ -5,6 +5,18 @@ All notable changes to OmniFex (formerly GreyChrist) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.101] — 2026-12-20
+
+### Changed
+
+- Settings panels (General, Appearance, Auto Recap, tab density, width and indicators) and the account dialog share one card layout: a muted label column, the control on the right, help text under the control.
+- Thinking, Remote Control and side-chat cards share one surface style.
+- The account status cost reads as a plain dollar figure instead of an icon plus a number.
+
+### Fixed
+
+- Links in Remote Control status, web-search sources in the transcript and side-chat answers open in the browser associated with the session's account, not the system default.
+
 ## [0.5.100] — 2026-12-19
 
 ### Changed
