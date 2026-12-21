@@ -79,6 +79,19 @@ describe('listChangedFiles', () => {
     ]);
   });
 
+  it('lists the files inside an untracked directory, never the directory itself', async () => {
+    initRepo(dir);
+    writeFileSync(join(dir, 'a.txt'), 'one\n');
+    commitAll(dir, 'initial');
+    mkdirSync(join(dir, 'images', 'nested'), { recursive: true });
+    writeFileSync(join(dir, 'images', 'one.png'), 'x');
+    writeFileSync(join(dir, 'images', 'nested', 'two.png'), 'y');
+
+    const files = await listChangedFiles(dir);
+    expect(files.map((f) => f.path).sort()).toEqual(['images/nested/two.png', 'images/one.png']);
+    expect(files.every((f) => f.status === 'untracked')).toBe(true);
+  });
+
   it('reports a staged new file as added, not untracked', async () => {
     initRepo(dir);
     writeFileSync(join(dir, 'a.txt'), 'one\n');

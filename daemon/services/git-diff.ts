@@ -200,7 +200,9 @@ export async function listChangedFiles(
   const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   if (opts.base !== undefined) return listChangedSinceBase(projectPath, opts.base, timeoutMs);
   const { stdout, error } = await run(
-    ['status', '--porcelain=v1', '-z', '--ignore-submodules=dirty'],
+    // Without -uall git collapses an untracked directory to one `dir/` entry, which the
+    // tree draws as a file and which has no diff to show.
+    ['status', '--porcelain=v1', '-z', '--untracked-files=all', '--ignore-submodules=dirty'],
     projectPath,
     timeoutMs,
   );
