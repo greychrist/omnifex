@@ -5,6 +5,17 @@ All notable changes to OmniFex (formerly GreyChrist) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.105] — 2026-12-21
+
+### Added
+
+- Type `@agent-` in the prompt box to list the session's subagents, plugin ones included, and mention one. A plain `@name` offers matching agents above the files; Enter still picks the first file when one matches.
+
+### Fixed
+
+- Opus 5.6 and Sonnet 5.6 have their own prices and names. Opus 5.6 was priced and labeled as Opus 5, and Sonnet 5.6 as Sonnet 5 with cache reads at twice their price. Costs already recorded for them are corrected on the next cost scan.
+- Projects no longer lists the folder where Claude Code saves connector downloads as a missing project.
+
 ## [0.5.104] — 2026-12-21
 
 ### Fixed
