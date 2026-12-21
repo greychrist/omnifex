@@ -5,6 +5,14 @@ All notable changes to OmniFex (formerly GreyChrist) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.103] — 2026-12-21
+
+### Changed
+
+- The Sessions badge counts the sessions that need you (an error, a permission request, a question or an unread result), not the ones that are only working. Its tooltip and the popover header say how many need you.
+- Each row in the Sessions popover shows the same attention glyph as its tab.
+- Projects: the Open column is now Launchers, with "Sessions" and "New" captions under its buttons, and Pin moves to the end of Actions.
+
 ## [0.5.102] — 2026-12-20
 
 ### Added
