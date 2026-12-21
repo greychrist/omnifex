@@ -5,6 +5,12 @@ All notable changes to OmniFex (formerly GreyChrist) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.104] — 2026-12-21
+
+### Fixed
+
+- View Changes shows a new untracked folder as a folder, with each of its files listed and diffable, instead of a single file entry with nothing to show.
+
 ## [0.5.103] — 2026-12-21
 
 ### Changed
