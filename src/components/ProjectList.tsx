@@ -258,8 +258,7 @@ export const ProjectList: React.FC<ProjectListProps> = ({
             <table className="w-full text-sm">
               <thead className="sticky top-0 bg-card z-10">
                 <tr className="text-left text-[10px] uppercase tracking-wider text-muted-foreground border-b border-border/50">
-                  <th className="w-12 px-2 py-2 font-medium">Pin</th>
-                  <th className="w-[152px] px-3 py-2 font-medium">Open</th>
+                  <th className="w-[124px] px-3 py-2 font-medium">Launchers</th>
                   <th
                     className="w-full px-3 py-2 font-medium cursor-pointer hover:text-foreground select-none"
                     onClick={() => { toggleSort('name'); }}
@@ -279,7 +278,7 @@ export const ProjectList: React.FC<ProjectListProps> = ({
                   >
                     Last activity<SortIcon k="lastActivity" />
                   </th>
-                  <th className="w-[132px] px-3 py-2 font-medium">Actions</th>
+                  <th className="w-[172px] px-3 py-2 font-medium">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -303,29 +302,6 @@ export const ProjectList: React.FC<ProjectListProps> = ({
                           "border-b-[5px] [border-bottom-style:double] [border-bottom-color:color-mix(in_oklch,var(--color-muted-foreground)_45%,transparent)]!",
                       )}
                     >
-                      <td className="px-2 py-2 align-top">
-                        {onTogglePin && (
-                          <TooltipSimple content={project.pinned ? "Unpin this project" : "Pin this project to the top"}>
-                            <Button
-                              variant="outline"
-                              size="icon"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                void onTogglePin(project, !project.pinned);
-                              }}
-                              className={cn(
-                                "h-8 w-8",
-                                project.pinned
-                                  ? "text-foreground"
-                                  : "text-muted-foreground/60",
-                              )}
-                              aria-label={project.pinned ? "Unpin this project" : "Pin this project"}
-                            >
-                              <Pin className={cn("h-3.5 w-3.5", project.pinned && "fill-current")} />
-                            </Button>
-                          </TooltipSimple>
-                        )}
-                      </td>
                       <td className="px-3 py-2 align-top">
                         <div className="flex items-center justify-end gap-1.5">
                           <TooltipSimple content="View this project's sessions">
@@ -336,11 +312,14 @@ export const ProjectList: React.FC<ProjectListProps> = ({
                                 e.stopPropagation();
                                 onProjectClick(project);
                               }}
-                              className="h-8 min-w-[3.25rem] gap-1 px-2 tabular-nums"
+                              className="h-auto min-w-[3.25rem] flex-col gap-0 px-2 py-1 tabular-nums"
                               aria-label={`Sessions (${project.sessions.length})`}
                             >
-                              <List className="h-3.5 w-3.5" />
-                              {project.sessions.length}
+                              <span className="flex items-center gap-1">
+                                <List className="h-3.5 w-3.5" />
+                                {project.sessions.length}
+                              </span>
+                              <span data-launcher-caption className="text-[9px] font-normal leading-none text-muted-foreground">Sessions</span>
                             </Button>
                           </TooltipSimple>
                           {onQuickLaunch && (
@@ -352,10 +331,11 @@ export const ProjectList: React.FC<ProjectListProps> = ({
                                   e.stopPropagation();
                                   void onQuickLaunch(project);
                                 }}
-                                className="h-8 w-8"
+                                className="h-auto min-w-[2.25rem] flex-col gap-0.5 px-2 py-1"
                                 aria-label="Launch"
                               >
                                 <Zap className="h-3.5 w-3.5" />
+                                <span data-launcher-caption className="text-[9px] font-normal leading-none text-muted-foreground">New</span>
                               </Button>
                             </TooltipSimple>
                           )}
@@ -468,6 +448,27 @@ export const ProjectList: React.FC<ProjectListProps> = ({
                                 aria-label="Delete project"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            </TooltipSimple>
+                          )}
+                          {onTogglePin && (
+                            <TooltipSimple content={project.pinned ? "Unpin this project" : "Pin this project to the top"}>
+                              <Button
+                                variant="outline"
+                                size="icon"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  void onTogglePin(project, !project.pinned);
+                                }}
+                                className={cn(
+                                  "h-8 w-8",
+                                  project.pinned
+                                    ? "text-foreground"
+                                    : "text-muted-foreground/60",
+                                )}
+                                aria-label={project.pinned ? "Unpin this project" : "Pin this project"}
+                              >
+                                <Pin className={cn("h-3.5 w-3.5", project.pinned && "fill-current")} />
                               </Button>
                             </TooltipSimple>
                           )}

@@ -11,6 +11,8 @@ import { TITLEBAR_LABEL } from '@/lib/titlebar';
 import { TooltipSimple } from '@/components/ui/tooltip-modern';
 import { resolveBranchColors } from '@/lib/branchColors';
 import { HeaderLabel } from './HeaderLabel';
+import { AttentionGlyph, type AttentionKind } from './TabStatusGlyph';
+import { tabAttention } from './TabManager';
 import {
   buildSessionRoster,
   type RosterSession,
@@ -101,12 +103,13 @@ const SessionIdRow: React.FC<{ sessionId: string }> = ({ sessionId }) => {
 
 interface TabStatusCardProps {
   summary: TabStatusSummary;
+  attention: AttentionKind | null;
   branchColor: string | null;
   branchIsTrunk: boolean;
   onClick: () => void;
 }
 
-const TabStatusCard: React.FC<TabStatusCardProps> = ({ summary, branchColor, branchIsTrunk, onClick }) => {
+const TabStatusCard: React.FC<TabStatusCardProps> = ({ summary, attention, branchColor, branchIsTrunk, onClick }) => {
   const ctx = summary.contextUsage;
   const branchStyle =
     !branchIsTrunk && branchColor
@@ -121,6 +124,7 @@ const TabStatusCard: React.FC<TabStatusCardProps> = ({ summary, branchColor, bra
         className={cn("w-full flex items-center justify-between gap-3 px-3 py-2 hover:bg-accent/40 transition-colors text-left app-no-drag", SURFACE_HEADER)}
       >
         <div className="flex items-center gap-2 min-w-0">
+          {attention && <AttentionGlyph kind={attention} />}
           {(() => {
             const useLifecycle =
               summary.status === 'not-started' ||
@@ -399,6 +403,9 @@ export const TabStatusPopover: React.FC = () => {
   });
 
   const busyCount = roster.filter((r) => r.promptStatus === 'working').length;
+  const nowMs = Date.now();
+  const attentionByTab = new Map(tabs.map((t) => [t.id, tabAttention(t, nowMs)]));
+  const attentionCount = roster.filter((r) => r.kind === 'attached' && attentionByTab.get(r.tabId)).length;
 
   const branchResolution = resolveBranchColors({
     pins: {},
@@ -449,7 +456,7 @@ export const TabStatusPopover: React.FC = () => {
   return (
     <div className="relative inline-block">
       <TooltipSimple
-        content={busyCount > 0 ? `${busyCount} working of ${roster.length}` : 'Sessions'}
+        content={attentionCount > 0 ? `${attentionCount} need${attentionCount === 1 ? 's' : ''} you` : 'Sessions'}
         side="bottom"
       >
         <button
@@ -465,9 +472,12 @@ export const TabStatusPopover: React.FC = () => {
         >
           <Atom size={16} />
           <span className={TITLEBAR_LABEL}>Sessions</span>
-          {busyCount > 0 && (
-            <span className="absolute -top-0.5 -right-0.5 inline-flex items-center justify-center min-w-[14px] h-[14px] px-1 rounded-full bg-amber-500 text-[9px] font-bold text-amber-950">
-              {busyCount}
+          {attentionCount > 0 && (
+            <span
+              data-testid="sessions-attention-count"
+              className="absolute -top-0.5 -right-0.5 inline-flex items-center justify-center min-w-[14px] h-[14px] px-1 rounded-full bg-amber-500 text-[9px] font-bold text-amber-950"
+            >
+              {attentionCount}
             </span>
           )}
         </button>
@@ -492,6 +502,7 @@ export const TabStatusPopover: React.FC = () => {
                 </div>
                 <div className="text-[10px] text-muted-foreground">
                   {roster.length} session{roster.length === 1 ? '' : 's'}
+                  {attentionCount > 0 && ` · ${attentionCount} need${attentionCount === 1 ? 's' : ''} you`}
                   {busyCount > 0 && ` · ${busyCount} busy`}
                 </div>
               </div>
@@ -518,6 +529,7 @@ export const TabStatusPopover: React.FC = () => {
                       <TabStatusCard
                         key={row.tabId}
                         summary={s}
+                        attention={attentionByTab.get(row.tabId) ?? null}
                         branchColor={s.branch ? branchResolution.colors[s.branch] ?? null : null}
                         branchIsTrunk={s.branch ? branchResolution.trunkBlack.has(s.branch) : false}
                         onClick={() => {

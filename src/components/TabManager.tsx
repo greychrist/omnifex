@@ -3,7 +3,7 @@ import { motion, AnimatePresence, Reorder } from 'framer-motion';
 import { X, Plus, MessageSquare, Folder, Server, Settings, FileText, HardDrive, List, Brain, DollarSign } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
 import { useMessageRenderingConfig } from '@/contexts/MessageRenderingContext';
-import { TabStatusGlyph } from '@/components/TabStatusGlyph';
+import { AttentionGlyph, TabStatusGlyph, type AttentionKind } from '@/components/TabStatusGlyph';
 import { AgentCountGlyph } from '@/components/AgentCountGlyph';
 export { AgentCountGlyph };
 import { AccountBadge } from './AccountBadge';
@@ -106,6 +106,19 @@ export function resolveTabStatusIndicator(
   return null;
 }
 
+const ATTENTION_KINDS: ReadonlySet<TabStatusIndicator['kind']> = new Set([
+  'error',
+  'permission',
+  'question',
+  'complete',
+]);
+
+/** What the tab's flashing glyph is asking for, or null when it needs nothing from you. */
+export function tabAttention(tab: Tab, nowMs: number): AttentionKind | null {
+  const kind = resolveTabStatusIndicator(tab, nowMs)?.kind;
+  return kind && ATTENTION_KINDS.has(kind) ? (kind as AttentionKind) : null;
+}
+
 const LIVE_WORK_KINDS: ReadonlySet<TabStatusIndicator['kind']> = new Set([
   'spinner',
   'agents',
@@ -142,17 +155,14 @@ const TabItem: React.FC<TabItemProps> = ({ tab, isActive, onClose, onClick, isDr
     const ind = config.tabIndicators;
     switch (indicator?.kind) {
       case 'error':
-        return <TabStatusGlyph style={ind.error} indicators={ind} ariaLabel="Error" />;
       case 'permission':
-        return <TabStatusGlyph style={ind.permission} indicators={ind} ariaLabel="Permission request" />;
       case 'question':
-        return <TabStatusGlyph style={ind.question} indicators={ind} ariaLabel="Question waiting" />;
+      case 'complete':
+        return <AttentionGlyph kind={indicator.kind} />;
       case 'spinner':
         return <Spinner className="size-3.5" />;
       case 'agents':
         return <AgentCountGlyph count={indicator.count} />;
-      case 'complete':
-        return <TabStatusGlyph style={ind.complete} indicators={ind} ariaLabel="Completed" />;
       case 'cacheExpiring':
         return (
           <TabStatusGlyph

@@ -202,14 +202,14 @@ describe('ProjectList — click semantics', () => {
     const cells = Array.from(
       container.querySelectorAll('tbody tr td'),
     );
-    expect(cells).toHaveLength(6);
-    for (const cell of cells.slice(3, 5)) {
+    expect(cells).toHaveLength(5);
+    for (const cell of cells.slice(2, 4)) {
       fireEvent.click(cell);
     }
     expect(onProjectClick).not.toHaveBeenCalled();
   });
 
-  it('orders the row: pin, open, name, then the actions last', () => {
+  it('orders the row: launchers, name, then the actions last', () => {
     const { container } = renderWithOne({
       onQuickLaunch: vi.fn(),
       onTogglePin: vi.fn(),
@@ -217,12 +217,11 @@ describe('ProjectList — click semantics', () => {
     });
 
     const cells = Array.from(container.querySelectorAll('tbody tr td'));
-    expect(cells[0].querySelector('[aria-label="Pin this project"]')).not.toBeNull();
-    expect(cells[0].querySelector('[data-project-name]')).toBeNull();
-    expect(cells[1].querySelector('[aria-label="Launch"]')).not.toBeNull();
-    expect(cells[1].querySelector('[aria-label="Sessions (3)"]')).not.toBeNull();
-    expect(cells[2].querySelector('[data-project-name]')?.textContent).toBe('alpha');
-    expect(cells[5].querySelector('[aria-label="Project settings"]')).not.toBeNull();
+    expect(cells[0].querySelector('[aria-label="Launch"]')).not.toBeNull();
+    expect(cells[0].querySelector('[aria-label="Sessions (3)"]')).not.toBeNull();
+    expect(cells[1].querySelector('[data-project-name]')?.textContent).toBe('alpha');
+    expect(cells[4].querySelector('[aria-label="Project settings"]')).not.toBeNull();
+    expect(cells[4].querySelector('[aria-label="Pin this project"]')).not.toBeNull();
   });
 
   it('puts settings, hide, then delete in the Actions column', () => {
@@ -236,7 +235,7 @@ describe('ProjectList — click semantics', () => {
       />,
     );
     const cells = Array.from(container.querySelectorAll('tbody tr td'));
-    const labels = Array.from(cells[5].querySelectorAll('button')).map((b) => b.getAttribute('aria-label'));
+    const labels = Array.from(cells[4].querySelectorAll('button')).map((b) => b.getAttribute('aria-label'));
     expect(labels).toEqual(['Project settings', 'Hide project', 'Delete project']);
   });
 
@@ -248,9 +247,10 @@ describe('ProjectList — click semantics', () => {
     });
 
     for (const name of ['Pin this project', 'Sessions (3)', 'Launch', 'Project settings']) {
-      const btn = screen.getByRole('button', { name });
-      expect(btn.className).toContain('border-input');
-      expect(btn.className).toContain('h-8');
+      expect(screen.getByRole('button', { name }).className).toContain('border-input');
+    }
+    for (const name of ['Pin this project', 'Project settings']) {
+      expect(screen.getByRole('button', { name }).className).toContain('h-8');
     }
   });
 
@@ -264,17 +264,17 @@ describe('ProjectList — click semantics', () => {
       sessions.compareDocumentPosition(launch) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     const cells = Array.from(container.querySelectorAll('tbody tr td'));
-    expect(cells[1].contains(sessions)).toBe(true);
-    expect(cells[1].contains(launch)).toBe(true);
+    expect(cells[0].contains(sessions)).toBe(true);
+    expect(cells[0].contains(launch)).toBe(true);
   });
 
-  it('renders Launch and Sessions as icon-only buttons', () => {
+  it('captions the launcher icons in tiny text, Sessions and New', () => {
     const { container } = renderWithOne({ onQuickLaunch: vi.fn() });
 
     const launch = screen.getByRole('button', { name: 'Launch' });
     const sessions = screen.getByRole('button', { name: 'Sessions (3)' });
-    expect(launch.textContent).not.toContain('Launch');
-    expect(sessions.textContent).not.toContain('Sessions');
+    expect(launch.querySelector('[data-launcher-caption]')?.textContent).toBe('New');
+    expect(sessions.querySelector('[data-launcher-caption]')?.textContent).toBe('Sessions');
     expect(sessions.textContent).toContain('3');
     expect(container.querySelector('svg')).not.toBeNull();
   });
@@ -284,8 +284,7 @@ describe('ProjectList — click semantics', () => {
 
     const headers = Array.from(container.querySelectorAll('thead th'));
     expect(headers.map((h) => h.textContent?.trim())).toEqual([
-      'Pin',
-      'Open',
+      'Launchers',
       'Name',
       'Account',
       'Last activity',
@@ -293,11 +292,11 @@ describe('ProjectList — click semantics', () => {
     ]);
   });
 
-  it('left-justifies the Open header', () => {
+  it('left-justifies the Launchers header', () => {
     const { container } = renderWithOne({});
 
     const actionsHeader = Array.from(container.querySelectorAll('thead th')).find(
-      (th) => th.textContent?.trim() === 'Open',
+      (th) => th.textContent?.trim() === 'Launchers',
     )!;
     expect(actionsHeader.className).not.toContain('text-right');
   });
@@ -353,7 +352,7 @@ describe('ProjectList — click semantics', () => {
   it('renders Launch and Sessions as buttons in the actions cell', () => {
     const { container } = renderWithOne({ onQuickLaunch: vi.fn() });
     const cells = Array.from(container.querySelectorAll('tbody tr td'));
-    const actions = cells[1];
+    const actions = cells[0];
 
     const launch = screen.getByRole('button', { name: 'Launch' });
     const sessions = screen.getByRole('button', { name: 'Sessions (3)' });
@@ -433,9 +432,10 @@ describe('ProjectList — name column layout', () => {
   ];
 
   it('drops the standalone Path and Sessions columns', () => {
-    render(<ProjectList projects={one()} onProjectClick={() => {}} />);
-    expect(screen.queryByText('Path')).toBeNull();
-    expect(screen.queryByText('Sessions')).toBeNull();
+    const { container } = render(<ProjectList projects={one()} onProjectClick={() => {}} />);
+    const headers = Array.from(container.querySelectorAll('thead th')).map((h) => h.textContent?.trim());
+    expect(headers).not.toContain('Path');
+    expect(headers).not.toContain('Sessions');
   });
 
   it('renders the home-relative path under the name, inside the name cell', () => {
@@ -473,17 +473,13 @@ describe('ProjectList — name column layout', () => {
     expect(nameHeader.className).toContain('w-full');
   });
 
-  it('puts the pin control in front of the project name', () => {
+  it('puts the pin control last in the Actions column', () => {
     const { container } = render(
-      <ProjectList projects={one()} onProjectClick={() => {}} onTogglePin={() => {}} />,
+      <ProjectList projects={one()} onProjectClick={() => {}} onTogglePin={() => {}} onOpenSettings={() => {}} onHide={() => {}} />,
     );
-    const nameCell = container.querySelector('tbody tr td:has([data-project-name])')!;
-    const pin = screen.getByLabelText('Pin this project');
-    expect(nameCell.contains(pin)).toBe(false);
-    expect(container.querySelectorAll('tbody tr td')[0].contains(pin)).toBe(true);
-    // DOCUMENT_POSITION_FOLLOWING === 4.
-    const name = container.querySelector('[data-project-name]')!;
-    expect(pin.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const cells = container.querySelectorAll('tbody tr td');
+    const labels = Array.from(cells[cells.length - 1].querySelectorAll('button')).map((b) => b.getAttribute('aria-label'));
+    expect(labels).toEqual(['Project settings', 'Hide project', 'Pin this project']);
   });
 
   it('shows the session count inside the Sessions button', () => {
