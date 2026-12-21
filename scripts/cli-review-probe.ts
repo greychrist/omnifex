@@ -7,6 +7,8 @@ import { spawn as nodeSpawn, type ChildProcessWithoutNullStreams } from 'node:ch
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { encodeProjectId } from '../daemon/services/project-paths';
+import { resolvePricing } from '../src/lib/pricing';
 import { UNDRAWN_STREAM_TYPES, UNDRAWN_SYSTEM_SUBTYPES, type Inventory } from './cli-review-diff';
 
 export type ProbeFrame = Record<string, unknown> & { type?: unknown; subtype?: unknown };
@@ -113,12 +115,19 @@ export function runProbe({ spawn, timeoutMs }: ProbeOptions): Promise<ProbeRun> 
 }
 
 export function spawnClaude(binary: string, model: string, configDir: string | undefined): () => Child {
-  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'cli-review-probe-'));
+  // The CLI names the project folder after the resolved path; macOS's tmpdir is a symlink.
+  const cwd = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'cli-review-probe-')));
   return () => {
     const env: NodeJS.ProcessEnv = { ...process.env, CLAUDE_CODE_ARTIFACT: '1' };
     if (configDir) env.CLAUDE_CONFIG_DIR = configDir;
     const c = nodeSpawn(binary, probeArgs(model), { cwd, env, stdio: ['pipe', 'pipe', 'pipe'] });
-    c.on('close', () => fs.rmSync(cwd, { recursive: true, force: true }));
+    c.on('close', () => {
+      fs.rmSync(cwd, { recursive: true, force: true });
+      // `--no-session-persistence` still leaves subagent metadata here, which lists as a missing project.
+      if (env.CLAUDE_CONFIG_DIR) {
+        fs.rmSync(path.join(env.CLAUDE_CONFIG_DIR, 'projects', encodeProjectId(cwd)), { recursive: true, force: true });
+      }
+    });
     return c;
   };
 }
@@ -185,6 +194,25 @@ export function analyzeProbe(frames: ProbeFrame[], inv: Inventory, handled: stri
       ? sorted([...keys].filter((k) => !before.keys.includes(k) && before.kinds.includes(k.slice(0, k.lastIndexOf('.')))))
       : [],
   };
+}
+
+/** Longest-substring matching silently prices a new version as the one before it. Null: no frame carried a catalog. */
+export function catalogModelsWithoutPriceRow(frames: ProbeFrame[]): string[] | null {
+  let ids: Set<string> | null = null;
+  for (const f of frames) {
+    const reply = (f.response as { response?: { models?: { resolvedModel?: unknown }[] } } | undefined)?.response;
+    if (!Array.isArray(reply?.models)) continue;
+    ids ??= new Set();
+    for (const m of reply.models) {
+      if (typeof m.resolvedModel === 'string') ids.add(m.resolvedModel.replace(/\[1m\]$/i, ''));
+    }
+  }
+  if (!ids) return null;
+  return [...ids].sort().flatMap((id) => {
+    const { pattern } = resolvePricing(id, new Date().toISOString().slice(0, 10)).row;
+    if (pattern === id.replace(/^claude-/, '').replace(/-\d{8}$/, '')) return [];
+    return [`${id} (${pattern ? `priced by ${pattern}` : 'no row'})`];
+  });
 }
 
 export function saveProbe(dir: string, version: string, a: ProbeAnalysis, frames: ProbeFrame[]): void {

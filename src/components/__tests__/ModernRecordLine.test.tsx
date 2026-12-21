@@ -36,16 +36,16 @@ describe('Modern record line', () => {
   });
 
   it('resolves a model accent to its Cost Report color for the theme', async () => {
-    const { SHADES } = await import('@/lib/costChartPalette');
+    const { modelColor } = await import('@/lib/costChartPalette');
     const hexToRgb = (h: string) => `rgb(${[1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(', ')})`;
     const model = { icon: 'Cpu', title: 'Model', detail: 'claude-opus-5-5', accent: { kind: 'model', model: 'claude-opus-5-5' } } as ModernLine;
     draw(model);
-    expect(screen.getByText('Model').style.color).toBe(hexToRgb(SHADES.dark.opus[0]));
+    expect(screen.getByText('Model').style.color).toBe(hexToRgb(modelColor('claude-opus-5-5', 'dark')));
     cleanup();
     document.documentElement.classList.add('theme-light');
     try {
       draw(model);
-      expect(screen.getByText('Model').style.color).toBe(hexToRgb(SHADES.light.opus[0]));
+      expect(screen.getByText('Model').style.color).toBe(hexToRgb(modelColor('claude-opus-5-5', 'light')));
     } finally {
       document.documentElement.classList.remove('theme-light');
     }

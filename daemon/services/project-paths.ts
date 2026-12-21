@@ -158,6 +158,11 @@ function cliPathHash(normalizedPath: string): string {
   return Math.abs(h).toString(36);
 }
 
+/** `encodeProjectId` never emits a dot. The CLI keeps connector downloads in a sibling, `projects/<project>.<hash>/`. */
+export function isProjectDirName(name: string): boolean {
+  return !name.includes('.');
+}
+
 /**
  * Must match the CLI: every non-alphanumeric character becomes `-`, not just slashes (resolve() step 3 relies on it).
  * Lossy, so never decode it; read the dir's transcripts instead. Lives here, not claude.ts, to avoid an import cycle with accounts.ts.

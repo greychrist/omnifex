@@ -90,6 +90,7 @@ export const SHIPPED_PRICING: ModelPricingInput[] = [
   { pattern: 'mythos', effectiveFrom: '2024-01-01', inputPerM: 10, outputPerM: 50, contextWindow: 1_000_000 },
 
   // Known gap: fast-mode cache reads are $0.40 upstream, but `cacheReadPerM` has no fast variant.
+  { pattern: 'opus-5-6', effectiveFrom: '2024-01-01', inputPerM: 4, outputPerM: 20, cacheReadPerM: 0.2, fastInputPerM: 8, fastOutputPerM: 40, label: 'Opus 5.6', contextWindow: 1_000_000 },
   { pattern: 'opus-5-5', effectiveFrom: '2024-01-01', inputPerM: 4, outputPerM: 20, cacheReadPerM: 0.2, fastInputPerM: 8, fastOutputPerM: 40, label: 'Opus 5.5', contextWindow: 1_000_000 },
   { pattern: 'opus-5', effectiveFrom: '2024-01-01', inputPerM: 5, outputPerM: 25, fastInputPerM: 10, fastOutputPerM: 50, label: 'Opus 5', contextWindow: 1_000_000 },
   { pattern: 'opus-4-8', effectiveFrom: '2024-01-01', inputPerM: 5, outputPerM: 25, fastInputPerM: 10, fastOutputPerM: 50, label: 'Opus 4.8', contextWindow: 1_000_000 },
@@ -104,6 +105,7 @@ export const SHIPPED_PRICING: ModelPricingInput[] = [
   { pattern: 'haiku', effectiveFrom: '2024-01-01', inputPerM: 0.25, outputPerM: 1.25, contextWindow: 200_000 },
 
   { pattern: 'sonnet-4-6', effectiveFrom: '2024-01-01', label: 'Sonnet 4.6' },
+  { pattern: 'sonnet-5-6', effectiveFrom: '2024-01-01', inputPerM: 2, outputPerM: 10, cacheReadPerM: 0.1, label: 'Sonnet 5.6', contextWindow: 1_000_000 },
   // Only one row per pattern is in force, so a dated row restates the label.
   { pattern: 'sonnet-5-5', effectiveFrom: '2024-01-01', label: 'Sonnet 5.5' },
   { pattern: 'sonnet-5-5', effectiveFrom: '2026-10-09', cacheReadPerM: 0.1, label: 'Sonnet 5.5' },

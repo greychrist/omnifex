@@ -794,6 +794,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
       getCliStatus: (id) => sessionsService.getCliStatus(id),
       listPermissionRules: (id) => sessionsService.listPermissionRules(id),
       getSupportedCommands: (id) => sessionsService.getSupportedCommands(id),
+      getSupportedAgents: (id) => sessionsService.getSupportedAgents(id),
       getSupportedModels: (id) => sessionsService.getSupportedModels(id),
       getMcpServerStatus: (id) => sessionsService.getMcpServerStatus(id),
       mcpAuthenticate: (id, serverName) => sessionsService.mcpAuthenticate(id, serverName),

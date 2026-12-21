@@ -5,7 +5,7 @@ import type { Database } from './database';
 import type { AccountsService } from './accounts';
 import { createProjectPinsService } from './project-pins';
 import { createHiddenProjectsService } from './hidden-projects';
-import { encodeProjectId, recoverProjectPath, recoverProjectPathAsync } from './project-paths';
+import { encodeProjectId, isProjectDirName, recoverProjectPath, recoverProjectPathAsync } from './project-paths';
 import { buildClaudeEnv } from './util/claude-env';
 import { isRequestReplayLine } from './util/request-replay';
 import { createSessionMetadataCache, createSqliteSessionMetadataStore, type SessionMetadata } from './session-metadata-cache';
@@ -385,7 +385,7 @@ export function createClaudeService(
       for (const entry of entries) {
         if (!entry.isDirectory()) continue;
         const projectId = entry.name;
-        if (isSummaryScratchProject(projectId)) continue;
+        if (!isProjectDirName(projectId) || isSummaryScratchProject(projectId)) continue;
         if (seenIds.has(projectId)) continue;
         seenIds.add(projectId);
 

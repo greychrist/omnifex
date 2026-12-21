@@ -222,6 +222,19 @@ describe('claude service', () => {
       expect(projects.find((p) => p.path === missing)?.path_exists).toBe(false);
     });
 
+    it('skips the CLI\'s connector-downloads folder, which sits beside the project\'s own', async () => {
+      const configDir = path.join(tmpDir, '.claude-connector');
+      const project = path.join(tmpDir, 'win');
+      const key = project.replace(/[^a-zA-Z0-9]/g, '-');
+      const dir = path.join(configDir, 'projects', key);
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, 's.jsonl'), JSON.stringify({ type: 'user', cwd: project }) + '\n');
+      fs.mkdirSync(path.join(configDir, 'projects', `${key}.fa950eb612b70804`, 'connector-downloads'), { recursive: true });
+      accounts.createAccount({ name: 'Test', configDir });
+
+      expect((await service.listProjects()).map((p) => p.path)).toEqual([project]);
+    });
+
     describe('directories that resolve to the same path', () => {
       const REAL = '/Users/greg/Repos/work/pi-tuitive';
 

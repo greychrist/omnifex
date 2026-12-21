@@ -967,6 +967,11 @@ export interface TabStatusSummary {
   updatedAt: number;
 }
 
+export interface SessionAgentInfo {
+  name: string;
+  description?: string;
+}
+
 export interface SessionSlashCommand {
   name: string;
   description: string;
@@ -1587,6 +1592,10 @@ export const api = {
 
   async sessionSupportedCommands(tabId: string): Promise<SessionSlashCommand[]> {
     return apiCall("session_supported_commands", { tabId });
+  },
+
+  async sessionSupportedAgents(tabId: string): Promise<SessionAgentInfo[]> {
+    return apiCall("session_supported_agents", { tabId });
   },
 
   async sessionSupportedModels(tabId: string): Promise<SessionModelInfo[]> {

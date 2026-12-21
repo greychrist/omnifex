@@ -103,6 +103,7 @@ export const INVOKE_CHANNELS: readonly string[] = [
   'session_background_task',
   'session_cli_status',
   'session_supported_commands',
+  'session_supported_agents',
   'session_supported_models',
   'list_supported_models',
   'refresh_supported_models',

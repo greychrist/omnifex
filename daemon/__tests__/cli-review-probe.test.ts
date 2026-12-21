@@ -8,9 +8,11 @@ import { loadInventory } from '../../scripts/cli-review-diff';
 import {
   PROBE_PROMPTS,
   analyzeProbe,
+  catalogModelsWithoutPriceRow,
   handledCliRequests,
   probeArgs,
   runProbe,
+  spawnClaude,
   saveProbe,
   loadProbe,
   loadProbeBaseline,
@@ -110,6 +112,50 @@ describe('analyzeProbe', () => {
     expect(after.newKinds).toEqual(['system/status']);
     expect(after.newKeys).toEqual(['system/init.fresh_key']);
     expect(after.goneKinds).toEqual([]);
+  });
+});
+
+describe('catalogModelsWithoutPriceRow', () => {
+  const reply = (...resolved: string[]): ProbeFrame => ({
+    type: 'control_response',
+    response: { subtype: 'success', request_id: 'probe-1', response: { models: resolved.map((resolvedModel) => ({ value: 'x', resolvedModel })) } },
+  });
+
+  it('names a model that only an older version\'s row or the family row matches', () => {
+    expect(catalogModelsWithoutPriceRow([reply('claude-opus-5-99', 'claude-opus-5-99[1m]', 'claude-newfamily-1')]))
+      .toEqual(['claude-newfamily-1 (no row)', 'claude-opus-5-99 (priced by opus-5)']);
+  });
+
+  it('accepts a model with its own row, dated or [1m]', () => {
+    expect(catalogModelsWithoutPriceRow([reply('claude-opus-5', 'claude-opus-5-5[1m]', 'claude-haiku-4-5-20251001')])).toEqual([]);
+  });
+
+  it('is null when no frame carried a catalog, which is not a clean result', () => {
+    expect(catalogModelsWithoutPriceRow([init, result])).toBeNull();
+  });
+});
+
+describe('spawnClaude', () => {
+  it('removes its scratch cwd and the project folder the CLI leaves for it, and nothing else', async () => {
+    const configDir = mkTmp();
+    const other = path.join(configDir, 'projects', '-Users-me-repo');
+    fs.mkdirSync(other, { recursive: true });
+    const seen = path.join(configDir, 'seen');
+    const cli = path.join(configDir, 'fake-claude');
+    fs.writeFileSync(cli, [
+      '#!/bin/sh',
+      'key=$(pwd -P | sed "s/[^a-zA-Z0-9]/-/g")',
+      'mkdir -p "$CLAUDE_CONFIG_DIR/projects/$key/session/subagents"',
+      '{ pwd -P; ls "$CLAUDE_CONFIG_DIR/projects"; } > "$CLAUDE_CONFIG_DIR/seen"',
+    ].join('\n'), { mode: 0o755 });
+
+    const child = spawnClaude(cli, 'haiku', configDir)();
+    await new Promise((resolve) => child.on('close', resolve));
+
+    const [cwd, ...during] = fs.readFileSync(seen, 'utf8').trim().split('\n');
+    expect(during).toHaveLength(2);
+    expect(fs.existsSync(cwd)).toBe(false);
+    expect(fs.readdirSync(path.join(configDir, 'projects'))).toEqual(['-Users-me-repo']);
   });
 });
 

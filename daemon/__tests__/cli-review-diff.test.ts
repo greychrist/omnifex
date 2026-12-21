@@ -321,6 +321,17 @@ describe('runReview', () => {
     expect(fs.existsSync(path.join(probeDir, '1.0.1.json'))).toBe(true);
   });
 
+  it('names catalog models with no price row, and fails the run when no catalog came back', async () => {
+    const dir = tmpVersions({ '1.0.0': fakeBundle(), '1.0.1': fakeBundle() });
+    const args = { from: '1.0.0', to: '1.0.1', versionsDir: dir, repoRoot: REPO };
+    const reply = { type: 'control_response', response: { response: { models: [{ resolvedModel: 'claude-opus-5-99' }] } } };
+    const unpriced = await runReview({ ...args, probe: async () => ({ frames: [reply], stderr: '' }) });
+    expect(unpriced.report).toMatch(/no price row of their own: 1 .*\n {4}\* claude-opus-5-99 \(priced by opus-5\)/);
+    expect(unpriced.anchorsMissing).not.toContain('model catalog');
+    const blind = await runReview({ ...args, probe: async () => ({ frames: [{ type: 'result' }], stderr: '' }) });
+    expect(blind.anchorsMissing).toContain('model catalog');
+  });
+
   it('fails the run when the probe printed nothing', async () => {
     const dir = tmpVersions({ '1.0.0': fakeBundle(), '1.0.1': fakeBundle() });
     const { report, anchorsMissing } = await runReview({

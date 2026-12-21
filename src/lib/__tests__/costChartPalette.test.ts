@@ -36,8 +36,8 @@ describe('modelColor', () => {
   it('paints each tier in its hue: blue, green, amber, purple from cheapest up', () => {
     expect(TIER_ORDER).toEqual(['haiku', 'sonnet', 'opus', 'fable']);
     expect(modelColor('claude-haiku-5-5', 'light')).toBe(SHADES.light.haiku[0]);
-    expect(modelColor('claude-sonnet-5-5', 'light')).toBe(SHADES.light.sonnet[0]);
-    expect(modelColor('claude-opus-5-5', 'light')).toBe(SHADES.light.opus[0]);
+    expect(modelColor('claude-sonnet-5-6', 'light')).toBe(SHADES.light.sonnet[0]);
+    expect(modelColor('claude-opus-5-6', 'light')).toBe(SHADES.light.opus[0]);
     expect(modelColor('claude-fable-5-2', 'light')).toBe(SHADES.light.fable[0]);
     expect(SHADES.light.haiku[0]).toBe('#2563eb');
     expect(SHADES.light.sonnet[0]).toBe('#16a34a');
@@ -46,12 +46,14 @@ describe('modelColor', () => {
   });
 
   it('steps older versions of a family to lighter shades of its hue', () => {
-    expect(modelColor('claude-opus-5', 'light')).toBe(SHADES.light.opus[1]);
-    expect(modelColor('claude-opus-4-8', 'light')).toBe(SHADES.light.opus[2]);
+    expect(modelColor('claude-opus-5-5', 'light')).toBe(SHADES.light.opus[1]);
+    expect(modelColor('claude-opus-5', 'light')).toBe(SHADES.light.opus[2]);
+    expect(modelColor('claude-opus-4-8', 'light')).toBe(SHADES.light.opus[3]);
     expect(modelColor('claude-opus-4-7', 'light')).toBe(SHADES.light.opus[3]);
     expect(modelColor('claude-opus-4-6', 'light')).toBe(SHADES.light.opus[3]);
     expect(modelColor('claude-opus-4-5', 'light')).toBe(SHADES.light.opus[3]);
-    expect(modelColor('claude-sonnet-5', 'light')).toBe(SHADES.light.sonnet[1]);
+    expect(modelColor('claude-sonnet-5-5', 'light')).toBe(SHADES.light.sonnet[1]);
+    expect(modelColor('claude-sonnet-5', 'light')).toBe(SHADES.light.sonnet[2]);
     expect(modelColor('claude-haiku-4-5', 'light')).toBe(SHADES.light.haiku[1]);
     expect(modelColor('claude-fable-5-1', 'light')).toBe(SHADES.light.fable[1]);
     expect(modelColor('claude-fable-5', 'light')).toBe(SHADES.light.fable[2]);
@@ -76,8 +78,8 @@ describe('modelColor', () => {
       expect(new Set(SHADES.dark[tier]).size).toBe(SHADES.dark[tier].length);
       expect(new Set(SHADES.light[tier]).size).toBe(SHADES.light[tier].length);
     }
-    expect(modelColor('claude-opus-5-5', 'dark')).toBe(SHADES.dark.opus[0]);
-    expect(modelColor('claude-opus-5-5', 'dark')).not.toBe(modelColor('claude-opus-5-5', 'light'));
+    expect(modelColor('claude-opus-5-6', 'dark')).toBe(SHADES.dark.opus[0]);
+    expect(modelColor('claude-opus-5-6', 'dark')).not.toBe(modelColor('claude-opus-5-6', 'light'));
   });
 
   it('gives a family alias the tier\'s newest shade', () => {
@@ -98,9 +100,9 @@ describe('modelColor', () => {
       { pattern: 'opus-6', effectiveFrom: '1970-01-01', inputPerM: 5, outputPerM: 25, label: 'Opus 6' },
     ];
     expect(modelColor('claude-opus-6', 'light', table)).toBe(SHADES.light.opus[0]);
-    expect(modelColor('claude-opus-5-5', 'light', table)).toBe(SHADES.light.opus[1]);
-    expect(modelColor('claude-opus-5', 'light', table)).toBe(SHADES.light.opus[2]);
-    expect(modelColor('claude-opus-5-5', 'light')).toBe(SHADES.light.opus[0]);
+    expect(modelColor('claude-opus-5-6', 'light', table)).toBe(SHADES.light.opus[1]);
+    expect(modelColor('claude-opus-5-5', 'light', table)).toBe(SHADES.light.opus[2]);
+    expect(modelColor('claude-opus-5-6', 'light')).toBe(SHADES.light.opus[0]);
   });
 
   it('cannot be promoted out of the neutral by a user row', () => {
@@ -113,8 +115,8 @@ describe('modelColor', () => {
 
 describe('modelOwnColor', () => {
   it('is the tier shade for a model or family alias and null otherwise', () => {
-    expect(modelOwnColor('claude-opus-5-5', 'dark')).toBe(SHADES.dark.opus[0]);
-    expect(modelOwnColor('claude-opus-5-5[1m]', 'light')).toBe(SHADES.light.opus[0]);
+    expect(modelOwnColor('claude-opus-5-6', 'dark')).toBe(SHADES.dark.opus[0]);
+    expect(modelOwnColor('claude-opus-5-6[1m]', 'light')).toBe(SHADES.light.opus[0]);
     expect(modelOwnColor('sonnet', 'dark')).toBe(SHADES.dark.sonnet[0]);
     expect(modelOwnColor('default', 'dark')).toBeNull();
     expect(modelOwnColor('totally-unknown', 'dark')).toBeNull();

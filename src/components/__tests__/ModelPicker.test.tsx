@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import { FormModelPicker, ModelPickerDropdown, type Model } from "../ModelPicker";
-import { SHADES, screenChartMode } from "@/lib/costChartPalette";
+import { modelColor, screenChartMode } from "@/lib/costChartPalette";
 
 afterEach(() => { cleanup(); });
 
@@ -155,9 +155,9 @@ describe("ModelPickerDropdown — the selected row and the tier colors", () => {
   it("colors each row's icon by tier, the default row by the model it stands for", () => {
     render(<ModelPickerDropdown models={CATALOG} selectedModel="mystery" onSelect={() => {}} />);
     const mode = screenChartMode();
-    expect(iconOf("Opus 5.5 *").style.color).toBe(hexToRgb(SHADES[mode].opus[0]));
-    expect(iconOf("Fable 5.1").style.color).toBe(hexToRgb(SHADES[mode].fable[1]));
-    expect(iconOf("Haiku 5.5").style.color).toBe(hexToRgb(SHADES[mode].haiku[0]));
+    expect(iconOf("Opus 5.5 *").style.color).toBe(hexToRgb(modelColor("claude-opus-5-5", mode)));
+    expect(iconOf("Fable 5.1").style.color).toBe(hexToRgb(modelColor("claude-fable-5-1", mode)));
+    expect(iconOf("Haiku 5.5").style.color).toBe(hexToRgb(modelColor("claude-haiku-5-5", mode)));
     expect(iconOf("Mystery").style.color).toBe("");
   });
 });

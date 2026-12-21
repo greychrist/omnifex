@@ -104,6 +104,83 @@ import { probeBinaryVersion } from './util/exec-text';
  *    record), so the link survives a restart. Remote Control changelog entries are therefore
  *    in reach from now on: read them.
  *
+ * Last review: 2.1.353 -> 2.1.354 on 2026-12-21. Findings: two live bugs
+ * fixed (5.6 models mispriced; a ghost project). Both versions installed;
+ * compiled-binary mode.
+ *
+ *  - Changelog: one very large entry. Touching our surfaces:
+ *    - (b) FIXED: Opus 5.6 and Sonnet 5.6, the new `opus` / `sonnet`
+ *      defaults, had no SHIPPED_PRICING row. `claude-opus-5-6` matched
+ *      `opus-5`: $5/$25 with $0.50 reads instead of $4/$20 with $0.20, and
+ *      labeled "Opus 5". `claude-sonnet-5-6` matched `sonnet-5`: right
+ *      $2/$10, but $0.20 reads instead of $0.10, labeled "Sonnet 5". Rates
+ *      from the official pricing page; pool tier names agree
+ *      (tier_4_20_cache_read_0_20, tier_2_10_cache_read_0_10). The rows are
+ *      in the cost-scan signature (cost-history.ts), so the next scan
+ *      re-prices; no COST_SCAN_VERSION bump.
+ *    - (b) FIXED: files saved from claude.ai connectors go to
+ *      `projects/<project>.<hash>/connector-downloads/`, a sibling with no
+ *      transcript. listProjects drew it as a missing project
+ *      (".../WIN.fa950eb612b70804", on disk since 2026-11-30, so older than
+ *      this entry). isProjectDirName (project-paths.ts) skips names with a
+ *      dot, which encodeProjectId never emits. The other scanners read only
+ *      *.jsonl, so the folder adds nothing there.
+ *    - (a) Effort starts at medium on 5.6 and saved levels don't carry over:
+ *      `auto` omits --effort and levels come from the catalog; an explicit
+ *      pick is still sent.
+ *    - (a) Fast mode: the first-party catalog has no supportsFastMode on
+ *      Opus 5.6. OmniFex has no fast-mode control; the fast rates only
+ *      price `speed: "fast"` rows.
+ *    - (a) mcp_tool hooks retry unless `onFailure: "block"`: HooksEditor
+ *      edits onFailure.
+ *    - (a) `sonnet` errors when CLAUDE_CODE_EXTRA_BODY disables thinking: we
+ *      set no extra body. Brain extraction / curation use the aliases and
+ *      moved to 5.6 with them.
+ *    - (a) "A resumed subagent is usually [was: always] registered in the
+ *      background": subagentEvents.ts reads is_backgrounded, assumes nothing.
+ *    - Positive, CLI-side: `claude -p` fixes (no reply, exit 1 after the
+ *      result, background subagents cut short), cache misses after a restart
+ *      in SDK sessions, a skill's `model` sticking after --resume, fast mode
+ *      staying on for the turn, NUL bytes / damaged PNGs.
+ *    - Inert: Bedrock / Vertex / Foundry / gateway, Windows, VSCode, Desktop,
+ *      self-hosted runner, Code Review, TUI-only (Shift+Up/Down, thumbnails,
+ *      horizontal scroll, MEMORY.md warning), sandbox.filesystem.ask (no
+ *      sandbox editor), SubagentStop revert (we read no hook inputs), /usage
+ *      Stats totals (we scrape other lines), sending files to connectors
+ *      (not under -p).
+ *  - Pool presence: nothing 2.1.353 had is missing. /usage anchors
+ *    unchanged (Current session 1, Current week 2, What's contributing
+ *    to your usage 1, Estimated cost: 1).
+ *  - SDK typings 0.3.353 -> 0.3.354: requests +0 -0 (64); sdk.d.ts
+ *    +214 -9, nearly all new SDK-only functions: copyTranscriptForFork /
+ *    copySubagentsForFork, readUsageStats (`/stats` from transcripts; we
+ *    keep our own ledger), loadRemoteControlHost + SessionsWatch. Rest is
+ *    sandbox rewording. No new host obligation.
+ *  - Transcripts by 2.1.354 (2 files): nothing Unrecognized, 0 new keys,
+ *    0 new attachment types.
+ *  - Stdout probe (144 frames, 16 kinds, $0.02): no Unrecognized frame, no
+ *    unhandled CLI -> host request, no new kind or key. 1 of 8
+ *    task_progress with a summary.
+ *  - Installed vs OmniFex: hook events, control subtypes, flags, SDK
+ *    catalog all clean.
+ *
+ *  Script + prompt: the probe now lists catalog models with no price row of
+ *  their own (catalogModelsWithoutPriceRow, cli-review-probe.ts); the same
+ *  substring trap had already caught Opus 5.5 and Sonnet 5.5. No catalog in
+ *  the reply is ANCHOR NOT FOUND. Prompt names it and isProjectDirName.
+ *  The probe also deletes the `projects/` folder its scratch cwd leaves
+ *  (subagent metadata survives --no-session-persistence).
+ *
+ *  OPEN ITEMS (carry forward; re-check each review):
+ *   - api_retry usage-limit wait (2.1.348 doc): up to 6 h retrying with
+ *     no frame we read, so an at-limit session shows only a spinner.
+ *     Check the first real at-limit session's tab. Still none seen
+ *     through 2026-12-21.
+ *  Closed: getSupportedAgents now feeds @agent-<name> completion in the
+ *  prompt box (session_supported_agents, FilePicker.tsx). Probed on 2.1.354:
+ *  a typed `@agent-<name>`, plugin-scoped too, resolves for a stream-json
+ *  host (attachment `agent_mention`, then the Agent call).
+ *
  * Last review: 2.1.352 -> 2.1.353 on 2026-12-18. Findings: none broken;
  * nothing changed in the app. Both versions installed; compiled-binary
  * mode.
@@ -7758,7 +7835,7 @@ import { probeBinaryVersion } from './util/exec-text';
  * `~/.claude.json` fix (we read-modify-write that file, never replace it), and
  * the VSCode screen-reader work.
  */
-export const REVIEWED_CLI_VERSION = '2.1.353';
+export const REVIEWED_CLI_VERSION = '2.1.354';
 
 // Mirrored in src/lib/api.ts; the renderer can't import from daemon/.
 export const CLI_REVIEW_REPO_DIR_SETTING_KEY = 'cli_review_repo_dir';

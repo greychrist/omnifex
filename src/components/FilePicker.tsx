@@ -1,9 +1,10 @@
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { BackButton } from "@/components/ui/back-button";
 import { api } from "@/lib/api";
 import { 
+  Bot,
   X, 
   Folder, 
   File, 
@@ -13,7 +14,8 @@ import {
   Search,
   ChevronRight
 } from "lucide-react";
-import type { FileEntry } from "@/lib/api";
+import type { FileEntry, SessionAgentInfo } from "@/lib/api";
+import { agentMention, isAgentQuery, matchingAgents } from "@/lib/agentMentions";
 import { cn } from "@/lib/utils";
 import { logAndForget } from "@/lib/fireAndLog";
 
@@ -22,7 +24,10 @@ const globalSearchCache = new Map<string, FileEntry[]>();
 
 interface FilePickerProps {
   basePath: string;
+  /** The tab whose CLI names the agents; without one, only files are listed. */
+  tabId?: string;
   onSelect: (entry: FileEntry) => void;
+  onSelectAgent?: (agent: SessionAgentInfo) => void;
   onClose: () => void;
   initialQuery?: string;
   className?: string;
@@ -59,7 +64,9 @@ const formatFileSize = (bytes: number): string => {
 
 export const FilePicker: React.FC<FilePickerProps> = ({
   basePath,
+  tabId,
   onSelect,
+  onSelectAgent,
   onClose,
   initialQuery = "",
   className,
@@ -80,7 +87,10 @@ export const FilePicker: React.FC<FilePickerProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pathHistory, setPathHistory] = useState<string[]>([basePath]);
-  const [selectedIndex, setSelectedIndex] = useState(0);
+  const [agents, setAgents] = useState<SessionAgentInfo[]>([]);
+  /** Null until the arrows or mouse move it; the default row depends on what has loaded. */
+  const [movedIndex, setMovedIndex] = useState<number | null>(null);
+  const [settledQuery, setSettledQuery] = useState<string | null>(null);
   const [isShowingCached, setIsShowingCached] = useState(() => {
     if (searchQuery.trim()) {
       const cacheKey = `${basePath}:${searchQuery}`;
@@ -93,6 +103,15 @@ export const FilePicker: React.FC<FilePickerProps> = ({
   const fileListRef = useRef<HTMLDivElement>(null);
   
   const displayEntries = searchQuery.trim() ? searchResults : entries;
+  const agentRows = useMemo(() => matchingAgents(agents, searchQuery), [agents, searchQuery]);
+  const rowCount = agentRows.length + displayEntries.length;
+  // A plain query keeps Enter on the first file, and on nothing while the search is out: an agent
+  // sharing the prefix must not take the keystroke meant for a file.
+  const defaultIndex =
+    isAgentQuery(searchQuery) ? 0
+    : displayEntries.length > 0 || settledQuery !== searchQuery ? agentRows.length
+    : 0;
+  const selectedIndex = movedIndex ?? defaultIndex;
   const canGoBack = pathHistory.length > 1;
   
   const relativePath = currentPath.startsWith(basePath)
@@ -161,6 +180,7 @@ export const FilePicker: React.FC<FilePickerProps> = ({
         setError(err instanceof Error ? err.message : 'Search failed');
       }
     } finally {
+      setSettledQuery(query);
       setIsLoading(false);
     }
   }, [basePath]);
@@ -218,46 +238,49 @@ export const FilePicker: React.FC<FilePickerProps> = ({
   }, [searchQuery, basePath, performSearch]);
 
   useEffect(() => {
-    setSelectedIndex(0);
-  }, [entries, searchResults]);
+    setMovedIndex(null);
+  }, [entries, searchResults, searchQuery]);
 
   useEffect(() => {
+    if (!tabId) return;
+    let cancelled = false;
+    api.sessionSupportedAgents(tabId)
+      .then((list) => { if (!cancelled) setAgents(list ?? []); })
+      .catch((err: unknown) => { console.warn('[FilePicker] agents unavailable:', err); });
+    return () => { cancelled = true; };
+  }, [tabId]);
+
+  useEffect(() => {
+    const selectedEntry = displayEntries.at(selectedIndex - agentRows.length);
+    const onFile = selectedIndex >= agentRows.length && selectedIndex < rowCount;
     const handleKeyDown = (e: KeyboardEvent) => {
-      const displayEntries = searchQuery.trim() ? searchResults : entries;
-      
       switch (e.key) {
         case 'Escape':
           e.preventDefault();
           onClose();
           break;
-          
+
         case 'Enter':
           e.preventDefault();
-          if (displayEntries.length > 0 && selectedIndex < displayEntries.length) {
-            onSelect(displayEntries[selectedIndex]);
-          }
+          if (selectedIndex < agentRows.length) onSelectAgent?.(agentRows[selectedIndex]);
+          else if (onFile && selectedEntry) onSelect(selectedEntry);
           break;
-          
+
         case 'ArrowUp':
           e.preventDefault();
-          setSelectedIndex(prev => Math.max(0, prev - 1));
+          setMovedIndex(Math.max(0, selectedIndex - 1));
           break;
-          
+
         case 'ArrowDown':
           e.preventDefault();
-          setSelectedIndex(prev => Math.min(displayEntries.length - 1, prev + 1));
+          setMovedIndex(Math.max(0, Math.min(rowCount - 1, selectedIndex + 1)));
           break;
-          
+
         case 'ArrowRight':
           e.preventDefault();
-          if (displayEntries.length > 0 && selectedIndex < displayEntries.length) {
-            const entry = displayEntries[selectedIndex];
-            if (entry.is_directory) {
-              navigateToDirectory(entry.path);
-            }
-          }
+          if (onFile && selectedEntry?.is_directory) navigateToDirectory(selectedEntry.path);
           break;
-          
+
         case 'ArrowLeft':
           e.preventDefault();
           if (canGoBack) {
@@ -269,7 +292,7 @@ export const FilePicker: React.FC<FilePickerProps> = ({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => { window.removeEventListener('keydown', handleKeyDown); };
-  }, [entries, searchResults, selectedIndex, searchQuery, canGoBack, navigateBack, navigateToDirectory, onClose, onSelect]);
+  }, [displayEntries, agentRows, rowCount, selectedIndex, canGoBack, navigateBack, navigateToDirectory, onClose, onSelect, onSelectAgent]);
 
   useEffect(() => {
     if (fileListRef.current) {
@@ -328,7 +351,7 @@ export const FilePicker: React.FC<FilePickerProps> = ({
       </div>
 
       <div className="flex-1 overflow-y-auto relative">
-        {isLoading && displayEntries.length === 0 && (
+        {isLoading && rowCount === 0 && (
           <div className="flex items-center justify-center h-full">
             <span className="text-sm text-muted-foreground">Loading...</span>
           </div>
@@ -340,13 +363,13 @@ export const FilePicker: React.FC<FilePickerProps> = ({
           </div>
         )}
 
-        {error && displayEntries.length === 0 && (
+        {error && rowCount === 0 && (
           <div className="flex items-center justify-center h-full">
             <span className="text-sm text-destructive">{error}</span>
           </div>
         )}
 
-        {!isLoading && !error && displayEntries.length === 0 && (
+        {!isLoading && !error && rowCount === 0 && (
           <div className="flex flex-col items-center justify-center h-full">
             <Search className="h-8 w-8 text-muted-foreground mb-2" />
             <span className="text-sm text-muted-foreground">
@@ -355,9 +378,31 @@ export const FilePicker: React.FC<FilePickerProps> = ({
           </div>
         )}
 
-        {displayEntries.length > 0 && (
+        {rowCount > 0 && (
           <div className="p-2 space-y-0.5" ref={fileListRef}>
-            {displayEntries.map((entry, index) => {
+            {agentRows.map((agent, index) => (
+              <button
+                key={`agent:${agent.name}`}
+                data-index={index}
+                onClick={() => { onSelectAgent?.(agent); }}
+                onMouseEnter={() => { setMovedIndex(index); }}
+                className={cn(
+                  "w-full flex items-center gap-2 px-2 py-1.5 rounded-md",
+                  "hover:bg-accent transition-colors",
+                  "text-left text-sm",
+                  index === selectedIndex && "bg-accent"
+                )}
+                title={agent.description ?? agentMention(agent)}
+              >
+                <Bot className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
+                <span className="flex-shrink-0">{agent.name}</span>
+                {agent.description && (
+                  <span className="flex-1 truncate text-xs text-muted-foreground">{agent.description}</span>
+                )}
+              </button>
+            ))}
+            {displayEntries.map((entry, entryIndex) => {
+              const index = agentRows.length + entryIndex;
               const Icon = getFileIcon(entry);
               const isSearching = searchQuery.trim() !== '';
               const isSelected = index === selectedIndex;
@@ -368,7 +413,7 @@ export const FilePicker: React.FC<FilePickerProps> = ({
                   data-index={index}
                   onClick={() => { handleEntryClick(entry); }}
                   onDoubleClick={() => { handleEntryDoubleClick(entry); }}
-                  onMouseEnter={() => { setSelectedIndex(index); }}
+                  onMouseEnter={() => { setMovedIndex(index); }}
                   className={cn(
                     "w-full flex items-center gap-2 px-2 py-1.5 rounded-md",
                     "hover:bg-accent transition-colors",
@@ -410,7 +455,7 @@ export const FilePicker: React.FC<FilePickerProps> = ({
 
       <div className="border-t border-border p-2">
         <p className="text-xs text-muted-foreground text-center">
-          ↑↓ Navigate • Enter Select • → Enter Directory • ← Go Back • Esc Close
+          ↑↓ Navigate • Enter Select • → Enter Directory • ← Go Back • Esc Close{agents.length > 0 && ' • agent- lists agents'}
         </p>
       </div>
     </motion.div>

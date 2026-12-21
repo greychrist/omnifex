@@ -87,6 +87,7 @@ export interface Services {
     backgroundTask(sessionId: string, toolUseId: string): unknown;
     getCliStatus(sessionId: string): unknown;
     getSupportedCommands(sessionId: string): unknown;
+    getSupportedAgents(sessionId: string): unknown;
     getSupportedModels(sessionId: string): unknown;
     getMcpServerStatus(sessionId: string): unknown;
     mcpAuthenticate(sessionId: string, serverName: string): unknown;
@@ -507,6 +508,7 @@ export function getHandlerMap(services: Services = {}): Record<string, HandlerFn
     session_background_task: wrapWith((p: Record<string, unknown>) => sessions?.backgroundTask((p?.tabId ?? p?.session_id) as string, (p?.toolUseId ?? p?.tool_use_id) as string) ?? null),
     session_cli_status: wrapWith((p: Record<string, unknown>) => sessions?.getCliStatus((p?.tabId ?? p?.session_id) as string) ?? null),
     session_supported_commands: wrapWith((p: Record<string, unknown>) => sessions?.getSupportedCommands((p?.tabId ?? p?.session_id) as string) ?? null),
+    session_supported_agents: wrapWith((p: Record<string, unknown>) => sessions?.getSupportedAgents((p?.tabId ?? p?.session_id) as string) ?? null),
     session_supported_models: wrapWith((p: Record<string, unknown>) => sessions?.getSupportedModels((p?.tabId ?? p?.session_id) as string) ?? null),
     session_mcp_server_status: wrapWith((p: Record<string, unknown>) => sessions?.getMcpServerStatus((p?.tabId ?? p?.session_id) as string) ?? null),
     session_mcp_authenticate: wrapWith((p: Record<string, unknown>) => sessions?.mcpAuthenticate((p?.tabId ?? p?.session_id) as string, (p?.serverName ?? p?.server_name) as string) ?? null),

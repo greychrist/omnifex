@@ -64,7 +64,7 @@ describe('SessionControlPickers — status-bar readouts that open pickers', () =
   });
 
   it('colors the model name by tier, leaving the glyph and label alone', async () => {
-    const { SHADES, screenChartMode } = await import('@/lib/costChartPalette');
+    const { SHADES, modelColor, screenChartMode } = await import('@/lib/costChartPalette');
     const rgb = (h: string) => `rgb(${[1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(', ')})`;
     const mode = screenChartMode();
     const valueOf = () => within(item('model')).getByText(/Fable|Sonnet|Opus/);
@@ -77,7 +77,7 @@ describe('SessionControlPickers — status-bar readouts that open pickers', () =
     expect(valueOf().style.color).toBe(rgb(SHADES[mode].sonnet[0]));
     cleanup();
     setup({ model: 'default', activeDefaultModel: 'claude-opus-5-5' });
-    expect(valueOf().style.color).toBe(rgb(SHADES[mode].opus[0]));
+    expect(valueOf().style.color).toBe(rgb(modelColor('claude-opus-5-5', mode)));
   });
 
   it('gives the Codex readouts glyphs too', () => {

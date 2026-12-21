@@ -6,7 +6,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { analyzeProbe, handledCliRequests, loadProbeBaseline, saveProbe, spawnClaude, runProbe, type ProbeRun } from './cli-review-probe';
+import { analyzeProbe, catalogModelsWithoutPriceRow, handledCliRequests, loadProbeBaseline, saveProbe, spawnClaude, runProbe, type ProbeRun } from './cli-review-probe';
 
 export interface Extractor {
   name: string;
@@ -697,6 +697,10 @@ export async function runReview({
     out.push(`- CLI -> host requests the engine fails as unhandled: ${a.unhandledCliRequests.length === 0 ? 'none' : `${a.unhandledCliRequests.length} — a capability the CLI may expect a host to serve`}`);
     out.push(...listLines('*', a.unhandledCliRequests, full));
     out.push(`- task_progress frames with a summary: ${a.taskProgress.withSummary} of ${a.taskProgress.frames}${a.taskProgress.frames === 0 ? ' (no subagent progress seen: agentProgressSummaries unverified)' : ''}`);
+    const unpriced = catalogModelsWithoutPriceRow(run.frames);
+    if (!unpriced && run.frames.length > 0) anchorsMissing.add('model catalog');
+    out.push(`- catalog models with no price row of their own: ${!unpriced ? 'unknown (no model catalog in the initialize reply)' : unpriced.length === 0 ? 'none' : `${unpriced.length} — add one to SHIPPED_PRICING (src/lib/pricing.ts), or its spend and name are wrong`}`);
+    out.push(...listLines('*', unpriced ?? [], full));
     if (!before) {
       out.push(`- no probe earlier than ${to} saved${probeDir ? ` in ${probeDir}` : ''}: the frame diff starts next review`);
     } else {

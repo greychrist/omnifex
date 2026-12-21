@@ -25,6 +25,7 @@ import {
   useFileDropZone,
 } from "./ImageAttachments";
 import { appendMention } from "@/lib/fileDrop";
+import { agentMention } from "@/lib/agentMentions";
 import { useSlashCommandAutocomplete } from "@/hooks/useSlashCommandAutocomplete";
 import { RECALL_COMMAND_ID, STATUS_COMMAND_ID } from "@/lib/localSlashCommands";
 import { RecallDialog } from "./brain/RecallDialog";
@@ -242,7 +243,7 @@ const FloatingPromptInputInner = (
     setCursorPosition(newCursorPosition);
   };
 
-  const handleFileSelect = (entry: FileEntry) => {
+  const insertMention = (mention: string) => {
     if (textareaRef.current) {
       let atPosition = -1;
       for (let i = cursorPosition - 1; i >= 0; i--) {
@@ -263,21 +264,24 @@ const FloatingPromptInputInner = (
       const textarea = textareaRef.current;
       const beforeAt = prompt.substring(0, atPosition);
       const afterCursor = prompt.substring(cursorPosition);
-      const relativePath = entry.path.startsWith(projectPath || '')
-        ? entry.path.slice((projectPath || '').length + 1)
-        : entry.path;
-
-      const newPrompt = `${beforeAt}@${relativePath} ${afterCursor}`;
+      const newPrompt = `${beforeAt}${mention} ${afterCursor}`;
       setPrompt(newPrompt);
       setShowFilePicker(false);
       setFilePickerQuery("");
 
       setTimeout(() => {
         textarea.focus();
-        const newCursorPos = beforeAt.length + relativePath.length + 2;
+        const newCursorPos = beforeAt.length + mention.length + 1;
         textarea.setSelectionRange(newCursorPos, newCursorPos);
       }, 0);
     }
+  };
+
+  const handleFileSelect = (entry: FileEntry) => {
+    const relativePath = entry.path.startsWith(projectPath || '')
+      ? entry.path.slice((projectPath || '').length + 1)
+      : entry.path;
+    insertMention(`@${relativePath}`);
   };
 
   const handleFilePickerClose = () => {
@@ -605,7 +609,9 @@ const FloatingPromptInputInner = (
                   {showFilePicker && projectPath?.trim() && (
                     <FilePicker
                       basePath={projectPath.trim()}
+                      tabId={tabId}
                       onSelect={handleFileSelect}
+                      onSelectAgent={(agent) => { insertMention(agentMention(agent)); }}
                       onClose={handleFilePickerClose}
                       initialQuery={filePickerQuery}
                     />

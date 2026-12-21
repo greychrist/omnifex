@@ -323,3 +323,38 @@ describe('resolveRates — Opus 5.5', () => {
     expect(perM(resolveRates('claude-opus-5').rates.input)).toBe(5);
   });
 });
+
+describe('resolvePricing — Opus 5.6 and Sonnet 5.6', () => {
+  // 2.1.354 made both the family defaults. `opus-5` and `sonnet-5` are substrings of the new ids.
+  it('prices claude-opus-5-6 at $4/$20 with $0.20 cache reads, not as Opus 5', () => {
+    const { rates, estimated } = resolveRates('claude-opus-5-6[1m]');
+    expect(estimated).toBe(false);
+    expect(perM(rates.input)).toBe(4);
+    expect(perM(rates.output)).toBe(20);
+    expect(perM(rates.cacheRead)).toBe(0.2);
+    expect(perM(rates.cacheWrite5m)).toBe(5);
+    expect(perM(rates.cacheWrite1h)).toBe(8);
+  });
+
+  it('prices claude-opus-5-6 fast mode at $8/$40', () => {
+    const { rates } = resolveRates('claude-opus-5-6', undefined, { speed: 'fast' });
+    expect(perM(rates.input)).toBe(8);
+    expect(perM(rates.output)).toBe(40);
+  });
+
+  it('prices claude-sonnet-5-6 at $2/$10 with $0.10 cache reads, not as Sonnet 5', () => {
+    const { rates, estimated } = resolveRates('claude-sonnet-5-6');
+    expect(estimated).toBe(false);
+    expect(perM(rates.input)).toBe(2);
+    expect(perM(rates.output)).toBe(10);
+    expect(perM(rates.cacheRead)).toBe(0.1);
+    expect(perM(rates.cacheWrite1h)).toBe(4);
+  });
+
+  it('labels both by version with a 1M window', () => {
+    expect(resolvePricing('claude-opus-5-6', '2026-12-21').row.label).toBe('Opus 5.6');
+    expect(resolvePricing('claude-sonnet-5-6', '2026-12-21').row.label).toBe('Sonnet 5.6');
+    expect(resolveContextWindow('claude-opus-5-6')).toBe(1_000_000);
+    expect(resolveContextWindow('claude-sonnet-5-6')).toBe(1_000_000);
+  });
+});

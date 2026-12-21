@@ -90,8 +90,9 @@ grep, a file read or a transcript behind it.
      runs a subagent through six short calls, about 50 s of turns, to earn
      a progress summary (one long call never earns one). It reports every
      frame kind printed, frames OmniFex would draw as Unrecognized, CLI to
-     host requests the engine would fail, and \`task_progress\` frames with a
-     \`summary\`. Each run is saved to
+     host requests the engine would fail, \`task_progress\` frames with a
+     \`summary\`, and models in the \`initialize\` catalog with no price row
+     of their own. Each run is saved to
      \`<userData>/cli-review-probes/<version>.json\` (plus the raw frames), so
      the next review diffs frame kinds and keys against every earlier saved
      probe (the model's choices vary run to run, so one older probe alone
@@ -204,7 +205,9 @@ grep, a file read or a transcript behind it.
      \`daemon/services/usage-runner/parser.ts\`
    - **Models, effort, thinking, fast mode**: \`daemon/services/models.ts\` (\`initialize\`),
      \`src/lib/pricing.ts\` (\`SHIPPED_PRICING\`), \`src/lib/api.ts\` (\`startSession\`).
-     A new model needs a price row as well as a picker entry.
+     A new model needs a price row as well as a picker entry: patterns match
+     by substring, so \`claude-opus-5-6\` without one is priced and named as
+     Opus 5. The probe lists each. Take rates from the official pricing page.
    - **Mods, plugins, MCP**: \`daemon/services/sessions/mods.ts\`,
      \`daemon/services/sessions/plugins.ts\`, \`daemon/services/mcp.ts\`.
      The CLI also ships built-in mods (\`cc-plugin-*\`, e.g. easel's chart
@@ -229,7 +232,8 @@ grep, a file read or a transcript behind it.
      used at all.
    - **OmniFex's own \`claude -p\` runs**: \`daemon/services/sessions/summary-query.ts\`,
      \`daemon/services/sessions/internal-spend.ts\`
-   - **Where transcripts live**: \`daemon/services/project-paths.ts\` (\`encodeProjectId\`).
+   - **Where transcripts live**: \`daemon/services/project-paths.ts\` (\`encodeProjectId\`,
+     \`isProjectDirName\`: the CLI also puts non-transcript folders under \`projects/\`).
      Encoding or relocation changes strand history and spend.
    - **Locating and updating the CLI**: \`daemon/services/claude-binary.ts\`,
      \`daemon/services/claude-cli-review.ts\`
