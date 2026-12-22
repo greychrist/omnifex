@@ -21,6 +21,7 @@ import {
   modelPickerLabel,
   liveDefaultEvidence,
 } from '../modelCatalog';
+import { WORK_CATALOG, PERSONAL_CATALOG } from './modelCatalogFixtures';
 import type { Model } from '@/components/ModelPicker';
 import type { SessionModelInfo } from '@/lib/api';
 
@@ -207,7 +208,7 @@ describe('useModelCatalog', () => {
       FALLBACK_MODELS.map((m) => m.id),
     );
     expect(result.current.models.find((m) => m.id === 'default')?.name).toBe(
-      'Account Default',
+      'Default',
     );
     expect(mockedList).not.toHaveBeenCalled();
     expect(mockedSettings).not.toHaveBeenCalled();
@@ -235,7 +236,7 @@ describe('useModelCatalog', () => {
       FALLBACK_MODELS.map((m) => m.id),
     );
     expect(result.current.models.find((m) => m.id === 'default')?.name).toBe(
-      'Account Default',
+      'Default',
     );
   });
 
@@ -366,9 +367,9 @@ describe('withAccountDefaultLabel', () => {
     { id: 'sonnet', name: 'Sonnet', description: 'Sonnet 4.6', icon: null, shortName: 'S' },
   ];
 
-  it('renames the default entry to "Account Default" when nothing identifies the model', () => {
+  it('renames the default entry to "Default" when nothing identifies the model', () => {
     const out = withAccountDefaultLabel(models, null);
-    expect(out.find((m) => m.id === 'default')?.name).toBe('Account Default');
+    expect(out.find((m) => m.id === 'default')?.name).toBe('Default');
     expect(out.map((m) => m.id)).toEqual(models.map((m) => m.id));
   });
 
@@ -691,5 +692,59 @@ describe('toPickerModel — resolvedId', () => {
     expect(m.resolvedId).toBe('claude-opus-5-5[1m]');
     expect(m).not.toHaveProperty('color');
     expect(toPickerModel({ value: 'claude-haiku-5-5', displayName: 'Haiku 5.5', description: '' }).resolvedId).toBeUndefined();
+  });
+});
+
+describe('account default resolved by version, not family', () => {
+  const rows = (raw: SessionModelInfo[], pin: string | null = null, live: string | null = null) =>
+    withAccountDefaultLabel(effectiveModels(raw), pin, raw, live);
+  const idsAndNames = (models: Model[]) => models.map((m) => [m.id, m.name]);
+
+  it('work: labels the default Opus 5.5 and still lists Opus 5.6 under its own id', () => {
+    const out = rows(WORK_CATALOG, 'default');
+    expect(out[0]).toMatchObject({ id: 'default', name: 'Opus 5.5 *', resolvedId: 'claude-opus-5-5' });
+    expect(idsAndNames(out)).toContainEqual(['opus', 'Opus 5.6']);
+    expect(splitLatestModels(out).latest.map((m) => m.id)).toContain('opus');
+    expect(out.map((m) => m.id)).not.toContain('claude-opus-5-5');
+  });
+
+  it('personal: labels the default Opus 5.6 and merges it with `opus`', () => {
+    for (const pin of [null, 'opus[1m]']) {
+      const out = rows(PERSONAL_CATALOG, pin);
+      expect(out[0]).toMatchObject({ id: 'default', name: 'Opus 5.6 *', resolvedId: 'claude-opus-5-6' });
+      expect(out.map((m) => m.id)).not.toContain('opus');
+      expect(idsAndNames(out)).toContainEqual(['claude-opus-5-5', 'Opus 5.5']);
+    }
+  });
+
+  it('merges a live model with the row that resolves to it', () => {
+    const out = rows(WORK_CATALOG, null, 'claude-opus-5-6');
+    expect(out[0].name).toBe('Opus 5.6 *');
+    expect(out.map((m) => m.id)).not.toContain('opus');
+    expect(out.map((m) => m.id)).toContain('claude-opus-5-5');
+  });
+
+  it('names a default the catalog does not list, hiding nothing', () => {
+    const raw = WORK_CATALOG.filter((m) => m.value !== 'claude-opus-5-5');
+    const out = rows(raw);
+    expect(out[0].name).toBe('Opus 5.5 *');
+    expect(out.map((m) => m.id)).toEqual(raw.map((m) => m.value));
+  });
+
+  it('says "Default" when an unresolved default could be several rows', () => {
+    const unresolved = (description: string) => WORK_CATALOG.map((m) =>
+      m.value === 'default' ? { ...m, resolvedModel: undefined, description } : m);
+    const family = rows(unresolved('Opus · Org default'));
+    expect(family[0].name).toBe('Default');
+    expect(family).toHaveLength(WORK_CATALOG.length);
+    expect(rows(unresolved('Fastest for quick answers'))[0].name).toBe('Default');
+    expect(rows(unresolved('Opus 5.5 · Org default'))[0].name).toBe('Opus 5.5 *');
+  });
+
+  it('picks the row of the same version, and names an unlisted version as itself', () => {
+    const out = rows(WORK_CATALOG);
+    expect(pickModelOption('claude-opus-5-6', out).id).toBe('opus');
+    expect(pickModelOption('claude-opus-5-5', out).id).toBe('default');
+    expect(pickModelOption('claude-opus-4-8', out)).toMatchObject({ id: 'claude-opus-4-8', name: 'Opus 4.8' });
   });
 });

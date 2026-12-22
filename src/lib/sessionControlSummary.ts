@@ -1,5 +1,5 @@
 import { EFFORT_LEVELS, PERMISSION_MODES, normalizePermissionMode } from '@/components/ControlBar';
-import { recommendedDefaultModel, resolveActualModelName } from '@/lib/modelCatalog';
+import { catalogDefaultId, resolveActualModelName } from '@/lib/modelCatalog';
 import type { Model } from '@/components/ModelPicker';
 import type { SessionModelInfo } from '@/lib/api';
 
@@ -28,10 +28,8 @@ export function sessionControlSummary({
   const selected = model !== 'default' ? model : null;
   const pinned =
     accountDefaultModel && accountDefaultModel !== 'default' ? accountDefaultModel : null;
-  const actual = live ?? selected ?? pinned;
-  const modelLabel = actual
-    ? resolveActualModelName(actual, models, raw)
-    : recommendedDefaultModel(raw)?.displayName || 'Default';
+  const actual = live ?? selected ?? pinned ?? catalogDefaultId(raw);
+  const modelLabel = actual ? resolveActualModelName(actual, models, raw) : 'Default';
 
   const effortLabel = EFFORT_LEVELS.find((l) => l.id === effort)?.name ?? effort;
 

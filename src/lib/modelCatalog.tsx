@@ -120,15 +120,32 @@ export function effectiveModels(raw: SessionModelInfo[] | undefined | null): Mod
 
 export const ACCOUNT_DEFAULT_MARK = '*';
 
-function concreteTwin(id: string, models: Model[]): Model | undefined {
-  const others = models.filter((m) => m.id !== 'default');
-  const exact = others.find((m) => m.id === id);
+function versionsConflict(a: string, b: string): boolean {
+  const va = nameVersion(prettyModelName(a));
+  const vb = nameVersion(prettyModelName(b));
+  return !!va && !!vb && compareVersions(va, vb) !== 0;
+}
+
+/** Family alone is a guess: an account can list `opus` (5.6) while its default is Opus 5.5. A version conflict rules a row out. */
+function findModelRow(id: string, models: Model[]): Model | undefined {
+  const exact = models.find((m) => m.id === id);
   if (exact) return exact;
+  const name = prettyModelName(id);
+  const sameModel =
+    models.find((m) => m.resolvedId !== undefined && prettyModelName(m.resolvedId) === name) ??
+    models.find((m) => prettyModelName(m.id) === name);
+  if (sameModel) return sameModel;
   const fam = modelFamily(id);
   if (!fam) return undefined;
-  return others.find(
-    (m) => modelFamily(m.id) === fam || modelFamily(m.name) === fam,
+  return models.find(
+    (m) =>
+      (modelFamily(m.id) === fam || modelFamily(m.name) === fam) &&
+      !versionsConflict(id, m.resolvedId ?? m.id),
   );
+}
+
+function concreteTwin(id: string, models: Model[]): Model | undefined {
+  return findModelRow(id, models.filter((m) => m.id !== 'default'));
 }
 
 /** Only a session running ON default says what default is; a pinned session's model is the pick. */
@@ -148,9 +165,9 @@ export function withAccountDefaultLabel(
   const live =
     activeDefaultModel && activeDefaultModel !== 'default' ? activeDefaultModel : null;
   const pin = pinnedModel && pinnedModel !== 'default' ? pinnedModel : null;
-  const defaultId = live ?? pin ?? recommendedDefaultModel(raw)?.value ?? null;
+  const defaultId = live ?? pin ?? catalogDefaultId(raw);
   if (!defaultId) {
-    return models.map((m) => (m.id === 'default' ? { ...m, name: 'Account Default' } : m));
+    return models.map((m) => (m.id === 'default' ? { ...m, name: 'Default' } : m));
   }
   const twin = concreteTwin(defaultId, models);
   // The CLI's catalog label lags the server; reconcile against what ran.
@@ -176,38 +193,56 @@ export function modelFamily(id: string): string | null {
 }
 
 export function pickModelOption(model: string, models: Model[]): Model {
-  const exact = models.find((m) => m.id === model);
-  if (exact) return exact;
-  const fam = modelFamily(model);
-  if (fam) {
-    const byFamily = models.find(
-      (m) => modelFamily(m.id) === fam || modelFamily(m.name) === fam,
-    );
-    if (byFamily) return byFamily;
+  const row = findModelRow(model, models);
+  if (row) return row;
+  if (modelFamily(model) && nameVersion(prettyModelName(model))) {
+    const name = prettyModelName(model);
+    return { id: model, name, description: '', icon, shortName: name[0] };
   }
   return models[0];
 }
 
-/** The CLI stamps the `default` entry with the recommended model's own description. */
+/** The listed model "default" runs, or null when the catalog leaves it open. */
 export function recommendedDefaultModel(
   raw?: SessionModelInfo[] | null,
 ): SessionModelInfo | null {
-  if (!raw) return null;
-  const def = raw.find((m) => m.value === 'default');
-  if (!def) return null;
+  const def = raw?.find((m) => m.value === 'default');
+  if (!raw || !def) return null;
+  const resolved = def.resolvedModel;
   const others = raw.filter((m) => m.value !== 'default');
-  const byDescription = others.find(
-    (m) => !!def.description && m.description === def.description,
+  if (resolved) {
+    const name = prettyModelName(resolved);
+    const byResolved = others.find((m) => prettyModelName(m.resolvedModel ?? m.value) === name);
+    if (byResolved) return byResolved;
+  }
+  const candidates = resolved
+    ? others.filter((m) => !versionsConflict(resolved, m.resolvedModel ?? m.value))
+    : others;
+  // Several models share one description ("Fastest for quick answers"), so only a lone match identifies the default.
+  const only = (matches: SessionModelInfo[]) => (matches.length === 1 ? matches[0] : null);
+  const byDescription = only(
+    candidates.filter((m) => !!def.description && m.description === def.description),
   );
   if (byDescription) return byDescription;
   const fam = modelFamily(def.description ?? '');
-  if (fam) {
-    const byFamily = others.find(
-      (m) => modelFamily(m.value) === fam || modelFamily(m.displayName) === fam,
-    );
-    if (byFamily) return byFamily;
-  }
-  return null;
+  if (!fam) return null;
+  const version = nameVersion(def.description);
+  return only(
+    candidates.filter((m) => {
+      if (modelFamily(m.value) !== fam && modelFamily(m.displayName) !== fam) return false;
+      const rowVersion = nameVersion(catalogModelName(m));
+      return !version || !rowVersion || compareVersions(version, rowVersion) === 0;
+    }),
+  );
+}
+
+/** What "default" runs with no pin and no live session; the resolved id still names it when no row does. */
+export function catalogDefaultId(raw?: SessionModelInfo[] | null): string | null {
+  return (
+    recommendedDefaultModel(raw)?.value ??
+    raw?.find((m) => m.value === 'default')?.resolvedModel ??
+    null
+  );
 }
 
 export function prettyModelName(id: string): string {
@@ -248,14 +283,7 @@ export function resolveActualModelName(
   if (fromRaw) return fromRaw;
   const fromFallback = FALLBACK_MODELS.find((m) => m.id === id)?.name;
   if (fromFallback) return fromFallback;
-  const fam = modelFamily(id);
-  if (fam) {
-    const byFamily = models.find(
-      (m) => m.id !== 'default' && (modelFamily(m.id) === fam || modelFamily(m.name) === fam),
-    );
-    if (byFamily) return byFamily.name;
-  }
-  return prettyModelName(id);
+  return concreteTwin(id, models)?.name ?? prettyModelName(id);
 }
 
 export function modelPickerLabel(

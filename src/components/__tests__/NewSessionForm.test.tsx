@@ -110,7 +110,7 @@ describe('NewSessionForm — model picker', () => {
     render(<Harness />);
     fireEvent.click(await screen.findByTitle('Sonnet'));
     expect(screen.getAllByText('Fable 5').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Account Default').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Default').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Haiku').length).toBeGreaterThan(0);
   });
 

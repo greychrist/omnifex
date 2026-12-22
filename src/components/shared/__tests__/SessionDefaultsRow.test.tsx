@@ -64,7 +64,7 @@ describe('SessionDefaultsRow', () => {
     render(<Harness engine="claude" />);
     fireEvent.click(screen.getByText('Sonnet'));
     expect(screen.getAllByText('Fable 5').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Account Default').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Default')).toHaveLength(2); // the model row and the permissions trigger
   });
 
   it("engine='claude' permission picker lists all six CLI modes when opened", () => {
