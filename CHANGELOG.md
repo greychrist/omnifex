@@ -5,6 +5,17 @@ All notable changes to OmniFex (formerly GreyChrist) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.107] — 2026-12-22
+
+### Fixed
+
+- The model picker names an account's default by the version it really runs. Where an organization's default is Opus 5.5 and Opus 5.6 is also available, the default was labeled "Opus 5.6 *" and the real Opus 5.6 was missing from the list; both are now listed, and picking Opus 5.6 runs it. If you picked "Opus 5.6 *" on such an account before, pick Opus 5.6 again.
+- The session summary line and models picked from More models no longer show another version's name.
+
+### Changed
+
+- When Claude Code's model list doesn't say which model an account defaults to, the picker reads "Default" instead of guessing one.
+
 ## [0.5.106] — 2026-12-22
 
 ### Changed
