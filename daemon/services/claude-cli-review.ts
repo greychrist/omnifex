@@ -104,6 +104,39 @@ import { probeBinaryVersion } from './util/exec-text';
  *    record), so the link survives a restart. Remote Control changelog entries are therefore
  *    in reach from now on: read them.
  *
+ * Last review: 2.1.355 -> 2.1.356 on 2026-12-22. Findings: none; nothing
+ * changed in the app. Both versions installed; compiled-binary mode.
+ *
+ *  - Changelog: one line, "Bug fixes and reliability improvements". It names
+ *    no surface, so this pass rests on the checks below.
+ *  - Pool presence: nothing extractable from 2.1.355 either (both compiled).
+ *    /usage anchors unchanged (Current session 1, Current week 2, What's
+ *    contributing to your usage 1, Estimated cost: 1).
+ *  - Ad-hoc diff of both binaries' printable strings (as last pass; output
+ *    capped, so a skim): `jschunk-*` hashes and unrelated literals joined at
+ *    their edges. CLAUDE_* env names +0 -0; every `--flag` difference is a
+ *    joined literal. No record type, control request or hook event seen.
+ *  - SDK typings 0.3.355 -> 0.3.356: requests +0 -0 (64); sdk.d.ts +0 -0.
+ *  - Transcripts by 2.1.356 (1 file): nothing Unrecognized, 0 new keys,
+ *    0 new attachment types.
+ *  - Stdout probe (258 frames, 18 kinds, $0.04): no Unrecognized frame, no
+ *    unhandled CLI -> host request, no new kind or key; every catalog model
+ *    has its own price row. 1 of 8 task_progress with a summary.
+ *    task_notification keys as in 2.1.355. commands_changed and
+ *    tool_progress did not print this run: timing and model choice, not a
+ *    removal.
+ *  - Installed vs OmniFex: hook events, control subtypes, flags, SDK
+ *    catalog all clean.
+ *
+ *  Script + prompt: nothing stale.
+ *
+ *  OPEN ITEMS (carry forward; re-check each review):
+ *   - api_retry usage-limit wait (2.1.348 doc): up to 6 h retrying with
+ *     no frame we read, so an at-limit session shows only a spinner.
+ *     Check the first real at-limit session's tab. Still none seen
+ *     through 2026-12-22 (no API-error record in the 42 transcripts of
+ *     the last 3 days, both accounts).
+ *
  * Last review: 2.1.354 -> 2.1.355 on 2026-12-22. Findings: none; nothing
  * changed in the app. Both versions installed; compiled-binary mode.
  *
@@ -7868,7 +7901,7 @@ import { probeBinaryVersion } from './util/exec-text';
  * `~/.claude.json` fix (we read-modify-write that file, never replace it), and
  * the VSCode screen-reader work.
  */
-export const REVIEWED_CLI_VERSION = '2.1.355';
+export const REVIEWED_CLI_VERSION = '2.1.356';
 
 // Mirrored in src/lib/api.ts; the renderer can't import from daemon/.
 export const CLI_REVIEW_REPO_DIR_SETTING_KEY = 'cli_review_repo_dir';
