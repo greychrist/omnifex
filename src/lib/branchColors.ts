@@ -12,6 +12,10 @@ export const BRANCH_COLORS_PALETTE = [
 const MAIN_FOLDER_BLUE = '#3b82f6';
 const TRUNK_NAMES = new Set(['main', 'master']);
 
+export function isTrunkBranch(name: string): boolean {
+  return TRUNK_NAMES.has(name);
+}
+
 export interface ResolveInput {
   pins: Record<string, string>;
   mainFolderBranch: string | null;
@@ -43,7 +47,7 @@ export function resolveBranchColors(input: ResolveInput): ResolveOutput {
       used.add(pinned);
       continue;
     }
-    if (TRUNK_NAMES.has(branch)) {
+    if (isTrunkBranch(branch)) {
       trunkBlack.add(branch);
       continue;
     }

@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { GitBranch, Folder, GitCompare, Palette, RotateCcw, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { isTrunkBranch } from '@/lib/branchColors';
 import { GIT_FILE_STATUS_STYLE, GIT_STATUS_ORDER, hasGitChanges, summarizeGitCounts } from '@/lib/gitStatusStyle';
 import type { GitStatusCounts } from '@/lib/api';
 import { GitChangeCounts } from '@/components/shared/GitChangeCounts';
@@ -12,6 +13,7 @@ export interface GitBranchBadgeProps {
   name: string;
   counts: GitStatusCounts;
   color: string | null;
+  /** Styling only: false once the trunk has a color of its own. */
   isTrunk: boolean;
   path?: string;
   error?: string | null;
@@ -157,7 +159,7 @@ export const GitBranchBadge: React.FC<GitBranchBadgeProps> = ({
               {name}
             </div>
             <div className="text-[11px] text-muted-foreground mt-0.5">
-              {isTrunk ? 'Trunk branch' : 'Feature / topic branch'}
+              {isTrunkBranch(name) ? 'Trunk branch' : 'Feature / topic branch'}
             </div>
           </div>
 

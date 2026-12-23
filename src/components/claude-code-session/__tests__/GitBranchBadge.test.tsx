@@ -98,6 +98,20 @@ describe('GitBranchBadge — icon', () => {
   });
 });
 
+describe('GitBranchBadge — branch kind', () => {
+  it('still calls main the trunk once it has a color of its own', () => {
+    render(<GitBranchBadge {...base} color="#3b82f6" isTrunk={false} />);
+    openPopover();
+    expect(screen.getByText('Trunk branch')).toBeTruthy();
+  });
+
+  it('calls any other branch a feature branch', () => {
+    render(<GitBranchBadge {...base} name="feat/x" color="#3b82f6" isTrunk={false} />);
+    fireEvent.click(screen.getByRole('button', { name: /feat\/x/i }));
+    expect(screen.getByText('Feature / topic branch')).toBeTruthy();
+  });
+});
+
 describe('GitBranchBadge — text variant', () => {
   it('drops the chip: no border or fill, the branch color on the text alone', () => {
     render(<GitBranchBadge {...base} color="#ff0000" isTrunk={false} variant="text" />);

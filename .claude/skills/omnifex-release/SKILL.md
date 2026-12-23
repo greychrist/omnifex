@@ -51,9 +51,9 @@ Act on it before anything else:
    touches, in the section's own voice, no version numbers or "new in". Most
    releases need nothing; report "checked, no change" rather than inventing one.
 4. **Bump** — `bash ${CLAUDE_SKILL_DIR}/scripts/bump.sh $V < /tmp/changelog-$V.md`
-   (edits `package.json` and `CHANGELOG.md`; refuses an existing tag).
+   (edits `package.json`, `package-lock.json` and `CHANGELOG.md`; refuses an existing tag).
 5. **Commit, tag, push** —
-   `git add package.json CHANGELOG.md README.md && git commit -m "chore: bump version to $V" && git tag v$V && git push origin main v$V`.
+   `git add package.json package-lock.json CHANGELOG.md README.md && git commit -m "chore: bump version to $V" && git tag v$V && git push origin main v$V`.
    Include README.md only if step 3 changed it.
 6. **Build** — run **in the background** (`run_in_background: true`), then wait
    for the task notification. Do not `sleep`, do not poll with `tail`.

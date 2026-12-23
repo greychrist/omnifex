@@ -136,7 +136,8 @@ function readStatusCounts(
     execFile(
       gitBinary(),
       // --no-optional-locks: a plain status rewrites .git/index, which the index watcher would see, so every poll triggered another.
-      ['--no-optional-locks', 'status', '--porcelain=v1', '-z', '--ignore-submodules=dirty'],
+      // Untracked files listed one by one, so the badge agrees with the diff viewer (git-diff.ts).
+      ['--no-optional-locks', 'status', '--porcelain=v1', '-z', '--untracked-files=all', '--ignore-submodules=dirty'],
       {
         cwd: projectPath,
         maxBuffer: 16 * 1024 * 1024,

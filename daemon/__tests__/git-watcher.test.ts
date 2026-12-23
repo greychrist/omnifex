@@ -162,6 +162,21 @@ describe('git-watcher service', () => {
       }
     });
 
+    it('counts every file in an untracked folder, as the diff viewer lists them', async () => {
+      const repo = makeTempRepo();
+      tempDirs.push(repo);
+      fs.mkdirSync(path.join(repo, 'images'));
+      for (const f of ['a.png', 'b.png', 'c.png']) fs.writeFileSync(path.join(repo, 'images', f), 'x');
+
+      const svc = makeService();
+      const { watchId, snapshot } = await svc.start(repo);
+      try {
+        expect(snapshot.repos[0].root.counts.untracked).toBe(3);
+      } finally {
+        svc.stop(watchId);
+      }
+    });
+
     it('emits when a new peer worktree is added', async () => {
       const repo = makeTempRepo();
       tempDirs.push(repo);
