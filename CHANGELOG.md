@@ -5,6 +5,18 @@ All notable changes to OmniFex (formerly GreyChrist) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.109] — 2026-12-23
+
+### Fixed
+
+- The context-pressure banner appears as soon as a turn passes your budget. The header's context size, the banner and the tab status used a count that was only refreshed between turns, so a long turn could go well past the budget with no banner. They now follow Claude's latest reply, as the timeline rail already did.
+
+### Changed
+
+- The context size includes Claude's latest reply, so it can read slightly higher than before and matches the timeline rail.
+- The Claude Code release review runs from a shorter prompt and ends with a brief report: whether anything is broken, what was fixed, and what is left for you to do.
+- Reviewed against Claude Code 2.1.357. Nothing in OmniFex needed to change for it, and the Updates button no longer flags that version as unchecked.
+
 ## [0.5.108] — 2026-12-22
 
 ### Changed
