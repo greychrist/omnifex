@@ -27,9 +27,8 @@ describe('CLI_REVIEW_PROMPT', () => {
     expect(CLI_REVIEW_PROMPT).toContain('REVIEWED_CLI_VERSION');
   });
 
-  it('asks for a binary diff, not just a changelog read', () => {
-    expect(CLI_REVIEW_PROMPT).toContain('versions/');
-    expect(CLI_REVIEW_PROMPT).toMatch(/merge-strategy map/i);
+  it('asks for the diff, not just a changelog read', () => {
+    expect(CLI_REVIEW_PROMPT).toMatch(/Installed vs OmniFex/);
     expect(CLI_REVIEW_PROMPT).toContain('cliSidechannelRecords.ts');
   });
 
@@ -41,11 +40,11 @@ describe('CLI_REVIEW_PROMPT', () => {
 
 describe('CLI_REVIEW_PROMPT pointers', () => {
   const REPO = path.resolve(__dirname, '../../..');
-  const PATH_RE = /`((?:src|electron|docs|scripts|macos|packaging)\/[\w./-]+?)(?::\d+)?`/g;
+  const PATH_RE = /`((?:src|daemon|docs|scripts|macos|packaging)\/[\w./-]+?)(?::\d+)?`/g;
 
   it('names only repo paths that exist', () => {
     const paths = [...CLI_REVIEW_PROMPT.matchAll(PATH_RE)].map((m) => m[1].replace(/\/$/, ''));
-    expect(paths.length).toBeGreaterThan(15);
+    expect(paths.length).toBeGreaterThan(30);
     const missing = paths.filter((p) => !fs.existsSync(path.join(REPO, p)));
     expect(missing).toEqual([]);
   });
@@ -64,7 +63,7 @@ describe('CLI_REVIEW_PROMPT pointers', () => {
     expect(missing).toEqual([]);
   });
 
-  it('points at the binary-diff script it relies on', () => {
+  it('points at the diff script it relies on', () => {
     expect(CLI_REVIEW_PROMPT).toContain('npm run cli-review:diff');
     const pkg = JSON.parse(fs.readFileSync(path.join(REPO, 'package.json'), 'utf8'));
     expect(pkg.scripts['cli-review:diff']).toContain('scripts/cli-review-diff.ts');
@@ -87,8 +86,13 @@ describe('CLI_REVIEW_PROMPT pointers', () => {
     expect(CLI_REVIEW_PROMPT).toMatch(/ANCHOR NOT FOUND/);
   });
 
+  it('asks for a short report: the verdict, what was fixed, what the user should do', () => {
+    expect(CLI_REVIEW_PROMPT).toContain('**Fixed**');
+    expect(CLI_REVIEW_PROMPT).toContain('**For you to do**');
+  });
+
   it('keeps only silent failures as open items', () => {
-    expect(CLI_REVIEW_PROMPT).toMatch(/open item stays only if it would fail silently/);
+    expect(CLI_REVIEW_PROMPT).toMatch(/open item only if it would fail silently/);
   });
 });
 

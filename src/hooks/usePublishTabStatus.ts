@@ -17,6 +17,8 @@ interface UsePublishTabStatusArgs {
   messages: JsonlNode[];
   subagents: Subagent[];
   contextUsage: SessionContextUsage | null;
+  /** From selectContextTokens, so the tab status agrees with the session header. */
+  contextTokens: number;
   branch: string | null;
   files: GitStatusCounts;
   pendingPermission: { toolName?: string } | null;
@@ -34,6 +36,7 @@ export function usePublishTabStatus({
   messages,
   subagents,
   contextUsage,
+  contextTokens,
   branch,
   files,
   pendingPermission,
@@ -81,9 +84,9 @@ export function usePublishTabStatus({
       },
       contextUsage: contextUsage
         ? {
-            totalTokens: contextUsage.totalTokens,
+            totalTokens: contextTokens,
             maxTokens: contextUsage.maxTokens,
-            percentage: contextUsage.percentage,
+            percentage: Math.min(100, Math.round((contextTokens / contextUsage.maxTokens) * 100)),
           }
         : null,
       branch,
@@ -104,6 +107,7 @@ export function usePublishTabStatus({
     messages,
     subagents,
     contextUsage,
+    contextTokens,
     branch,
     files,
     pendingPermission,

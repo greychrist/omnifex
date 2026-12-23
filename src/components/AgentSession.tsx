@@ -20,6 +20,7 @@ import { resolveContextLimit } from "@/lib/contextLimit";
 import { withoutWithdrawnPermission } from "@/lib/types/permissionRequest";
 import { SessionActionsProvider, type SessionActions } from "@/contexts/SessionActionsContext";
 import { selectContextTokens } from "@/lib/contextPressure";
+import { contextTokensNow } from "@/lib/turnDelta";
 import { observeCacheTtlMs, lastAssistantAnchorMs, lastCacheTtlChange } from "@/lib/cacheExpiry";
 import { latestMcpServerErrors } from "@/lib/mcpServerErrors";
 import { useAccountVerdict } from "@/hooks/useAccountVerdict";
@@ -840,24 +841,7 @@ export const AgentSession: React.FC<AgentSessionProps> = ({
   const onStreamingChangeRef = useRef(onStreamingChange);
   onStreamingChangeRef.current = onStreamingChange;
 
-  // Last assistant turn only: summing every turn is cumulative tokens, not context.
-  useEffect(() => {
-    let last: { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number } | undefined;
-    for (let i = messages.length - 1; i >= 0; i -= 1) {
-      const msg = messages[i];
-      if (msg.kind === 'assistant') {
-        const usage = msg.raw.message?.usage as typeof last;
-        if (usage) { last = usage; break; }
-      }
-    }
-    const tokens = last
-      ? (last.input_tokens || 0)
-        + (last.cache_read_input_tokens || 0)
-        + (last.cache_creation_input_tokens || 0)
-        + (last.output_tokens || 0)
-      : 0;
-    setTotalTokens(tokens);
-  }, [messages]);
+  useEffect(() => { setTotalTokens(contextTokensNow(messages)); }, [messages]);
 
   const {
     contextPressure: contextPressureSetting,
@@ -867,7 +851,7 @@ export const AgentSession: React.FC<AgentSessionProps> = ({
   } = useSessionGauges();
 
   const { tokens: gaugeTokens, sdkMaxTokens } = useMemo(
-    () => selectContextTokens({ contextUsage, fallbackTokens: totalTokens }),
+    () => selectContextTokens({ contextUsage, transcriptTokens: totalTokens }),
     [contextUsage, totalTokens],
   );
   const contextLimit = useMemo(
@@ -1411,6 +1395,7 @@ export const AgentSession: React.FC<AgentSessionProps> = ({
     messages,
     subagents,
     contextUsage,
+    contextTokens: gaugeTokens,
     branch: gitStatus?.branch ?? null,
     files: gitStatus?.counts ?? NO_GIT_CHANGES,
     pendingPermission,

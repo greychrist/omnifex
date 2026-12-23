@@ -104,6 +104,45 @@ import { probeBinaryVersion } from './util/exec-text';
  *    record), so the link survives a restart. Remote Control changelog entries are therefore
  *    in reach from now on: read them.
  *
+ * Last review: 2.1.356 -> 2.1.357 on 2026-12-22. Findings: none; nothing
+ * changed in the app. Both versions installed; compiled-binary mode.
+ *
+ *  - Changelog: one line, "Bug fixes and reliability improvements". It names
+ *    no surface, so this pass rests on the checks below.
+ *  - Pool presence: nothing extractable from 2.1.356 either (both compiled).
+ *    /usage anchors unchanged (Current session 1, Current week 2, What's
+ *    contributing to your usage 1, Estimated cost: 1).
+ *  - Ad-hoc diff of both binaries' printable strings: unrelated literals
+ *    joined at their edges. Every CLAUDE_* env name and `--flag` in the
+ *    difference is in both binaries. Four-word runs compared in full,
+ *    output skimmed; identifiers only in part (1,129 of 2,277 candidates,
+ *    time-capped). No record type, control request or hook event seen.
+ *  - SDK typings 0.3.356 -> 0.3.357: requests +0 -0 (64); sdk.d.ts +0 -0.
+ *  - Transcripts by 2.1.357 (1 file): nothing Unrecognized, 0 new keys,
+ *    0 new attachment types.
+ *  - Stdout probe (182 frames, 17 kinds, $0.02): no Unrecognized frame, no
+ *    unhandled CLI -> host request, no new kind or key; every catalog model
+ *    has its own price row. 1 of 8 task_progress with a summary; the
+ *    subagent's task_notification still carries handback_report.
+ *    keep_alive, background_tasks_changed and commands_changed did not
+ *    print this run: timing and model choice, not a removal.
+ *  - Installed vs OmniFex: hook events, control subtypes, flags, SDK
+ *    catalog all clean.
+ *
+ *  Script + prompt: script unchanged. Prompt cut by about half: it repeated
+ *  the script's own labels and asked for source reads a compiled binary
+ *  can't give. Clean passes now skip the mapping steps and get a short
+ *  block; the raw-string diff of the two binaries is dropped as noise. The
+ *  prompt test now checks `daemon/` paths (it checked `electron/`).
+ *  The report is now verdict / fixed / for you to do; evidence stays here.
+ *
+ *  OPEN ITEMS (carry forward; re-check each review):
+ *   - api_retry usage-limit wait (2.1.348 doc): up to 6 h retrying with
+ *     no frame we read, so an at-limit session shows only a spinner.
+ *     Check the first real at-limit session's tab. Still none seen
+ *     through 2026-12-22 (no API-error record in the 39 transcripts of
+ *     the last 3 days, both accounts).
+ *
  * Last review: 2.1.355 -> 2.1.356 on 2026-12-22. Findings: none; nothing
  * changed in the app. Both versions installed; compiled-binary mode.
  *
@@ -7901,7 +7940,7 @@ import { probeBinaryVersion } from './util/exec-text';
  * `~/.claude.json` fix (we read-modify-write that file, never replace it), and
  * the VSCode screen-reader work.
  */
-export const REVIEWED_CLI_VERSION = '2.1.356';
+export const REVIEWED_CLI_VERSION = '2.1.357';
 
 // Mirrored in src/lib/api.ts; the renderer can't import from daemon/.
 export const CLI_REVIEW_REPO_DIR_SETTING_KEY = 'cli_review_repo_dir';

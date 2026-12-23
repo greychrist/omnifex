@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { JsonlNode } from '@/types/jsonl';
 import { classifyJsonlLine } from '../jsonlClassifier';
-import { DEFAULT_CONTEXT_JUMP_TOKENS, turnContextTotal, turnDeltaSeries } from '../turnDelta';
+import { DEFAULT_CONTEXT_JUMP_TOKENS, contextTokensNow, turnContextTotal, turnDeltaSeries } from '../turnDelta';
 
 const assistant = (total: number, receivedAt = '2026-07-30T10:00:00Z'): JsonlNode =>
   ({
@@ -110,6 +110,21 @@ describe('turnContextTotal', () => {
 
 // CLI 2.1.265: a forked skill's kickoff prompt carries `parent_tool_use_id` and
 // classifies as a prompt.
+describe('contextTokensNow', () => {
+  it('reads the latest main-thread reply, past tool results and subagents', () => {
+    expect(contextTokensNow([assistant(299_000), prompt(), assistant(311_000), toolResult(), sidechain(20_000), forwarded(9_000)])).toBe(311_000);
+  });
+
+  it('is 0 right after a compaction: the replies before it no longer describe the window', () => {
+    expect(contextTokensNow([assistant(311_000), compactBoundary()])).toBe(0);
+    expect(contextTokensNow([assistant(311_000), compactBoundary(), assistant(40_000)])).toBe(40_000);
+  });
+
+  it('is 0 with no replies', () => {
+    expect(contextTokensNow([prompt()])).toBe(0);
+  });
+});
+
 describe('forked subagent / skill kickoff prompts are not turn anchors', () => {
   const forwardedPrompt = (): JsonlNode =>
     ({

@@ -114,15 +114,16 @@ export function evaluateContextPressure(opts: {
   return { level: contextPressureLevel({ tokens, limit, setting }), budgetTokens, pct };
 }
 
+/** The CLI count leaves out the latest reply and is only fetched between turns, so it is the fallback. */
 export function selectContextTokens(opts: {
   contextUsage: { totalTokens: number; maxTokens: number } | null | undefined;
-  fallbackTokens: number;
+  transcriptTokens: number;
 }): { tokens: number; sdkMaxTokens: number | null } {
-  const { contextUsage, fallbackTokens } = opts;
-  if (contextUsage) {
-    return { tokens: contextUsage.totalTokens, sdkMaxTokens: contextUsage.maxTokens };
-  }
-  return { tokens: fallbackTokens, sdkMaxTokens: null };
+  const { contextUsage, transcriptTokens } = opts;
+  return {
+    tokens: transcriptTokens > 0 ? transcriptTokens : (contextUsage?.totalTokens ?? 0),
+    sdkMaxTokens: contextUsage?.maxTokens ?? null,
+  };
 }
 
 export function formatTokens(n: number): string {

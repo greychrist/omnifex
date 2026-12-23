@@ -31,7 +31,7 @@ function publish(messages: JsonlNode[], subagents: Subagent[]) {
   renderHook(() =>
     usePublishTabStatus({
       tabId: 'tab-1', title: 't', projectPath: '/p', sessionId: 'sess-1', sessionStarted: true, isStarting: false,
-      turnRunning: false, hasError: false, messages, subagents, contextUsage: null,
+      turnRunning: false, hasError: false, messages, subagents, contextUsage: null, contextTokens: 0,
       branch: null, files: { modified: 0, added: 0, renamed: 0, deleted: 0, untracked: 0 }, pendingPermission: null,
     }),
   );
@@ -67,5 +67,20 @@ describe('usePublishTabStatus — background agents outside the tab', () => {
     );
     expect(summary.activeAgents).toBe(1);
     expect(summary.promptStatus).toBe('working');
+  });
+});
+
+describe('usePublishTabStatus — context', () => {
+  it('publishes the live token count against the CLI window, not the reading taken before the turn', () => {
+    renderHook(() =>
+      usePublishTabStatus({
+        tabId: 'tab-1', title: 't', projectPath: '/p', sessionId: 'sess-1', sessionStarted: true, isStarting: false,
+        turnRunning: true, hasError: false, messages: [], subagents: [],
+        contextUsage: { categories: [], totalTokens: 100_000, maxTokens: 200_000, rawMaxTokens: 200_000, percentage: 50, model: 'm' },
+        contextTokens: 150_000,
+        branch: null, files: { modified: 0, added: 0, renamed: 0, deleted: 0, untracked: 0 }, pendingPermission: null,
+      }),
+    );
+    expect(published[published.length - 1].contextUsage).toEqual({ totalTokens: 150_000, maxTokens: 200_000, percentage: 75 });
   });
 });

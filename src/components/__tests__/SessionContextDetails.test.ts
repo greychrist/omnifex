@@ -48,6 +48,14 @@ describe('readContext free-space detection', () => {
   });
 });
 
+describe('readContext tokens', () => {
+  it('shows the transcript total when a running turn has passed the CLI reading', () => {
+    const reading = readContext({ totalTokens: 62_000, contextLimit: 200_000, contextUsage: usage([]) })!;
+    expect(reading.tokens).toBe(62_000);
+    expect(reading.pct).toBe(31);
+  });
+});
+
 describe('readContext band order', () => {
   const rows: SessionContextUsageCategory[] = [
     { id: 'system_prompt', name: 'System prompt', tokens: 3_000, color: 'x', kind: 'used' },

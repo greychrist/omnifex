@@ -193,19 +193,25 @@ describe('evaluateContextPressure — inert cases', () => {
 });
 
 describe('selectContextTokens', () => {
-  it('prefers the live CLI usage when present', () => {
-    expect(
-      selectContextTokens({
-        contextUsage: { totalTokens: 123_000, maxTokens: 1_000_000 },
-        fallbackTokens: 90_000,
-      }),
-    ).toEqual({ tokens: 123_000, sdkMaxTokens: 1_000_000 });
+  const contextUsage = { totalTokens: 299_714, maxTokens: 1_000_000 };
+
+  it('takes the latest reply over the CLI count, which leaves out that reply and goes stale mid-turn', () => {
+    const { tokens, sdkMaxTokens } = selectContextTokens({ contextUsage, transcriptTokens: 312_072 });
+    expect(tokens).toBe(312_072);
+    expect(sdkMaxTokens).toBe(1_000_000);
+    expect(evaluateContextPressure({ tokens, limit: 1_000_000, setting: ON({ value: 300_000 }) }).level).toBe('critical');
   });
 
-  it('falls back to the last-assistant-turn estimate when absent', () => {
-    expect(
-      selectContextTokens({ contextUsage: null, fallbackTokens: 90_000 }),
-    ).toEqual({ tokens: 90_000, sdkMaxTokens: null });
+  it('follows the latest reply down when the CLI trims the context without a compaction', () => {
+    expect(selectContextTokens({ contextUsage, transcriptTokens: 180_000 }).tokens).toBe(180_000);
+  });
+
+  it('uses the CLI count when no reply describes the window, as right after a compaction', () => {
+    expect(selectContextTokens({ contextUsage, transcriptTokens: 0 }).tokens).toBe(299_714);
+  });
+
+  it('works from the transcript alone before the CLI has answered', () => {
+    expect(selectContextTokens({ contextUsage: null, transcriptTokens: 90_000 })).toEqual({ tokens: 90_000, sdkMaxTokens: null });
   });
 });
 

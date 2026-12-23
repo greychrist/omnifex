@@ -5,7 +5,7 @@ import type { SessionContextUsage, SessionContextUsageCategory } from "@/lib/api
 import { fireAndLog } from "@/lib/fireAndLog";
 import { SignalActionCard } from "./signals/SignalActionCard";
 import { SignalEventLog } from "./signals/SignalEventLog";
-import { formatTokens, type ContextPressureLevel } from "@/lib/contextPressure";
+import { formatTokens, selectContextTokens, type ContextPressureLevel } from "@/lib/contextPressure";
 import type { SessionSignal } from "@/lib/signals/types";
 import { loadoutSummary, type LoadoutCounts } from "@/lib/sessionLoadout";
 import { readCompactWindow, compactWindowText, type CompactWindow } from "@/lib/compactWindow";
@@ -148,7 +148,7 @@ export function readContext({
   modelWindow,
 }: ContextInputs): ContextReading | null {
   const fromCli = contextUsage !== undefined && contextUsage !== null;
-  const tokens = fromCli ? contextUsage.totalTokens : totalTokens;
+  const { tokens } = selectContextTokens({ contextUsage, transcriptTokens: totalTokens });
   const cliLimit = fromCli ? contextUsage.maxTokens : null;
   const limit = contextLimit;
   if (tokens <= 0 || limit <= 0) return null;

@@ -49,6 +49,17 @@ export function turnContextTotal(node: JsonlNode): number | null {
   return total > 0 ? total : null;
 }
 
+/** 0 when nothing has been read since the last compaction. */
+export function contextTokensNow(messages: JsonlNode[]): number {
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    const node = messages[i];
+    if (node.kind === 'system' && node.subtype === 'compact_boundary') return 0;
+    const total = turnContextTotal(node);
+    if (total !== null) return total;
+  }
+  return 0;
+}
+
 function lastTotalInRange(
   messages: JsonlNode[],
   from: number,
