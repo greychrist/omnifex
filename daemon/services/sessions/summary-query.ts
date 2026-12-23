@@ -103,7 +103,8 @@ export async function runCliOnce(p: RunPromptParams): Promise<CliRunResult> {
     args,
     {
       cwd: p.cwd,
-      env: buildClaudeEnv(p.configDir),
+      // One-shot: nothing reads the cache back, and writing it costs up to twice the input rate.
+      env: buildClaudeEnv(p.configDir, { DISABLE_PROMPT_CACHING: '1' }),
       stdio: ['ignore', 'pipe', 'pipe'],
     },
   );

@@ -72,7 +72,7 @@ const ENGINE_DEFAULTS: Record<
   AccountEngine,
   { permission: string; effort: string }
 > = {
-  claude: { permission: "acceptEdits", effort: "high" },
+  claude: { permission: "acceptEdits", effort: "auto" },
   codex: { permission: "workspace-edit", effort: "medium" },
 };
 

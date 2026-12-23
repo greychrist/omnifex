@@ -339,6 +339,8 @@ describe('runCliOnce (default RunPromptFn)', () => {
     );
     expect(opts.cwd).toBe('/tmp/scratch');
     expect(opts.env.CLAUDE_CONFIG_DIR).toBe('/tmp/conf');
+    // A one-shot run never reads its cache back, and the default 1h write costs twice the input rate.
+    expect(opts.env.DISABLE_PROMPT_CACHING).toBe('1');
 
     fake.stdout.push(JSON.stringify({ result: 'a short summary.' }));
     fake.stdout.push(null);

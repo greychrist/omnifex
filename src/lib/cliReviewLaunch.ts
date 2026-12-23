@@ -48,7 +48,7 @@ export function buildCliReviewLaunch({
       initialPrompt: renderCliReviewPrompt(reviewedVersion, installedVersion),
       initialSessionConfig: {
         model: d?.model ?? 'opus',
-        effort: d?.effort ?? 'high',
+        effort: d?.effort ?? 'auto',
         permissionMode: d?.permissionMode ?? 'acceptEdits',
         accountResolution: resolution,
       },

@@ -29,6 +29,7 @@ export default defineConfig(
       // Not in any tsconfig: typed linting would only produce parse errors.
       'postcss.config.js',
       'scripts/**',
+      '.claude/skills/**',
     ],
   },
 

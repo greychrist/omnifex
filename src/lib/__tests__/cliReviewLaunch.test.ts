@@ -84,7 +84,7 @@ describe('buildCliReviewLaunch', () => {
 
   it('falls back to the app defaults when the account has none', () => {
     const cfg = buildCliReviewLaunch({ ...base, pair: pair(slot(account())) }).tab.initialSessionConfig;
-    expect(cfg).toMatchObject({ model: 'opus', effort: 'high', permissionMode: 'acceptEdits' });
+    expect(cfg).toMatchObject({ model: 'opus', effort: 'auto', permissionMode: 'acceptEdits' });
   });
 
   it('bakes the resolution in so the session spawns under the resolved account', () => {

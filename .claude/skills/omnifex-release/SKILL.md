@@ -38,7 +38,9 @@ Act on it before anything else:
 
 ## Runbook
 
-1. **Gates** — `npm run check && npm test && npm run test:swift && npm run build`. All pass or stop.
+1. **Gates** — run `/verify` once, before the preflight commit. All pass or stop.
+   A `/verify` that passed earlier in this session counts if nothing was edited
+   since. Don't repeat it after the commit or the bump.
 2. **Release notes** — write the CHANGELOG body for this version to
    `/tmp/changelog-$V.md` with the Write tool (body only: `### Added` /
    `### Changed` / `### Fixed` / `### Removed`, Keep-a-Changelog style,

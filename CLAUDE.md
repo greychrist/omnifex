@@ -27,6 +27,11 @@ worktree, even when a skill asks for one.
 - Mark a closing todo (`Report`, `Verify`, …) completed before writing the final
   summary: the session ends with that summary, and a status flipped after it is
   never saved, so OmniFex shows a phantom in-flight item.
+- While working, run only the tests next to what you changed. Run the full suite
+  once at the end, and don't repeat a run that passed with nothing edited since.
+  Check as much as you need for a bug that is hard to reproduce, or for account,
+  session-lifecycle or migration work.
+- For a change to anything drawn, look at it with `/ui-check` before calling it done.
 - Report the commands you ran and whether they passed. Commit only when Greg asks.
 - Do not install tools, plugins or MCP servers during ordinary repo work.
 - If the Claude CLI already does something through a flag or output mode, drive

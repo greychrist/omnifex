@@ -322,7 +322,7 @@ export const AgentSession: React.FC<AgentSessionProps> = ({
   const [permissionMode, setPermissionMode] = useState<string>(initialSessionConfig?.permissionMode ?? "acceptEdits");
   // Outranks every guess: a history load that lands later must not overwrite it.
   const livePermissionModeRef = useRef<string | null>(null);
-  const [effort, setEffort] = useState<EffortLevel>(initialSessionConfig?.effort ?? 'high');
+  const [effort, setEffort] = useState<EffortLevel>(initialSessionConfig?.effort ?? 'auto');
   const tabContextForAgent = useTabContext();
   const initialAgentFromTab: import('@/lib/api').AgentKind =
     tabContextForAgent.getTabById(tabId || 'default')?.agent ?? 'claude';

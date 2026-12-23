@@ -387,7 +387,7 @@ const TabPanelImpl: React.FC<TabPanelProps> = ({ tab, isActive }) => {
         accountIcon: account.icon,
         initialSessionConfig: {
           model: d?.model ?? 'opus',
-          effort: d?.effort ?? 'high',
+          effort: d?.effort ?? 'auto',
           permissionMode: d?.permissionMode ?? 'acceptEdits',
           accountResolution: resolution ?? undefined,
         },
