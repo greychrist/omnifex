@@ -5,6 +5,22 @@ All notable changes to OmniFex (formerly GreyChrist) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.110] — 2026-12-23
+
+### Fixed
+
+- The changed-file count beside a branch includes every file in a new, untracked folder, as the diff viewer does. A new folder counted as one file however many it held.
+- The branch popover calls `main` and `master` the trunk even when you have given them a color of their own.
+
+### Changed
+
+- Brain indexing and curation, and session summaries, cost less. These one-off runs paid extra to store a prompt cache they almost never read back; they no longer do.
+- A new account, or a session with no saved effort, starts at Auto, the model's own default, instead of High. Effort levels you have already saved are unchanged.
+
+### Security
+
+- Updated parse5, es-toolkit, DOMPurify, Hono, minimatch and semver to versions with published security fixes.
+
 ## [0.5.109] — 2026-12-23
 
 ### Fixed
