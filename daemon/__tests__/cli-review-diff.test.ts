@@ -10,7 +10,6 @@ import {
   extractSessionRecordTypes,
   extractStreamFrameTypes,
   extractSystemSubtypes,
-  USAGE_ANCHORS,
   coverage,
   diffSets,
   extractMergeMap,
@@ -139,13 +138,6 @@ describe('.describe() strings', () => {
 describe('diffSets', () => {
   it('reports both directions', () => {
     expect(diffSets(['a', 'b'], ['b', 'c'])).toEqual({ added: ['c'], removed: ['a'] });
-  });
-});
-
-describe('USAGE_ANCHORS', () => {
-  it('is drawn from strings the /usage parser actually contains', () => {
-    const parser = fs.readFileSync(path.join(REPO, 'daemon/services/usage-runner/parser.ts'), 'utf8');
-    for (const a of USAGE_ANCHORS) expect(parser).toContain(a);
   });
 });
 
@@ -278,19 +270,6 @@ describe('runReview', () => {
     });
     expect(anchorsMissing).toContain('merge-strategy map');
     expect(report).toContain('ANCHOR NOT FOUND');
-  });
-
-  it('flags a /usage anchor whose count dropped, even when it is not zero', async () => {
-    // 2.1.312 reworded the header; the old string survives only in the binary's
-    // embedded changelog.
-    const old = "What's contributing to your limits usage";
-    const dir = tmpVersions({
-      '1.0.0': fakeBundle(`a="${old}?";b="${old}?";`),
-      '1.0.1': fakeBundle(`a="Fixed /usage under ${old}?";`),
-    });
-    const { report } = await runReview({ from: '1.0.0', to: '1.0.1', versionsDir: dir, repoRoot: REPO });
-    expect(report).toMatch(/limits usage: 2 -> 1 — DROPPED/);
-    expect(report).not.toMatch(/Total cost:: 0 -> 0 — DROPPED/);
   });
 
   it('says the stdout probe was skipped unless one is passed', async () => {

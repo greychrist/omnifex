@@ -151,16 +151,6 @@ export const EXTRACTORS: Extractor[] = [
   { name: '.describe() strings', extract: (t) => all(/\.describe\("((?:[^"\\]|\\.){10,8000})"\)/g, t) },
 ];
 
-/** A copy, because the parser holds these inside regexes; the test holds each to `usage-runner/parser.ts`. */
-export const USAGE_ANCHORS = [
-  'Current session',
-  'Current week',
-  "What's contributing to your usage",
-  "What's contributing to your limits usage",
-  'Total cost:',
-  'Estimated cost:',
-];
-
 export function diffSets(from: string[], to: string[]): { added: string[]; removed: string[] } {
   const a = new Set(from);
   const b = new Set(to);
@@ -623,22 +613,6 @@ export async function runReview({
         out.push(...listLines('+', added, full), ...listLines('-', removed, full));
       }
     }
-  }
-
-  if (fromText !== null && !compiled) {
-    out.push('', `## /usage anchors (occurrences ${from} -> ${to}; 0 means the scraper is blind)`);
-    for (const a of USAGE_ANCHORS) {
-      const before = fromText.split(a).length - 1;
-      const after = toText.split(a).length - 1;
-      // Any drop is worth a look: the binary embeds its own changelog, which
-      // keeps quoting a reworded string after the UI stops rendering it.
-      const dropped = after < before ? ' — DROPPED: check the string still renders, not just the changelog' : '';
-      out.push(`- ${a}: ${before} -> ${after}${dropped}`);
-    }
-  } else {
-    // A compiled pool stores each literal once, so counts across versions mean nothing.
-    out.push('', `## /usage anchors in ${to} (0 means the scraper is blind${compiled ? '; the pool stores each string once' : ''})`);
-    for (const a of USAGE_ANCHORS) out.push(`- ${a}: ${toText.split(a).length - 1}`);
   }
 
   let toSdk: SdkSurface | null = null;

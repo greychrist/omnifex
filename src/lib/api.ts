@@ -75,49 +75,21 @@ export interface Account {
   summaryModel?: string | null;
 }
 
-/** Mirrors the /usage parser shape in daemon/services/usage-runner.ts. */
+/** Mirrors `UsageData` in daemon/services/usage-runner/reply.ts. */
 export interface UsageRunData {
-  /** The CLI replayed last-known bars; the numbers predate the scrape. */
-  stale: boolean;
-  session: {
-    cost_usd: number;
-    api_duration_s: number;
-    wall_duration_s: number;
-    code_added: number;
-    code_removed: number;
-    input_tokens: number;
-    output_tokens: number;
-    cache_read: number;
-    cache_write: number;
-  };
-  windows: {
-    label: 'current_session' | 'week_all_models' | 'week_sonnet';
-    pct_used: number;
-    resets_at_label: string;
-  }[];
-  contributing: { headline: string; detail: string }[];
-  /** Names arrive truncated by the CLI; `more_count` is null when fully enumerated. */
-  skills: { rows: { name: string; pct_used: number }[]; more_count: number | null };
-  subagents: { rows: { name: string; pct_used: number }[]; more_count: number | null };
-  plugins: { rows: { name: string; pct_used: number }[]; more_count: number | null };
-  mcp_servers: { rows: { name: string; pct_used: number }[]; more_count: number | null };
-  /** `tokens`/`per_run` stay the CLI's abbreviated strings: parsing them would invent precision. */
-  loops: {
-    rows: {
-      prompt: string;
-      every: string;
-      runs: number;
-      tokens: string;
-      per_run: string | null;
-      last_run: string;
-    }[];
-    more_count: number | null;
-  };
+  subscription_type: string | null;
+  /** `type` is an open set: the CLI lists its limits generically. `resets_at` is epoch seconds. */
+  windows: { type: string; label: string; pct_used: number; resets_at: number | null }[];
+  contributing: { pct: number; title: string; detail: string }[];
+  skills: { name: string; pct_used: number }[];
+  subagents: { name: string; pct_used: number }[];
+  plugins: { name: string; pct_used: number }[];
+  mcp_servers: { name: string; pct_used: number }[];
 }
 
 export type UsageRunResult =
-  | { ok: true; observed_at: number; raw: string; parsed: UsageRunData }
-  | { ok: false; observed_at: number; error: string; raw?: string };
+  | { ok: true; observed_at: number; parsed: UsageRunData }
+  | { ok: false; observed_at: number; error: string };
 
 export type ValidateCliPathResult = { ok: true } | { ok: false; error: string };
 

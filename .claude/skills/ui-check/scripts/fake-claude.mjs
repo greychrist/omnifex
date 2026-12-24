@@ -41,6 +41,25 @@ const record = (type, message) => {
 
 const REPLIES = {
   initialize: () => ({ commands: [], agents: [], models: [{ value: 'default', displayName: 'Default', resolvedModel: model }], account: { email: 'ui-check@example.com' } }),
+  get_usage: () => ({
+    session: { model_usage: {} },
+    subscription_type: 'max',
+    rate_limits: {
+      limits: [
+        { kind: 'weekly_all', percent: 42, resets_at: '2027-01-04T23:00:00+00:00', scope: null },
+        { kind: 'weekly_scoped', percent: 7, resets_at: '2027-01-04T23:00:00+00:00', scope: { model: { display_name: 'Fable' } }, scope_key: 'fable' },
+      ],
+    },
+    behaviors: {
+      day: {
+        recommendations: [{ key: 'long_context', pct: 68, title: 'Start fresh when you switch tasks', detail: 'run /clear' }],
+        skills: [{ name: 'ui-check', pct: 12 }],
+        agents: [],
+        plugins: [],
+        mcp_servers: [{ name: 'omnifex-brain', pct: 3 }],
+      },
+    },
+  }),
   get_context_usage: () => ({ categories: [], totalTokens: settledTokens, maxTokens: 1_000_000, rawMaxTokens: 1_000_000, percentage: Math.round(settledTokens / 10_000), model }),
 };
 

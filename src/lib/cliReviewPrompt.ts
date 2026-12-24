@@ -55,10 +55,6 @@ and say so in the report.
    Reading it:
    - Exit 2 / \`ANCHOR NOT FOUND\` means the CLI or the script moved. An empty
      set is not a clean result: fix the script, then rerun.
-   - A \`/usage\` anchor at 0 that \`daemon/services/usage-runner/parser.ts\`
-     still needs, or one marked \`DROPPED\`, is a reword until shown otherwise.
-     Two are alternate wordings that already read 0: "Total cost:" and
-     "What's contributing to your limits usage".
    - Probe kinds that did not print this run are model choice, not a removal.
    - Don't diff the two binaries' raw strings. The pool reshuffles every
      build, so the result is joined literals. Search a binary only for a
@@ -115,8 +111,12 @@ and say so in the report.
      when the CLI suggests none. A change in what it suggests shows only in the
      changelog.
    - **Hooks**: \`src/types/hooks.ts\` (\`HOOK_EVENTS\`), \`src/components/HooksEditor.tsx\`
-   - **\`/usage\` scraping**: \`daemon/services/usage-runner.ts\`,
-     \`daemon/services/usage-runner/parser.ts\`
+   - **Usage popover**: \`daemon/services/usage-runner.ts\` sends the
+     \`get_usage\` control request to a headless CLI;
+     \`daemon/services/usage-runner/reply.ts\` reads \`rate_limits.limits[]\`
+     (\`kind\`, \`percent\`, \`resets_at\`, \`scope\`, \`scope_key\`) and
+     \`behaviors.day\`. The reply is undocumented: diff its fields, not the
+     \`/usage\` screen.
    - **Models, effort, thinking, fast mode**: \`daemon/services/models.ts\` (\`initialize\`),
      \`src/lib/pricing.ts\` (\`SHIPPED_PRICING\`), \`src/lib/api.ts\` (\`startSession\`).
      A new model needs its own price row, from the official pricing page:
@@ -144,7 +144,7 @@ and say so in the report.
      \`daemon/services/commands-catalog.ts\`, \`daemon/services/claude.ts\`
 
    The changelog is terse: "Fixed a rendering issue" can be the entry that
-   broke the scraper. Where it only gestures, check the official docs (the
+   broke something we read. Where it only gestures, check the official docs (the
    \`version-aware-research\` skill), not memory.
 
 7. **Record it, even when nothing changed.** This needs no go-ahead, but never

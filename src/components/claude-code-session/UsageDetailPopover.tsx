@@ -16,18 +16,11 @@ interface Props {
   sessionCost?: import('@/lib/api').SessionCostSnapshot | null;
 }
 
-// An open set on the CLI side: unmapped labels fall through to themselves, never disappear.
-const WINDOW_LABELS: Record<string, string> = {
-  current_session: 'Current session (5h)',
-  week_all_models: 'Current week (all models)',
-  week_sonnet: 'Current week (Sonnet only)',
-  week_opus: 'Current week (Opus only)',
-  week_fable: 'Current week (Fable only)',
-  week_haiku: 'Current week (Haiku only)',
-};
-
-function windowLabel(label: string): string {
-  return WINDOW_LABELS[label] ?? `Current week (${label.replace(/^week_/, '')})`;
+function resetsLabel(epochSeconds: number): string {
+  const d = new Date(epochSeconds * 1000);
+  const day = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  const time = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  return `${day} at ${time}`;
 }
 
 function ageLabel(observedAt: number, now: number): string {
@@ -82,44 +75,19 @@ export function UsageDetailPopover({
       )}
       {data?.ok === false && (
         <div className="space-y-2">
-          <div className="text-sm font-medium text-red-400">Couldn't fetch /usage</div>
+          <div className="text-sm font-medium text-red-400">Couldn't read usage</div>
           <div className="text-xs text-muted-foreground">{data.error}</div>
-          {data.raw && (
-            <details>
-              <summary className="cursor-pointer text-xs text-muted-foreground">Raw output</summary>
-              <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap text-[11px] text-muted-foreground">
-                {data.raw}
-              </pre>
-            </details>
-          )}
+          <RefreshButton loading={loading} onRefresh={onRefresh} />
         </div>
       )}
       {data && data.ok && (
         <div className="space-y-4">
-          <Section title="Session">
-            <KV k="Cost" v={`$${data.parsed.session.cost_usd.toFixed(4)}`} />
-            <KV k="API duration" v={`${data.parsed.session.api_duration_s}s`} />
-            <KV k="Wall duration" v={`${data.parsed.session.wall_duration_s}s`} />
-            <KV
-              k="Code"
-              v={`+${data.parsed.session.code_added} / -${data.parsed.session.code_removed}`}
-            />
-            <KV
-              k="Tokens"
-              v={`${data.parsed.session.input_tokens} in / ${data.parsed.session.output_tokens} out`}
-            />
-            <KV
-              k="Cache"
-              v={`${data.parsed.session.cache_read} read / ${data.parsed.session.cache_write} write`}
-            />
-          </Section>
-
           {data.parsed.windows.length > 0 && (
           <Section title="Limits">
             {data.parsed.windows.map((w) => (
-              <div key={w.label} className="space-y-1">
+              <div key={w.type} className="space-y-1">
                 <div className="flex justify-between text-xs">
-                  <span>{windowLabel(w.label)}</span>
+                  <span>{w.label}</span>
                   <span className="font-mono">{w.pct_used.toFixed(0)}%</span>
                 </div>
                 <div className="h-1.5 w-full overflow-hidden rounded bg-foreground/10">
@@ -128,9 +96,11 @@ export function UsageDetailPopover({
                     style={{ width: `${Math.min(100, Math.max(0, w.pct_used))}%` }}
                   />
                 </div>
-                <div className="text-[11px] text-muted-foreground">
-                  Resets {w.resets_at_label}
-                </div>
+                {w.resets_at != null && (
+                  <div className="text-[11px] text-muted-foreground">
+                    Resets {resetsLabel(w.resets_at)}
+                  </div>
+                )}
               </div>
             ))}
           </Section>
@@ -138,49 +108,33 @@ export function UsageDetailPopover({
 
           {data.parsed.contributing.length > 0 && (
             <Section title="What's contributing">
-              {data.parsed.contributing.map((c, i) => (
-                <div key={i} className="space-y-0.5">
-                  <div className="text-xs font-medium">{c.headline}</div>
-                  <div className="text-[11px] text-muted-foreground">{c.detail}</div>
+              {data.parsed.contributing.map((c) => (
+                <div key={c.title} className="space-y-0.5">
+                  <div className="text-xs font-medium">{c.pct}% {c.title}</div>
+                  {c.detail && <div className="text-[11px] text-muted-foreground">{c.detail}</div>}
                 </div>
               ))}
             </Section>
           )}
 
-          {data.parsed.skills.rows.length > 0 && (
-            <UsageRankedTable title="Skills" table={data.parsed.skills} />
+          {data.parsed.skills.length > 0 && (
+            <UsageRankedTable title="Skills" rows={data.parsed.skills} />
           )}
-          {data.parsed.subagents.rows.length > 0 && (
-            <UsageRankedTable title="Subagents" table={data.parsed.subagents} />
+          {data.parsed.subagents.length > 0 && (
+            <UsageRankedTable title="Subagents" rows={data.parsed.subagents} />
           )}
-          {data.parsed.plugins.rows.length > 0 && (
-            <UsageRankedTable title="Plugins" table={data.parsed.plugins} />
+          {data.parsed.plugins.length > 0 && (
+            <UsageRankedTable title="Plugins" rows={data.parsed.plugins} />
           )}
-          {data.parsed.mcp_servers.rows.length > 0 && (
-            <UsageRankedTable title="MCP servers" table={data.parsed.mcp_servers} />
-          )}
-          {data.parsed.loops.rows.length > 0 && (
-            <UsageLoopsSection table={data.parsed.loops} />
+          {data.parsed.mcp_servers.length > 0 && (
+            <UsageRankedTable title="MCP servers" rows={data.parsed.mcp_servers} />
           )}
 
           <div className="flex items-center justify-between pt-2 border-t border-border">
             <span className="text-[11px] text-muted-foreground">
               observed {ageLabel(data.observed_at, now)}
             </span>
-            <button
-              type="button"
-              onClick={onRefresh}
-              disabled={loading}
-              className={cn(
-                'inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium',
-                'hover:bg-foreground/10 disabled:opacity-50',
-              )}
-            >
-              {loading
-                ? <Loader2 className="h-3 w-3 animate-spin" />
-                : <RefreshCw className="h-3 w-3" />}
-              Refresh
-            </button>
+            <RefreshButton loading={loading} onRefresh={onRefresh} />
           </div>
         </div>
       )}
@@ -192,49 +146,31 @@ export function UsageDetailPopover({
       trigger={trigger}
       content={content}
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={(next) => {
+        onOpenChange(next);
+        if (next) onRefresh();
+      }}
       align={align}
     />
   );
 }
 
-// `tokens` / `per_run` render as the CLI abbreviated them; the parser keeps the lossy string.
-function UsageLoopsSection({
-  table,
-}: {
-  table: import('@/lib/api').UsageRunData['loops'];
-}) {
+function RefreshButton({ loading, onRefresh }: { loading: boolean; onRefresh: () => void }) {
   return (
-    <Section title="Loops">
-      {table.rows.map((r) => (
-        <div key={r.prompt} className="space-y-0.5">
-          <div className="flex items-center gap-2 text-xs">
-            <span className="flex-1 truncate" title={r.prompt}>{r.prompt}</span>
-            <span className="shrink-0 text-muted-foreground">every {r.every}</span>
-          </div>
-          <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-            <span className="font-mono tabular-nums">
-              {r.runs} run{r.runs === 1 ? '' : 's'}
-            </span>
-            <span aria-hidden>·</span>
-            <span className="font-mono tabular-nums">{r.tokens}</span>
-            {r.per_run != null && (
-              <>
-                <span aria-hidden>·</span>
-                <span className="font-mono tabular-nums">{r.per_run}/run</span>
-              </>
-            )}
-            <span aria-hidden>·</span>
-            <span>{r.last_run}</span>
-          </div>
-        </div>
-      ))}
-      {table.more_count != null && table.more_count > 0 && (
-        <div className="pl-1 text-[11px] text-muted-foreground">
-          … {table.more_count} more
-        </div>
+    <button
+      type="button"
+      onClick={onRefresh}
+      disabled={loading}
+      className={cn(
+        'inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium',
+        'hover:bg-foreground/10 disabled:opacity-50',
       )}
-    </Section>
+    >
+      {loading
+        ? <Loader2 className="h-3 w-3 animate-spin" />
+        : <RefreshCw className="h-3 w-3" />}
+      Refresh
+    </button>
   );
 }
 
@@ -260,15 +196,15 @@ function KV({ k, v }: { k: string; v: string }) {
 
 function UsageRankedTable({
   title,
-  table,
+  rows,
 }: {
   title: string;
-  table: { rows: { name: string; pct_used: number }[]; more_count: number | null };
+  rows: { name: string; pct_used: number }[];
 }) {
-  const max = Math.max(1, ...table.rows.map((r) => r.pct_used));
+  const max = Math.max(1, ...rows.map((r) => r.pct_used));
   return (
     <Section title={title}>
-      {table.rows.map((r) => (
+      {rows.map((r) => (
         <div key={r.name} className="flex items-center gap-2 text-xs">
           <span className="flex-1 truncate" title={r.name}>{r.name}</span>
           <div className="h-1.5 w-16 rounded-full bg-foreground/10 overflow-hidden">
@@ -282,11 +218,6 @@ function UsageRankedTable({
           </span>
         </div>
       ))}
-      {table.more_count != null && table.more_count > 0 && (
-        <div className="text-[11px] text-muted-foreground pl-1">
-          … {table.more_count} more
-        </div>
-      )}
     </Section>
   );
 }

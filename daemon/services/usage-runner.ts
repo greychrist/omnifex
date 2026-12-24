@@ -1,34 +1,31 @@
+import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import type { AccountsService } from './accounts';
 import type { RateLimitsService } from './rate-limits';
-import { stripAnsi } from './usage-runner/ansi';
-import {
-  parseUsageOutput,
-  isUsageOutputComplete,
-  collectUsageDriftWarnings,
-  rateLimitTypeForWindow,
-  type UsageData,
-} from './usage-runner/parser';
-import { resetsLabelToEpoch, CLOCK_LABEL_GRACE_MS } from './usage-runner/resets-label';
-import { ensureTrustedScratchCwd } from './usage-runner/scratch-cwd';
+import { usageFromReply, type UsageData } from './usage-runner/reply';
 import type { LoggingService } from './logging';
 import { buildClaudeEnv } from './util/claude-env';
 
-export interface FakePty {
+export interface UsageProcess {
   write(data: string): void;
+  end(): void;
   kill(): void;
-  onData(cb: (data: string) => void): void;
-  onExit(cb: (code: { exitCode: number }) => void): void;
+  onStdout(cb: (chunk: string) => void): void;
+  onExit(cb: (code: number | null) => void): void;
+  onError(cb: (err: Error) => void): void;
 }
 
-export type PtySpawner = (
+export type UsageSpawner = (
   command: string,
   args: string[],
-  opts: { cwd: string; env: NodeJS.ProcessEnv; cols: number; rows: number },
-) => FakePty;
+  opts: { cwd: string; env: NodeJS.ProcessEnv },
+) => UsageProcess;
 
 export type UsageRunResult =
-  | { ok: true; observed_at: number; raw: string; parsed: UsageData }
-  | { ok: false; observed_at: number; error: string; raw?: string };
+  | { ok: true; observed_at: number; parsed: UsageData }
+  | { ok: false; observed_at: number; error: string };
 
 export interface UsageRunnerService {
   run(accountName: string): Promise<UsageRunResult>;
@@ -38,68 +35,39 @@ export interface UsageRunnerService {
 export interface UsageRunnerDeps {
   accounts: AccountsService;
   rateLimits: RateLimitsService;
-  spawnPty?: PtySpawner;
+  spawnCli?: UsageSpawner;
   findClaudeBinary: () => string | null;
   now?: () => number;
   logging?: LoggingService | null;
-  /** The cwd must be pre-trusted: the home dir trips the CLI's first-launch safety dialog, which the pty cannot answer. */
-  ensureCwd?: (accountKey: string, configDir: string) => string;
+  /** A directory of OmniFex's own: the CLI loads project settings and hooks from its cwd. */
+  ensureCwd?: (accountKey: string) => string;
   userDataDir?: string;
-  settleQuietMs?: number;
-  usageQuietMs?: number;
-  fullRenderQuietMs?: number;
-  /** The CLI can redraw a bar over a "Refreshing…" placeholder after the screen has gone quiet. */
-  incompleteParseGraceMs?: number;
-  /** Behind "Loading usage data" the CLI async-loads windows and can send no bytes for seconds. Capped at hardTimeoutMs. */
-  loadingDataGraceMs?: number;
-  hardTimeoutMs?: number;
+  timeoutMs?: number;
   killGraceMs?: number;
 }
 
-const LOADING_DATA_MARKER = 'Loading usage data';
+// No MCP servers: each would spawn by bare name only to be killed (PATH-probe storm).
+// --mcp-config alone merges; only --strict-mcp-config makes the empty set authoritative.
+const CLI_ARGS = [
+  '-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose',
+  '--strict-mcp-config', '--mcp-config', '{"mcpServers":{}}',
+];
 
-// Beyond the window length plus a margin, a reset is a parse glitch (leftover digits read as "in 500h").
-const FIVE_HOUR_CAP_MS = 6 * 60 * 60 * 1000;
-const SEVEN_DAY_CAP_MS = 8 * 24 * 60 * 60 * 1000;
-
-function validateResetEpoch(
-  epochMs: number | null,
-  label: string,
-  observedAtMs: number,
-  rawLabel: string,
-): { accepted: number | null; reason: string } {
-  if (epochMs == null) {
-    // Only an unparseable label is drift; an absent one is routine.
-    return { accepted: null, reason: rawLabel.trim() ? 'unparseable' : 'absent' };
-  }
-  const dt = epochMs - observedAtMs;
-  if (dt < -CLOCK_LABEL_GRACE_MS) return { accepted: null, reason: 'in_past' };
-  const cap = label === 'current_session' ? FIVE_HOUR_CAP_MS : SEVEN_DAY_CAP_MS;
-  if (dt > cap) return { accepted: null, reason: `beyond_cap (dt=${dt}ms cap=${cap}ms)` };
-  return { accepted: Math.max(epochMs, observedAtMs), reason: 'ok' };
-}
+type Reply = { ok: true; response: unknown } | { ok: false; error: string };
 
 export function createUsageRunnerService(deps: UsageRunnerDeps): UsageRunnerService {
-  const spawnPty = deps.spawnPty ?? defaultSpawnPty;
-  const findBinary = deps.findClaudeBinary;
+  const spawnCli = deps.spawnCli ?? defaultSpawnCli;
   const now = deps.now ?? Date.now;
-  const settleQuietMs = deps.settleQuietMs ?? 750;
-  const usageQuietMs = deps.usageQuietMs ?? 1500;
-  const fullRenderQuietMs = deps.fullRenderQuietMs ?? 200;
-  const incompleteParseGraceMs = deps.incompleteParseGraceMs ?? 3000;
-  const loadingDataGraceMs = deps.loadingDataGraceMs ?? 12000;
-  const hardTimeoutMs = deps.hardTimeoutMs ?? 20000;
-  const killGraceMs = deps.killGraceMs ?? 500;
-  const ensureCwd: (accountKey: string, configDir: string) => string =
-    deps.ensureCwd ?? ((accountKey, configDir) => {
+  const timeoutMs = deps.timeoutMs ?? 20000;
+  const killGraceMs = deps.killGraceMs ?? 2000;
+  const ensureCwd: (accountKey: string) => string =
+    deps.ensureCwd ?? ((accountKey) => {
       if (!deps.userDataDir) {
-        throw new Error(
-          'usage-runner: either `ensureCwd` or `userDataDir` must be provided',
-        );
+        throw new Error('usage-runner: either `ensureCwd` or `userDataDir` must be provided');
       }
-      return ensureTrustedScratchCwd(accountKey, configDir, {
-        userDataDir: deps.userDataDir,
-      });
+      const dir = path.join(deps.userDataDir, 'usage-cwd', accountKey.replace(/[^A-Za-z0-9_-]/g, '_'));
+      fs.mkdirSync(dir, { recursive: true });
+      return dir;
     });
 
   const inFlight = new Map<string, Promise<UsageRunResult>>();
@@ -121,26 +89,18 @@ export function createUsageRunnerService(deps: UsageRunnerDeps): UsageRunnerServ
       // never let logging failures escape
     }
   }
-  function logWarn(msg: string, ctx?: Record<string, unknown>): void { logAt('warn', msg, ctx); }
-  function logInfo(msg: string, ctx?: Record<string, unknown>): void { logAt('info', msg, ctx); }
 
   async function run(accountName: string): Promise<UsageRunResult> {
     const existing = inFlight.get(accountName);
     if (existing) return existing;
 
     const account = deps.accounts.listAccounts().find((a) => a.name === accountName);
-    if (!account) {
-      const r: UsageRunResult = { ok: false, observed_at: now(), error: `Unknown account: ${accountName}` };
-      return cacheAndReturn(accountName, r);
-    }
+    if (!account) return fail(accountName, now(), `Unknown account: ${accountName}`);
 
     const binary = account.cli_path && account.cli_path.length > 0
       ? account.cli_path
-      : findBinary();
-    if (!binary) {
-      const r: UsageRunResult = { ok: false, observed_at: now(), error: 'claude binary not found' };
-      return cacheAndReturn(accountName, r);
-    }
+      : deps.findClaudeBinary();
+    if (!binary) return fail(accountName, now(), 'claude binary not found');
 
     const promise = doRun(accountName, account.config_dir, binary)
       .finally(() => { inFlight.delete(accountName); });
@@ -148,250 +108,86 @@ export function createUsageRunnerService(deps: UsageRunnerDeps): UsageRunnerServ
     return promise;
   }
 
-  async function doRun(
-    accountName: string,
-    configDir: string,
-    binary: string,
-  ): Promise<UsageRunResult> {
+  async function doRun(accountName: string, configDir: string, binary: string): Promise<UsageRunResult> {
     const observedAt = now();
 
-    // A failed trust setup must surface, never launch into the safety dialog.
-    let cwd: string;
+    let proc: UsageProcess;
     try {
-      cwd = ensureCwd(accountName, configDir);
+      proc = spawnCli(binary, CLI_ARGS, { cwd: ensureCwd(accountName), env: buildClaudeEnv(configDir) });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      logWarn('ensureCwd failed — cannot resolve trusted scratch dir', {
-        account: accountName, configDir, error: msg,
-      });
-      return cacheAndReturn(accountName, {
-        ok: false, observed_at: observedAt, error: `ensureCwd failed: ${msg}`,
-      });
+      return fail(accountName, observedAt, `spawn failed: ${err instanceof Error ? err.message : String(err)}`);
     }
 
-    logInfo('run start', { account: accountName, configDir, binary, cwd });
+    const reply = await askGetUsage(proc);
+    if (!reply.ok) return fail(accountName, observedAt, reply.error);
 
-    let pty: FakePty;
-    try {
-      // No MCP servers: each would spawn by bare name only to be killed (PATH-probe storm).
-      // --mcp-config alone merges; only --strict-mcp-config makes the empty set authoritative.
-      pty = spawnPty(binary, ['--strict-mcp-config', '--mcp-config', '{"mcpServers":{}}'], {
-        cwd,
-        env: buildClaudeEnv(configDir),
-        cols: 200,
-        // stripAnsi returns the screen, so rows below the fold are lost; 60 rows dropped the tables.
-        rows: 200,
-      });
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      logWarn('spawn failed', { binary, cwd, error: msg });
-      return cacheAndReturn(accountName, {
-        ok: false, observed_at: observedAt, error: `spawn failed: ${msg}`,
-      });
-    }
-
-    let buffer = '';
-    let lastByteAt = Date.now();
-    pty.onData((chunk) => {
-      buffer += chunk;
-      lastByteAt = Date.now();
-    });
-    let exited = false;
-    pty.onExit(() => { exited = true; });
-
-    const hardDeadline = Date.now() + hardTimeoutMs;
-
-    // The trust dialog also uses `❯`, so wait for a footer marker, not the cursor. The footer wording drifts: add markers here.
-    // The banner places words with cursor escapes, so spaces vanish after stripAnsi; match compacted text.
-    const READY_MARKERS = ['for shortcuts', 'shift+tab to cycle'];
-    const TRUST_MARKER = 'trust this folder';
-    // Interstitials that replace the welcome footer. Always Esc: a read-only scrape must never change the user's config.
-    const ESC_DISMISSIBLE: { id: string; marker: string; why: string }[] = [
-      {
-        // Enter would opt the account into browser tools.
-        id: 'chrome_extension',
-        marker: 'chrome extension detected',
-        why: 'keeps browser tools off',
-      },
-      {
-        // Enter starts a trial that persists `tui: "fullscreen"` into settings.json.
-        id: 'fullscreen_offer',
-        marker: 'try the new fullscreen renderer',
-        why: 'leaves the renderer choice to the user',
-      },
-    ];
-    const compact = (s: string) => s.replace(/\s+/g, '');
-    const COMPACT_READY_MARKERS = READY_MARKERS.map(compact);
-    const COMPACT_TRUST_MARKER = compact(TRUST_MARKER);
-    const COMPACT_DISMISSIBLE = ESC_DISMISSIBLE.map((d) => ({
-      ...d,
-      compactMarker: compact(d.marker).toLowerCase(),
-    }));
-    let trustConfirmed = false;
-    const dismissed = new Set<string>();
-    let readyLogged = false;
-    while (Date.now() < hardDeadline) {
-      const stripped = stripAnsi(buffer);
-      const compactStripped = compact(stripped);
-      const ready = COMPACT_READY_MARKERS.some((m) => compactStripped.includes(m));
-      const quiet = Date.now() - lastByteAt >= settleQuietMs;
-      if (ready && quiet) {
-        if (!readyLogged) {
-          logInfo('welcome ready — about to send /usage', { account: accountName });
-          readyLogged = true;
-        }
-        break;
-      }
-      if (!trustConfirmed && compactStripped.includes(COMPACT_TRUST_MARKER)) {
-        logWarn('trust dialog observed despite pre-trust — sending Enter', {
-          account: accountName, cwd,
-        });
-        pty.write('\r');
-        trustConfirmed = true;
-      }
-      const compactLower = compactStripped.toLowerCase();
-      for (const d of COMPACT_DISMISSIBLE) {
-        if (dismissed.has(d.id)) continue;
-        if (!compactLower.includes(d.compactMarker)) continue;
-        logInfo(`startup dialog observed (${d.id}) — sending Esc, which ${d.why}`, {
-          account: accountName,
-        });
-        pty.write('\x1b');
-        dismissed.add(d.id);
-      }
-      if (exited) break;
-      await sleep(50);
-    }
-    if (exited || Date.now() >= hardDeadline) {
-      const raw = stripAnsi(buffer);
-      try { pty.kill(); } catch { /* already gone */ }
-      logWarn('pty exited or timed out before prompt was ready', {
-        account: accountName,
-        cwd,
-        configDir,
-        exited,
-        awaited_markers: READY_MARKERS,
-        handled_dialogs: { trust: trustConfirmed, dismissed: [...dismissed] },
-        dismissible_markers: ESC_DISMISSIBLE.map((d) => d.marker),
-        screen: raw,
-        raw,
-      });
-      return cacheAndReturn(accountName, {
-        ok: false, observed_at: observedAt, error: 'pty exited or timed out before prompt was ready',
-        raw,
-      });
-    }
-
-    const beforeUsage = buffer.length;
-    pty.write('/usage\r');
-    logInfo('/usage sent — waiting for render', { account: accountName });
-
-    let lastSeenLen = beforeUsage;
-    let stableSince = Date.now();
-    let completeSince: number | null = null;
-    let graceLogged = false;
-    const compactPty = (s: string): string => s.replace(/\s+/g, '');
-    const COMPACT_LOADING_DATA = compactPty(LOADING_DATA_MARKER);
-    while (Date.now() < hardDeadline) {
-      if (buffer.length !== lastSeenLen) {
-        lastSeenLen = buffer.length;
-        stableSince = Date.now();
-        completeSince = null;
-        graceLogged = false;
-      }
-      if (buffer.length > beforeUsage) {
-        const stripped = stripAnsi(buffer.slice(beforeUsage));
-        if (completeSince == null && isUsageOutputComplete(stripped)) {
-          completeSince = Date.now();
-        }
-        if (completeSince != null && Date.now() - completeSince >= fullRenderQuietMs) break;
-        const seenLoading = compactPty(stripped).includes(COMPACT_LOADING_DATA);
-        const grace = seenLoading ? loadingDataGraceMs : incompleteParseGraceMs;
-        const quietFor = Date.now() - stableSince;
-        if (quietFor >= usageQuietMs + grace) break;
-        if (quietFor >= usageQuietMs && !graceLogged) {
-          logInfo('parse incomplete — extending wait for late chunk', {
-            account: accountName,
-            quiet_for_ms: quietFor,
-            grace_ms: grace,
-            seen_loading_placeholder: seenLoading,
-          });
-          graceLogged = true;
-        }
-      }
-      if (exited) break;
-      await sleep(20);
-    }
-
-    try { pty.write('/quit\r'); } catch { /* ignore */ }
-    setTimeout(() => { try { pty.kill(); } catch { /* already gone */ } }, killGraceMs);
-
-    const raw = stripAnsi(buffer.slice(beforeUsage));
-    logInfo('usage capture (pre-parse)', { account: accountName, raw });
-    const parsed = parseUsageOutput(raw);
-    if (!parsed.ok) {
-      logWarn('parse failed', {
-        account: accountName, reason: parsed.reason, raw,
-      });
-      return cacheAndReturn(accountName, {
-        ok: false, observed_at: observedAt, error: `parse_failed: ${parsed.reason}`, raw,
-      });
-    }
-    logInfo('parse ok', {
+    const parsed = usageFromReply(reply.response);
+    logAt('info', 'get_usage ok', {
       account: accountName,
-      windows: parsed.data.windows.map((w) => ({ label: w.label, pct: w.pct_used })),
+      windows: parsed.windows.map((w) => ({ type: w.type, pct: w.pct_used, resets_at: w.resets_at })),
     });
-    const driftWarnings = collectUsageDriftWarnings(raw);
-    if (driftWarnings.length > 0) {
-      logWarn('usage output drift — parsed ok but expected labels missing (silent zeros likely)', {
-        account: accountName, warnings: driftWarnings, raw,
-      });
+    for (const w of parsed.windows) {
+      deps.rateLimits.recordUtilization(configDir, w.type, w.pct_used, w.resets_at);
     }
-    // Stale bars would get a fresh observed_at; the stored values already describe that earlier observation.
-    if (parsed.data.stale) {
-      logWarn('stale (last-known) usage render — skipping utilization dual-write', {
-        account: accountName,
-        windows: parsed.data.windows.map((w) => ({ label: w.label, pct: w.pct_used })),
-      });
-      return cacheAndReturn(accountName, {
-        ok: true, observed_at: observedAt, raw, parsed: parsed.data,
-      });
-    }
-    // null COALESCEs against the prior good value, so a junk parse never clobbers a known reset time.
-    for (const w of parsed.data.windows) {
-      const type = rateLimitTypeForWindow(w.label);
-      const resetsEpochMs = resetsLabelToEpoch(w.resets_at_label, observedAt);
-      const validation = validateResetEpoch(resetsEpochMs, w.label, observedAt, w.resets_at_label);
-      const resetsAtSec = validation.accepted == null ? null : Math.floor(validation.accepted / 1000);
+    const result: UsageRunResult = { ok: true, observed_at: observedAt, parsed };
+    cache.set(accountName, result);
+    return result;
+  }
 
-      const logCtx = {
-        account: accountName,
-        window: w.label,
-        rate_limit_type: type,
-        raw_label: w.resets_at_label,
-        parsed_epoch_ms: resetsEpochMs,
-        observed_at_ms: observedAt,
-        accepted: validation.accepted != null,
-        reason: validation.reason,
+  function askGetUsage(proc: UsageProcess): Promise<Reply> {
+    return new Promise((resolve) => {
+      const requestId = randomUUID();
+      let buffer = '';
+      let settled = false;
+      let exited = false;
+
+      const settle = (reply: Reply): void => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        // stdin EOF ends a `-p` stream-json process that has no turn running.
+        try { proc.end(); } catch { /* already gone */ }
+        if (reply.ok) {
+          setTimeout(() => { if (!exited) kill(); }, killGraceMs).unref();
+        } else {
+          kill();
+        }
+        resolve(reply);
       };
-      if (validation.reason === 'ok') {
-        logInfo('parsed reset epoch', logCtx);
-      } else if (validation.reason === 'absent') {
-        logInfo('no reset label rendered for this window', logCtx);
-      } else {
-        logWarn('rejected reset epoch — preserving prior good value', logCtx);
-      }
+      const kill = (): void => { try { proc.kill(); } catch { /* already gone */ } };
+      const timer = setTimeout(() => {
+        settle({ ok: false, error: `no get_usage reply within ${timeoutMs}ms` });
+      }, timeoutMs);
 
-      deps.rateLimits.recordUtilization(configDir, type, w.pct_used, resetsAtSec);
-    }
-    return cacheAndReturn(accountName, {
-      ok: true, observed_at: observedAt, raw, parsed: parsed.data,
+      proc.onStdout((chunk) => {
+        buffer += chunk;
+        let nl: number;
+        while ((nl = buffer.indexOf('\n')) !== -1) {
+          const line = buffer.slice(0, nl);
+          buffer = buffer.slice(nl + 1);
+          const reply = replyIn(line, requestId);
+          if (reply) settle(reply);
+        }
+      });
+      proc.onExit((code) => {
+        exited = true;
+        settle({ ok: false, error: `claude exited (${code ?? 'signal'}) before replying` });
+      });
+      proc.onError((err) => { settle({ ok: false, error: `spawn failed: ${err.message}` }); });
+
+      try {
+        proc.write(`${JSON.stringify({ type: 'control_request', request_id: requestId, request: { subtype: 'get_usage' } })}\n`);
+      } catch (err) {
+        settle({ ok: false, error: `write failed: ${err instanceof Error ? err.message : String(err)}` });
+      }
     });
   }
 
-  function cacheAndReturn(accountName: string, result: UsageRunResult): UsageRunResult {
-    const prior = cache.get(accountName);
-    if (result.ok || !prior?.ok) cache.set(accountName, result);
+  /** A failure never replaces a good cached result: the popover keeps showing the last reading. */
+  function fail(accountName: string, observedAt: number, error: string): UsageRunResult {
+    logAt('warn', 'get_usage failed', { account: accountName, error });
+    const result: UsageRunResult = { ok: false, observed_at: observedAt, error };
+    if (!cache.get(accountName)?.ok) cache.set(accountName, result);
     return result;
   }
 
@@ -402,24 +198,36 @@ export function createUsageRunnerService(deps: UsageRunnerDeps): UsageRunnerServ
   return { run, getLast };
 }
 
-function sleep(ms: number): Promise<void> {
-  return new Promise((res) => setTimeout(res, ms));
+function replyIn(line: string, requestId: string): Reply | null {
+  let frame: unknown;
+  try {
+    frame = JSON.parse(line);
+  } catch {
+    return null;
+  }
+  if (!frame || typeof frame !== 'object') return null;
+  const { type, response } = frame as { type?: unknown; response?: Record<string, unknown> | null };
+  if (type !== 'control_response' || response?.request_id !== requestId) return null;
+  if (response.subtype === 'success') return { ok: true, response: response.response };
+  const error = typeof response.error === 'string' ? response.error : 'unknown error';
+  return { ok: false, error: `get_usage failed: ${error}` };
 }
 
-function defaultSpawnPty(
+function defaultSpawnCli(
   command: string,
   args: string[],
-  opts: { cwd: string; env: NodeJS.ProcessEnv; cols: number; rows: number },
-): FakePty {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports -- inline lazy load; node-pty has heavy native deps.
-  const ptyModule = require('node-pty') as typeof import('node-pty');
-  const pty = ptyModule.spawn(command, args, opts);
+  opts: { cwd: string; env: NodeJS.ProcessEnv },
+): UsageProcess {
+  const child = spawn(command, args, { ...opts, stdio: ['pipe', 'pipe', 'ignore'] });
+  child.stdout.setEncoding('utf8');
+  // An EPIPE on a process that died first must not become an uncaught exception.
+  child.stdin.on('error', () => {});
   return {
-    write: (d) => pty.write(d),
-    kill: () => pty.kill(),
-    onData: (cb) => { pty.onData(cb); },
-    onExit: (cb) => {
-      pty.onExit((evt: { exitCode?: number }) => cb({ exitCode: evt.exitCode ?? 0 }));
-    },
+    write: (data) => { child.stdin.write(data); },
+    end: () => { child.stdin.end(); },
+    kill: () => { child.kill(); },
+    onStdout: (cb) => { child.stdout.on('data', cb); },
+    onExit: (cb) => { child.on('exit', (code) => { cb(code); }); },
+    onError: (cb) => { child.on('error', cb); },
   };
 }
