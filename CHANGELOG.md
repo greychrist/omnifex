@@ -5,6 +5,25 @@ All notable changes to OmniFex (formerly GreyChrist) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.112] — 2026-12-24
+
+### Fixed
+
+- The usage popover shows the all-models weekly bar again, and the status bar's weekly percentage is current. A promotional tag Claude Code added to that bar's header hid it from OmniFex, and the status bar kept showing last week's figure.
+- "Compact now" in the context bar no longer stays grayed out after a turn ends.
+
+### Changed
+
+- Usage is read from Claude Code as data instead of from its `/usage` screen. A reword or a new section on that screen can no longer break the popover, and a limit OmniFex has not seen before is shown under its own name instead of being dropped. A read takes under a second.
+- Opening the usage popover refreshes it. The Refresh button also shows when a read has failed.
+- Reset times in the usage popover are shown in your local date and time format.
+- The ranked tables in the usage popover list every row.
+
+### Removed
+
+- The "Session" block in the usage popover. It showed the totals of OmniFex's own usage check, which were always zero.
+- The Loops section in the usage popover: Claude Code's usage data does not include it.
+
 ## [0.5.111] — 2026-12-24
 
 ### Changed

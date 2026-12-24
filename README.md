@@ -115,7 +115,7 @@ The Brain is a per-account **memory vault** distilled from those transcripts.
 - Break down by model, project, and date range, with per-account comparison.
 
 ### Rate limits
-- Scrape the CLI `/usage` view to capture five-hour and weekly **utilization %** and reset times.
+- Ask the CLI for its usage data to capture each limit's **utilization %** and reset time, whatever limits the plan has.
 - Store rate-limit snapshots per account — a window the API stops reporting, like the 5-hour limit Max no longer has, is dropped rather than left showing its last reading — and fire **threshold notifications** (with configurable percentages and sounds) as you approach a limit.
 
 ### CLAUDE.md, summaries & editable prompts
@@ -186,7 +186,7 @@ npm run test:coverage
 - **Renderer**: React 19 + TypeScript + Vite 6 + Tailwind v4 + Radix / shadcn, served by the daemon
 - **Daemon**: TypeScript on a bundled Node 26 (`omnifexd`), owning every session and service, speaking a versioned WebSocket protocol to the Mac app and to a browser client
 - **Persistence**: `better-sqlite3`
-- **Terminal**: `node-pty` + `@xterm/xterm` (the `/usage` scraper and Codex sign-in)
+- **Terminal**: `node-pty` + `@xterm/xterm` (one-shot terminals such as Codex sign-in)
 - **Claude/Codex integration**: drives the CLI binaries directly over `child_process` streaming JSON
 
 ## Project structure
@@ -203,7 +203,7 @@ omnifex/
 │   │   ├── sessions/      #   session lifecycle, permissions, subagents
 │   │   ├── agents/        #   Claude & Codex engine layer
 │   │   ├── auth/          #   Codex auth
-│   │   ├── usage*.ts      #   usage aggregation + /usage scraping
+│   │   ├── usage*.ts      #   usage aggregation + CLI usage reads
 │   │   ├── cost/          #   durable cost history, session cost, pricing
 │   │   ├── rate-limits.ts #   rate-limit snapshots & notifications
 │   │   ├── mcp.ts         #   MCP management
