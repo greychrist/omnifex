@@ -174,7 +174,13 @@ function sameSignal(a: SessionSignal, b: SessionSignal): boolean {
 function sameActionShape(a?: SignalAction[], b?: SignalAction[]): boolean {
   if (a === b) return true;
   if (!a || a.length !== b?.length) return false;
-  return a.every((x, i) => x.id === b[i].id && x.label === b[i].label && x.primary === b[i].primary);
+  return a.every(
+    (x, i) =>
+      x.id === b[i].id &&
+      x.label === b[i].label &&
+      x.primary === b[i].primary &&
+      Boolean(x.disabled) === Boolean(b[i].disabled),
+  );
 }
 
 function sameMeta(a?: Record<string, unknown>, b?: Record<string, unknown>): boolean {

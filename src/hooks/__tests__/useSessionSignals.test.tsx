@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
-import { useSessionSignals, AUTO_WINDOW_KEY, type SessionSignalsInput } from '../useSessionSignals';
+import { useSessionSignals, AUTO_WINDOW_KEY, BOUNDARY_KEY, type SessionSignalsInput } from '../useSessionSignals';
 import { DEFAULT_CONTEXT_PRESSURE } from '@/lib/contextPressure';
 import { DEFAULT_CONTEXT_JUMP } from '@/lib/turnDelta';
 
@@ -39,5 +39,21 @@ describe('useSessionSignals — auto-compact window announcement', () => {
 
     expect(sent).toHaveBeenCalledExactlyOnceWith('/autocompact auto all');
     expect(card()).toBeUndefined();
+  });
+});
+
+describe('useSessionSignals — context boundary', () => {
+  it('enables Compact now when the turn ends with the token count unchanged', () => {
+    const base = { ...input(vi.fn()), contextTokens: 332_000, autoWindowAnnouncement: null };
+    const { result, rerender } = renderHook((p: SessionSignalsInput) => useSessionSignals(p), {
+      initialProps: { ...base, turnInFlight: true },
+    });
+    const compact = () =>
+      result.current.queue.find((s) => s.key === BOUNDARY_KEY)?.actions?.find((a) => a.id === 'compact');
+
+    expect(compact()?.disabled).toBe(true);
+    rerender({ ...base, turnInFlight: false });
+
+    expect(compact()?.disabled).toBe(false);
   });
 });

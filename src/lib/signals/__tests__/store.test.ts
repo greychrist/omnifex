@@ -117,6 +117,15 @@ describe('signal store — action routing', () => {
     expect(queue[0].title).toBe('newer');
   });
 
+  it('replaces an action whose button changed only in whether it is disabled', () => {
+    const act = (disabled: boolean) =>
+      signal({ kind: 'action', key: 'context.boundary', actions: [{ id: 'compact', label: 'Compact now', disabled, run: () => {} }] });
+    let s = emit(EMPTY_SIGNAL_STATE, act(true));
+    s = emit(s, act(false));
+
+    expect(attentionQueue(s)[0].actions?.[0].disabled).toBe(false);
+  });
+
   it('orders the queue by priority, then oldest first within a priority', () => {
     let s = emit(EMPTY_SIGNAL_STATE, action('b', 'normal', 1000));
     s = emit(s, action('c', 'high', 3000));
