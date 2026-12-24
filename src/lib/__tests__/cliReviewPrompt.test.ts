@@ -86,7 +86,10 @@ describe('CLI_REVIEW_PROMPT pointers', () => {
     expect(CLI_REVIEW_PROMPT).toMatch(/ANCHOR NOT FOUND/);
   });
 
-  it('asks for a short report: the verdict, what was fixed, what the user should do', () => {
+  it('asks for a report that says what changed and what was checked, not just the verdict', () => {
+    expect(CLI_REVIEW_PROMPT).toContain('**What changed in Claude Code**');
+    expect(CLI_REVIEW_PROMPT).toContain('**What I checked**');
+    expect(CLI_REVIEW_PROMPT).toContain('**Still watching**');
     expect(CLI_REVIEW_PROMPT).toContain('**Fixed**');
     expect(CLI_REVIEW_PROMPT).toContain('**For you to do**');
   });

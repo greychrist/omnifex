@@ -104,6 +104,20 @@ import { probeBinaryVersion } from './util/exec-text';
  *    record), so the link survives a restart. Remote Control changelog entries are therefore
  *    in reach from now on: read them.
  *
+ * Last review: 2.1.357 -> 2.1.358 on 2026-12-24. Findings: none; nothing
+ * changed in the app. All checks clean; compiled-binary mode.
+ *
+ *  - Changelog: one entry, Windows only (auto mode checks an `rm` in Git Bash
+ *    whose target isn't written out). OmniFex is macOS only: inert.
+ *  - Stdout probe: 153 frames, 16 kinds, $0.02.
+ *
+ *  OPEN ITEMS (carry forward; re-check each review):
+ *   - api_retry usage-limit wait (2.1.348 doc): up to 6 h retrying with
+ *     no frame we read, so an at-limit session shows only a spinner.
+ *     Check the first real at-limit session's tab. Still none seen
+ *     through 2026-12-24 (no API-error record in the 34 transcripts of
+ *     the last 3 days, both accounts).
+ *
  * Last review: 2.1.356 -> 2.1.357 on 2026-12-22. Findings: none; nothing
  * changed in the app. Both versions installed; compiled-binary mode.
  *
@@ -7940,7 +7954,7 @@ import { probeBinaryVersion } from './util/exec-text';
  * `~/.claude.json` fix (we read-modify-write that file, never replace it), and
  * the VSCode screen-reader work.
  */
-export const REVIEWED_CLI_VERSION = '2.1.357';
+export const REVIEWED_CLI_VERSION = '2.1.358';
 
 // Mirrored in src/lib/api.ts; the renderer can't import from daemon/.
 export const CLI_REVIEW_REPO_DIR_SETTING_KEY = 'cli_review_repo_dir';

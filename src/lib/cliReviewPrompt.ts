@@ -158,21 +158,32 @@ and say so in the report.
      a feature quietly gone. Drop one that would show itself, or that the
      script reports every run.
 
-8. **Report, briefly.** The review block holds the evidence; the user wants the
-   outcome. Plain words, no list of checks that passed, no account of how you
-   worked. Use only these parts, and leave out any that is empty:
+8. **Report.** The review block holds the full evidence; the user wants the
+   outcome and enough of the release to trust it. Plain words, and no account
+   of how you worked. Use these parts in this order; leave out **Fixed** and
+   **For you to do** when they are empty, never the others:
    - **One line**: is the current build broken, and does anything need doing?
+   - **What changed in Claude Code**: one line per changelog entry that touches
+     OmniFex or that the user would notice in a session: what it does, then what
+     it means for OmniFex. Add anything the diff found that the changelog left
+     out. Close with one line that counts the remaining entries and says what
+     they were about and why they don't matter here. If the changelog says
+     nothing specific, say that.
    - **Fixed**: one line per change you made: what was wrong for the user, and
      whether the tests pass. The version bump and review block don't count.
    - **For you to do**: one line per item, most important first, with your
      recommendation: a bug to approve a fix for, an opportunity worth taking, a
      check that could not run. Ask before implementing anything beyond a
      trivial fix.
-   - **Still watching**: open items, only if their status changed.
+   - **What I checked**: two or three lines: what the diff, the transcripts and
+     the live probe showed, with the probe's cost, and anything they could not
+     see this time. Results only, not every section of the script's output.
+   - **Still watching**: each open item in one line: what could go wrong, and
+     whether this pass saw it.
 
-   A clean release is two or three lines in all. End by telling the user to
-   click "Mark \`{installedVersion}\` as checked" in the Updates popover; the
-   bump doesn't clear the drift badge.
+   A clean release is about ten lines, a busy one about twenty-five. End by
+   telling the user to click "Mark \`{installedVersion}\` as checked" in the
+   Updates popover; the bump doesn't clear the review warning there.
 `;
 
 /** Split/join, not String.replace: a replacement string reads `$&` and `$1` as backreferences. */

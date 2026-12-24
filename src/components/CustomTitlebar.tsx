@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
-import { Settings, CircleFadingArrowUp, Loader2, RefreshCw, CheckCircle, AlertCircle, Brain, DollarSign, ScanSearch } from 'lucide-react';
+import { Settings, CircleFadingArrowUp, Loader2, RefreshCw, CheckCircle, AlertCircle, Brain, DollarSign, Download } from 'lucide-react';
 import {
   TooltipProvider,
 } from '@/components/ui/tooltip-modern';
@@ -41,6 +41,13 @@ const RING_COLORS = {
   emerald: 'color-mix(in oklch, var(--color-emerald-500) 60%, transparent)',
   amber: 'color-mix(in oklch, var(--color-amber-500) 60%, transparent)',
 } as const;
+type UpdateTone = keyof typeof RING_COLORS;
+
+function toneClass(tone: UpdateTone | null): string | false {
+  if (!tone) return false;
+  return cn('animate-pulse', tone === 'emerald' ? 'text-emerald-500' : 'text-amber-500');
+}
+
 interface UpdateSimulation { cli: boolean; app: boolean; unreviewed: boolean }
 const NO_SIMULATION: UpdateSimulation = { cli: false, app: false, unreviewed: false };
 const SIMULATION_BOXES = [
@@ -465,12 +472,22 @@ export const CustomTitlebar: React.FC<CustomTitlebarProps> = ({
               : updateState;
             const shownCli = simulateCliReview(cliReview, simulation);
             const unreviewed = !!shownCli?.unreviewed;
-            const cliPending = unreviewed || (!!shownCli?.upgrade_available && !!shownCli.latest_version);
+            const cliUpgrade = !!shownCli?.upgrade_available && !!shownCli.latest_version;
+            const installedCli = shownCli?.installed_version ?? null;
+            // `reviewed_version`, not `checked_version`: marking a release checked doesn't put it in this build.
+            const buildBehindCli = unreviewed
+              || (!!shownCli && !!installedCli && isNewerVersion(installedCli, shownCli.reviewed_version));
             const appReady = shownUpdate.status === 'ready' || shownUpdate.status === 'waiting'
               || shownUpdate.status === 'installing'
               || (shownUpdate.status === 'error' && shownUpdate.failed === 'install');
-            const ringTone: keyof typeof RING_COLORS | null =
-              cliPending ? 'amber' : appReady ? 'emerald' : null;
+            const appPending = shownUpdate.status !== 'idle';
+            const updatePending = cliUpgrade || buildBehindCli || appPending;
+            // A release doesn't say which Claude Code it covers; `unreviewed` is the evidence that it can't be this one.
+            const ringTone: UpdateTone | null = !updatePending ? null
+              : appReady && !cliUpgrade && !unreviewed ? 'emerald' : 'amber';
+            const downloadTone: UpdateTone | null = cliUpgrade ? 'amber'
+              : updatePending && installedCli ? 'emerald' : null;
+            const upgradeTone: UpdateTone | null = !appPending ? null : appReady ? 'emerald' : 'amber';
             return (
           <Popover
             open={updatesOpen}
@@ -502,26 +519,19 @@ export const CustomTitlebar: React.FC<CustomTitlebarProps> = ({
                     style={{ boxShadow: `inset 0 0 0 1px ${RING_COLORS[ringTone]}` }}
                   />
                 )}
-                <CircleFadingArrowUp
+                <Download
                   size={16}
-                  data-updates-icon
-                  data-tone={ringTone ?? undefined}
-                  className={cn(
-                    isCheckingAnything && 'animate-spin',
-                    ringTone && 'animate-pulse',
-                    ringTone === 'emerald' && 'text-emerald-500',
-                    ringTone === 'amber' && 'text-amber-500',
-                  )}
+                  data-updates-download-icon
+                  data-tone={downloadTone ?? undefined}
+                  className={cn(toneClass(downloadTone))}
                 />
                 <span className={TITLEBAR_LABEL}>Updates</span>
-                {unreviewed && (
-                  <ScanSearch
-                    size={14}
-                    aria-label={`Claude Code ${shownCli?.installed_version ?? ''} not yet reviewed`}
-                    data-updates-unreviewed
-                    className="text-amber-500 animate-pulse"
-                  />
-                )}
+                <CircleFadingArrowUp
+                  size={16}
+                  data-updates-upgrade-icon
+                  data-tone={upgradeTone ?? undefined}
+                  className={cn(isCheckingAnything && 'animate-spin', toneClass(upgradeTone))}
+                />
               </motion.button>
             }
             content={

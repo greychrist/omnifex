@@ -70,7 +70,8 @@ const status = (over: Partial<CliReviewStatus> = {}): CliReviewStatus => ({
 const ZIP = '/tmp/omnifex-update/OmniFex-darwin-arm64-0.4.153.zip';
 
 const trigger = () => document.querySelector<HTMLButtonElement>('[data-updates-trigger]')!;
-const icon = () => document.querySelector('[data-updates-icon]')!;
+const icon = () => document.querySelector('[data-updates-download-icon]')!;
+const upgradeIcon = () => document.querySelector('[data-updates-upgrade-icon]')!;
 const settle = (ms = 1000) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 const box = (name: RegExp) => screen.getByRole<HTMLInputElement>('checkbox', { name });
 const cls = () => icon().getAttribute('class') ?? '';
@@ -123,7 +124,7 @@ describe('CustomTitlebar — dev update simulation', () => {
     await openPopover();
     fireEvent.click(box(/omnifex update/i));
     expect(cls()).toMatch(/animate-pulse/);
-    expect(icon().getAttribute('data-tone')).toBe('emerald');
+    expect(upgradeIcon().getAttribute('data-tone')).toBe('emerald');
     expect(screen.getByText('OmniFex 0.4.152 → 9.9.9 ready')).toBeTruthy();
     fireEvent.click(document.querySelector('[data-app-update-install]')!);
     await settle();
@@ -133,8 +134,8 @@ describe('CustomTitlebar — dev update simulation', () => {
   it('fakes an unreviewed Claude Code without marking anything checked', async () => {
     await openPopover();
     fireEvent.click(box(/not yet reviewed/i));
-    expect(document.querySelector('[data-updates-unreviewed]')).not.toBeNull();
-    expect(icon().getAttribute('data-tone')).toBe('amber');
+    expect(document.querySelector('[data-updates-ring]')?.getAttribute('data-tone')).toBe('amber');
+    expect(icon().getAttribute('data-tone')).toBe('emerald');
     fireEvent.click(document.querySelector('[data-cli-review-mark]')!);
     await settle();
     expect(saveSetting).not.toHaveBeenCalled();
@@ -147,11 +148,11 @@ describe('CustomTitlebar — dev update simulation', () => {
     fireEvent.click(box(/not yet reviewed/i));
     expect(screen.getByText('2.1.322 → 9.9.9 available')).toBeTruthy();
     expect(screen.getByText('OmniFex 0.4.152 → 9.9.9 ready')).toBeTruthy();
-    expect(document.querySelector('[data-updates-unreviewed]')).not.toBeNull();
+    expect(document.querySelector('[data-cli-review-mark]')).not.toBeNull();
     fireEvent.click(box(/claude code update/i));
     expect(screen.queryByText('2.1.322 → 9.9.9 available')).toBeNull();
     expect(screen.getByText('OmniFex 0.4.152 → 9.9.9 ready')).toBeTruthy();
-    expect(document.querySelector('[data-updates-unreviewed]')).not.toBeNull();
+    expect(document.querySelector('[data-cli-review-mark]')).not.toBeNull();
   });
 
   it('survives a reload', async () => {
@@ -169,6 +170,6 @@ describe('CustomTitlebar — dev update simulation', () => {
     await openPopover();
     expect(screen.queryByRole('checkbox')).toBeNull();
     expect(icon().getAttribute('data-tone')).toBeNull();
-    expect(document.querySelector('[data-updates-unreviewed]')).toBeNull();
+    expect(document.querySelector('[data-updates-ring]')).toBeNull();
   });
 });

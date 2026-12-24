@@ -74,7 +74,8 @@ const APP_RELEASE = {
 const ZIP = '/tmp/omnifex-update/OmniFex-darwin-arm64-0.4.153.zip';
 
 const trigger = () => document.querySelector<HTMLButtonElement>('[data-updates-trigger]')!;
-const icon = () => document.querySelector('[data-updates-icon]')!;
+const icon = () => document.querySelector('[data-updates-download-icon]')!;
+const upgradeIcon = () => document.querySelector('[data-updates-upgrade-icon]')!;
 const popoverOpen = () => document.querySelector('[data-app-update-row]') !== null;
 const settle = (ms = 1000) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 
@@ -158,10 +159,10 @@ describe('CustomTitlebar — background check', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(BACKGROUND_CHECK_MS); });
     expect(getClaudeCliReviewStatus.mock.calls.length).toBe(cli + 1);
     expect(checkForUpdate.mock.calls.length).toBe(app + 1);
-    expect(icon().getAttribute('class') ?? '').not.toMatch(/animate-spin/);
+    expect(upgradeIcon().getAttribute('class') ?? '').not.toMatch(/animate-spin/);
   });
 
-  it('turns the icon amber, not green, for a Claude Code release found in the background', async () => {
+  it('turns the download icon amber, not green, for a Claude Code release found in the background', async () => {
     render(<CustomTitlebar />);
     await settle();
     expect(icon().getAttribute('data-tone')).toBeNull();
@@ -183,73 +184,94 @@ describe('CustomTitlebar — background check', () => {
   });
 });
 
-describe('CustomTitlebar — Updates button border', () => {
+describe('CustomTitlebar — Updates button colors', () => {
   const ring = () => document.querySelector<HTMLElement>('[data-updates-ring]');
+  const tones = () => ({
+    button: ring()?.getAttribute('data-tone') ?? null,
+    download: icon().getAttribute('data-tone'),
+    upgrade: upgradeIcon().getAttribute('data-tone'),
+  });
+  const cliAhead = (over: Partial<CliReviewStatus> = {}) =>
+    status({ installed_version: '2.1.323', latest_version: '2.1.323', unreviewed: true, ...over });
+  const show = async () => { render(<CustomTitlebar />); await settle(); };
 
-  it('pulses amber while the installed Claude Code is unreviewed', async () => {
-    getClaudeCliReviewStatus.mockResolvedValue(status({ installed_version: '2.1.323', unreviewed: true }));
-    render(<CustomTitlebar />);
-    await settle();
-    expect(ring()?.getAttribute('data-tone')).toBe('amber');
-    expect(ring()?.getAttribute('class')).toMatch(/animate-pulse/);
-    expect(ring()?.getAttribute('style') ?? '').toMatch(/amber/);
-    expect(document.querySelector('[data-updates-unreviewed]')?.getAttribute('class')).toMatch(/animate-pulse/);
+  it('puts the download icon left of the upgrade icon', async () => {
+    await show();
+    expect(icon().compareDocumentPosition(upgradeIcon()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('stays amber when a Claude Code upgrade is also waiting', async () => {
-    getClaudeCliReviewStatus.mockResolvedValue(
-      status({ installed_version: '2.1.323', unreviewed: true, latest_version: '2.1.324', upgrade_available: true }),
-    );
-    render(<CustomTitlebar />);
-    await settle();
-    expect(ring()?.getAttribute('data-tone')).toBe('amber');
+  it('has no colors when nothing is waiting', async () => {
+    await show();
+    expect(tones()).toEqual({ button: null, download: null, upgrade: null });
   });
 
-  it('turns green once the OmniFex update is downloaded and Claude Code needs nothing', async () => {
-    checkForUpdate.mockResolvedValue(APP_RELEASE);
-    render(<CustomTitlebar />);
-    await settle();
-    expect(ring()?.getAttribute('data-tone')).toBe('emerald');
-    expect(ring()?.getAttribute('style') ?? '').toMatch(/emerald/);
-    expect(icon().getAttribute('data-tone')).toBe('emerald');
-    expect(icon().getAttribute('class')).toMatch(/text-emerald-500/);
+  it('is amber with an amber download icon while a Claude Code release waits', async () => {
+    getClaudeCliReviewStatus.mockResolvedValue(newer());
+    await show();
+    expect(tones()).toEqual({ button: 'amber', download: 'amber', upgrade: null });
   });
 
-  it('is not green while the OmniFex update is still downloading', async () => {
+  it('turns only the download icon green once Claude Code is upgraded', async () => {
+    getClaudeCliReviewStatus.mockResolvedValue(cliAhead());
+    await show();
+    expect(tones()).toEqual({ button: 'amber', download: 'emerald', upgrade: null });
+  });
+
+  it('stays amber after the release is marked checked, until a build carries it', async () => {
+    getClaudeCliReviewStatus.mockResolvedValue(cliAhead({ checked_version: '2.1.323', unreviewed: false }));
+    await show();
+    expect(tones()).toEqual({ button: 'amber', download: 'emerald', upgrade: null });
+  });
+
+  it('turns the upgrade icon amber while the OmniFex release is downloading', async () => {
+    getClaudeCliReviewStatus.mockResolvedValue(cliAhead());
     checkForUpdate.mockResolvedValue(APP_RELEASE);
     downloadUpdate.mockReturnValue(new Promise<string>(() => {}));
-    render(<CustomTitlebar />);
-    await settle();
-    expect(downloadUpdate).toHaveBeenCalled();
-    expect(ring()).toBeNull();
-    expect(icon().getAttribute('data-tone')).toBeNull();
+    await show();
+    expect(tones()).toEqual({ button: 'amber', download: 'emerald', upgrade: 'amber' });
   });
 
-  it('is not green after a failed OmniFex download', async () => {
+  it('keeps the upgrade icon amber after a failed OmniFex download', async () => {
     checkForUpdate.mockResolvedValue(APP_RELEASE);
     downloadUpdate.mockRejectedValue(new Error('offline'));
-    render(<CustomTitlebar />);
-    await settle();
-    expect(ring()).toBeNull();
+    await show();
+    expect(tones()).toEqual({ button: 'amber', download: 'emerald', upgrade: 'amber' });
   });
 
-  it('stays amber over a downloaded OmniFex update until Claude Code is reviewed', async () => {
+  it('is green all over once the checked release has its OmniFex build downloaded', async () => {
+    getClaudeCliReviewStatus.mockResolvedValue(cliAhead({ checked_version: '2.1.323', unreviewed: false }));
     checkForUpdate.mockResolvedValue(APP_RELEASE);
-    getClaudeCliReviewStatus.mockResolvedValue(status({ installed_version: '2.1.323', unreviewed: true }));
-    render(<CustomTitlebar />);
-    await settle();
-    expect(ring()?.getAttribute('data-tone')).toBe('amber');
-    expect(icon().getAttribute('data-tone')).toBe('amber');
-
-    getClaudeCliReviewStatus.mockResolvedValue(status({ installed_version: '2.1.323', reviewed_version: '2.1.323' }));
-    await settle(BACKGROUND_CHECK_MS);
-    expect(ring()?.getAttribute('data-tone')).toBe('emerald');
+    await show();
+    expect(tones()).toEqual({ button: 'emerald', download: 'emerald', upgrade: 'emerald' });
+    expect(ring()?.getAttribute('style') ?? '').toMatch(/emerald/);
+    expect(upgradeIcon().getAttribute('class')).toMatch(/text-emerald-500/);
   });
 
-  it('has no border when nothing is waiting', async () => {
-    render(<CustomTitlebar />);
-    await settle();
-    expect(ring()).toBeNull();
+  it('is green all over for an OmniFex release when Claude Code is already matched', async () => {
+    checkForUpdate.mockResolvedValue(APP_RELEASE);
+    await show();
+    expect(tones()).toEqual({ button: 'emerald', download: 'emerald', upgrade: 'emerald' });
+  });
+
+  it('keeps the button amber over a downloaded OmniFex build that predates the installed Claude Code', async () => {
+    getClaudeCliReviewStatus.mockResolvedValue(cliAhead());
+    checkForUpdate.mockResolvedValue(APP_RELEASE);
+    await show();
+    expect(tones()).toEqual({ button: 'amber', download: 'emerald', upgrade: 'emerald' });
+  });
+
+  it('goes back to amber when a newer Claude Code release lands over a downloaded OmniFex build', async () => {
+    getClaudeCliReviewStatus.mockResolvedValue(newer());
+    checkForUpdate.mockResolvedValue(APP_RELEASE);
+    await show();
+    expect(tones()).toEqual({ button: 'amber', download: 'amber', upgrade: 'emerald' });
+  });
+
+  it('leaves the download icon plain when Claude Code status is unknown', async () => {
+    getClaudeCliReviewStatus.mockResolvedValue(null);
+    checkForUpdate.mockResolvedValue(APP_RELEASE);
+    await show();
+    expect(tones()).toEqual({ button: 'emerald', download: null, upgrade: 'emerald' });
   });
 });
 
@@ -262,8 +284,8 @@ describe('CustomTitlebar — OmniFex update', () => {
     render(<CustomTitlebar />);
     await settle();
     expect(downloadUpdate).toHaveBeenCalledWith(APP_RELEASE.downloadUrl, APP_RELEASE.assetName);
-    expect(icon().getAttribute('data-tone')).toBe('emerald');
-    expect(icon().getAttribute('class')).toMatch(/animate-pulse/);
+    expect(upgradeIcon().getAttribute('data-tone')).toBe('emerald');
+    expect(upgradeIcon().getAttribute('class')).toMatch(/animate-pulse/);
 
     fireEvent.click(trigger());
     await settle();

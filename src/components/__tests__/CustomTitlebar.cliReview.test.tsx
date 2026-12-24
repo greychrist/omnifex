@@ -80,8 +80,8 @@ async function renderSettled() {
   return result;
 }
 
-const unreviewedIcon = () => document.querySelector('[data-updates-unreviewed]');
-const iconTone = () => document.querySelector('[data-updates-icon]')?.getAttribute('data-tone') ?? null;
+const driftWarning = () => screen.queryByText(/ahead of the/);
+const buttonTone = () => document.querySelector('[data-updates-ring]')?.getAttribute('data-tone') ?? null;
 const seen = (text: string | RegExp) => screen.queryAllByText(text).length;
 
 describe('CustomTitlebar — Claude Code changelog watermark', () => {
@@ -97,8 +97,8 @@ describe('CustomTitlebar — Claude Code changelog watermark', () => {
     });
     await renderSettled();
 
-    await waitFor(() => { expect(unreviewedIcon()).not.toBeNull(); });
-    expect(iconTone()).toBe('amber');
+    await waitFor(() => { expect(driftWarning()).not.toBeNull(); });
+    expect(buttonTone()).toBe('amber');
     expect(seen(/ahead of the 2\.1\.222 changelog/)).toBeGreaterThan(0);
     expect(seen('2.1.230')).toBeGreaterThan(0);
   });
@@ -116,8 +116,8 @@ describe('CustomTitlebar — Claude Code changelog watermark', () => {
     await renderSettled();
 
     await waitFor(() => { expect(seen('2.1.222')).toBeGreaterThan(0); });
-    expect(unreviewedIcon()).toBeNull();
-    expect(iconTone()).toBeNull();
+    expect(driftWarning()).toBeNull();
+    expect(buttonTone()).toBeNull();
     expect(seen(/ahead of the/)).toBe(0);
   });
 
@@ -134,7 +134,7 @@ describe('CustomTitlebar — Claude Code changelog watermark', () => {
     await renderSettled();
 
     await waitFor(() => { expect(seen('not found')).toBeGreaterThan(0); });
-    expect(unreviewedIcon()).toBeNull();
+    expect(driftWarning()).toBeNull();
   });
 
   // The CLI self-updates only when launched directly, never from OmniFex's
@@ -200,8 +200,8 @@ describe('CustomTitlebar — Claude Code changelog watermark', () => {
     await renderSettled();
 
     await waitFor(() => { expect(seen(/2\.1\.246 available/)).toBeGreaterThan(0); });
-    expect(iconTone()).toBe('amber');
-    expect(unreviewedIcon()).toBeNull();
+    expect(buttonTone()).toBe('amber');
+    expect(driftWarning()).toBeNull();
     expect(seen(/ahead of the/)).toBe(0);
   });
 
@@ -209,8 +209,8 @@ describe('CustomTitlebar — Claude Code changelog watermark', () => {
     getClaudeCliReviewStatus.mockResolvedValue(null);
     await renderSettled();
 
-    expect(iconTone()).toBeNull();
-    expect(unreviewedIcon()).toBeNull();
+    expect(buttonTone()).toBeNull();
+    expect(driftWarning()).toBeNull();
     expect(seen('Claude Code')).toBe(0);
     expect(seen('OmniFex 0.4.109')).toBeGreaterThan(0);
   });
@@ -388,16 +388,16 @@ describe('CustomTitlebar — Updates disclosure', () => {
       ...clean, unreviewed: true, reviewed_version: '2.1.241', checked_version: '2.1.241',
     });
     await renderSettled();
-    await waitFor(() => { expect(unreviewedIcon()).not.toBeNull(); });
-    expect(iconTone()).toBe('amber');
+    await waitFor(() => { expect(driftWarning()).not.toBeNull(); });
+    expect(buttonTone()).toBe('amber');
 
     cleanup();
     getClaudeCliReviewStatus.mockResolvedValue({
       ...clean, latest_version: '2.1.250', upgrade_available: true,
     });
     await renderSettled();
-    await waitFor(() => { expect(iconTone()).toBe('amber'); });
-    expect(unreviewedIcon()).toBeNull();
+    await waitFor(() => { expect(buttonTone()).toBe('amber'); });
+    expect(driftWarning()).toBeNull();
   });
 
   it('shows neither signal when nothing is waiting', async () => {
@@ -405,8 +405,8 @@ describe('CustomTitlebar — Updates disclosure', () => {
     await renderSettled();
 
     await waitFor(() => { expect(seen('Claude Code')).toBeGreaterThan(0); });
-    expect(iconTone()).toBeNull();
-    expect(unreviewedIcon()).toBeNull();
+    expect(buttonTone()).toBeNull();
+    expect(driftWarning()).toBeNull();
   });
 });
 
@@ -450,7 +450,7 @@ describe('CustomTitlebar — marking a CLI release as checked', () => {
     await waitFor(() => {
       expect(getClaudeCliReviewStatus.mock.calls.length).toBeGreaterThan(before);
     });
-    await waitFor(() => { expect(unreviewedIcon()).toBeNull(); });
+    await waitFor(() => { expect(driftWarning()).toBeNull(); });
     expect(markButton()).toBeNull();
   });
 
@@ -474,7 +474,7 @@ describe('CustomTitlebar — marking a CLI release as checked', () => {
     const check = pendingRelease()!.querySelector('[data-cli-review-checked-icon]');
     expect(check).not.toBeNull();
     expect(check!.getAttribute('class')).toMatch(/text-emerald-500/);
-    expect(unreviewedIcon()).toBeNull();
+    expect(driftWarning()).toBeNull();
   });
 
   it('says nothing extra when the build carries the checked release', async () => {
