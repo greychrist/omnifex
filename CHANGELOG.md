@@ -5,6 +5,19 @@ All notable changes to OmniFex (formerly GreyChrist) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.111] — 2026-12-24
+
+### Changed
+
+- The Updates button has two icons. The download icon on the left is amber when a Claude Code release is out and green once you have updated. The upgrade icon on the right is amber when a new OmniFex is out and green once it has downloaded. The button's outline stays amber until that OmniFex is ready to install and Claude Code needs nothing, then turns green.
+- Marking a Claude Code release as checked clears the warning in the Updates popover, but the outline stays amber until an OmniFex build reviewed against that release is ready.
+- The Claude Code release review reports more: what changed in the release and what it means for OmniFex, what was checked, and what is still being watched.
+- Reviewed against Claude Code 2.1.358. Nothing in OmniFex needed to change for it.
+
+### Removed
+
+- The review marker beside the Updates label. The popover and the button's tooltip still say when the installed Claude Code has not been reviewed.
+
 ## [0.5.110] — 2026-12-23
 
 ### Fixed
