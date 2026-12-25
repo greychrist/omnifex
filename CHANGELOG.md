@@ -5,6 +5,19 @@ All notable changes to OmniFex (formerly GreyChrist) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.113] — 2026-12-25
+
+### Changed
+
+- "View changes" opens the diff viewer in a tab of its own instead of over the session. The tab keeps your selected file, scroll position and base branch while you are in the session, and comes back with your other tabs on relaunch. Each repo or worktree gets one tab; clicking "View changes" again returns to it.
+- A diff tab is named like a session tab: the project and "(diff)" on top, the repo beneath, with the status bar's repos icon. Its repo name is never cut to the tab width setting.
+- The diff re-reads whenever you switch back to its tab, so a further edit to an already-changed file shows up. A diff tab in the background does no work.
+- An unnamed session's tab keeps the project name on the top line instead of centering it.
+
+### Removed
+
+- The diff viewer's close button and Escape shortcut. Close the tab instead.
+
 ## [0.5.112] — 2026-12-24
 
 ### Fixed
