@@ -23,6 +23,8 @@ page loaded.
 - `--setting key=value`: an `app_settings` row. Repeatable.
 - `--click <css selector>` or `--click "text=Settings"` (a button's exact text): click,
   then a PNG. Repeatable, in order.
+- `--repo`: make the demo project a git repo with one changed and one new file,
+  for the branch bar and the diff tab.
 - `--eval <js>`: print a value from the page.
 - `--size 1440x900`: use `820x1180` for the iPad layout.
 

@@ -30,6 +30,7 @@ const AgentSession = lazy(() => import('@/components/AgentSession').then(m => ({
 const MCPManager = lazy(() => import('@/components/MCPManager').then(m => ({ default: m.MCPManager })));
 const Settings = lazy(() => import('@/components/Settings').then(m => ({ default: m.Settings })));
 const MarkdownEditor = lazy(() => import('@/components/MarkdownEditor').then(m => ({ default: m.MarkdownEditor })));
+const GitDiffTab = lazy(() => import('@/components/git-diff/GitDiffTab').then(m => ({ default: m.GitDiffTab })));
 const LimaViewer = lazy(() => import('@/components/LimaViewer').then(m => ({ default: m.LimaViewer })));
 const CostReportView = lazy(() => import('@/components/CostReportView').then(m => ({ default: m.CostReportView })));
 const BrainTab = lazy(() => import('@/components/brain/BrainTab').then(m => ({ default: m.BrainTab })));
@@ -689,6 +690,18 @@ const TabPanelImpl: React.FC<TabPanelProps> = ({ tab, isActive }) => {
         return (
           <div className="h-full">
             <BrainTab />
+          </div>
+        );
+
+      case 'diff':
+        if (!tab.projectPath) return null;
+        return (
+          <div className="h-full">
+            <GitDiffTab
+              projectPath={tab.projectPath}
+              label={tab.subtitle ?? tab.title}
+              isActive={isActive}
+            />
           </div>
         );
 

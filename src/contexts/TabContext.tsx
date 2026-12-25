@@ -8,8 +8,10 @@ import { logAndForget } from "@/lib/fireAndLog";
 
 export interface Tab {
   id: string;
-  type: 'chat' | 'projects' | 'mcp' | 'settings' | 'claude-md' | 'claude-file' | 'lima' | 'brain' | 'cost-report';
+  type: 'chat' | 'projects' | 'mcp' | 'settings' | 'claude-md' | 'claude-file' | 'lima' | 'brain' | 'cost-report' | 'diff';
   title: string;
+  /** A diff tab's repo, drawn where a session tab shows its session name. */
+  subtitle?: string;
   agent: AgentKind;
   sessionId?: string;
   sessionData?: any;

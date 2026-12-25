@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { parseArgs } from 'node:util';
@@ -18,6 +18,7 @@ const { values: opt } = parseArgs({
     'cli-tokens': { type: 'string' },
     setting: { type: 'string', multiple: true, default: [] },
     click: { type: 'string', multiple: true, default: [] },
+    repo: { type: 'boolean', default: false },
     eval: { type: 'string' },
     size: { type: 'string', default: '1440x900' },
     out: { type: 'string' },
@@ -55,6 +56,17 @@ const stateDir = dir('state');
 const userData = dir('userdata');
 const configDir = dir('.claude-test');
 const project = dir('demo-project');
+if (opt.repo) {
+  const git = (...args) => execFileSync('git', ['-C', project, '-c', 'user.name=ui-check', '-c', 'user.email=ui-check@example.com', ...args], { stdio: 'ignore' });
+  git('init', '-q', '-b', 'main');
+  fs.mkdirSync(path.join(project, 'src'));
+  fs.writeFileSync(path.join(project, 'src/greet.ts'), "export function greet(name: string): string {\n  return 'Hello ' + name;\n}\n");
+  fs.writeFileSync(path.join(project, 'README.md'), '# demo\n');
+  git('add', '-A');
+  git('commit', '-q', '-m', 'init');
+  fs.writeFileSync(path.join(project, 'src/greet.ts'), "export function greet(name: string): string {\n  return `Hello, ${name}!`;\n}\n");
+  fs.writeFileSync(path.join(project, 'src/farewell.ts'), "export const farewell = 'Bye';\n");
+}
 fs.writeFileSync(path.join(configDir, '.claude.json'), JSON.stringify({ oauthAccount: { emailAddress: 'ui-check@example.com' } }));
 fs.writeFileSync(path.join(bin, 'claude'), `#!/bin/sh\nexec "${process.execPath}" "${path.join(HERE, 'fake-claude.mjs')}" "$@"\n`, { mode: 0o755 });
 

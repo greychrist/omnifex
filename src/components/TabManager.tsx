@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence, Reorder } from 'framer-motion';
-import { X, Plus, MessageSquare, Folder, Server, Settings, FileText, HardDrive, List, Brain, DollarSign } from 'lucide-react';
+import { X, Plus, MessageSquare, Folder, Server, Settings, FileText, HardDrive, List, Brain, DollarSign, GitPullRequest } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
 import { useMessageRenderingConfig } from '@/contexts/MessageRenderingContext';
 import { AttentionGlyph, TabStatusGlyph, type AttentionKind } from '@/components/TabStatusGlyph';
@@ -58,6 +58,8 @@ export function getTabIcon(tab: Pick<Tab, 'type' | 'icon'>): typeof MessageSquar
       return Brain;
     case 'cost-report':
       return DollarSign;
+    case 'diff':
+      return GitPullRequest;
     case 'settings':
       return Settings;
     case 'claude-md':
@@ -179,6 +181,11 @@ const TabItem: React.FC<TabItemProps> = ({ tab, isActive, onClose, onClick, isDr
   };
 
   const Icon = getTabIcon(tab);
+  // The repo name is a diff tab's only identity, so it is never cut to the tab width setting.
+  const isDiff = tab.type === 'diff';
+  const secondLine = isDiff ? tab.subtitle : sessionName;
+  // Session and diff tabs keep the name on the top line even before a second line exists.
+  const twoLine = !compact && (isDiff || tab.type === 'chat');
   const statusIcon = getStatusIcon();
 
   return (
@@ -200,7 +207,7 @@ const TabItem: React.FC<TabItemProps> = ({ tab, isActive, onClose, onClick, isDr
           : "text-muted-foreground hover:text-foreground hover:bg-white/5",
         isDragging && "shadow-md",
       )}
-      style={{ maxWidth: config.tabs.maxWidth }}
+      style={isDiff ? undefined : { maxWidth: config.tabs.maxWidth }}
       title={sessionName ?? undefined}
       onMouseEnter={() => { setIsHovered(true); }}
       onMouseLeave={() => { setIsHovered(false); }}
@@ -208,7 +215,7 @@ const TabItem: React.FC<TabItemProps> = ({ tab, isActive, onClose, onClick, isDr
       onDragStart={() => setDraggedTabId?.(tab.id)}
       onDragEnd={() => setDraggedTabId?.(null)}
     >
-      <div className="flex-shrink-0">
+      <div className={cn("flex-shrink-0", isDiff && !compact && "self-start mt-[5px]")}>
         {tab.type === 'chat' && accountName ? (
           <AccountTabGlyph
             name={accountName}
@@ -217,18 +224,25 @@ const TabItem: React.FC<TabItemProps> = ({ tab, isActive, onClose, onClick, isDr
             active={isActive}
           />
         ) : (
-          <Icon className={cn("w-[15px] h-[15px]", isActive ? "opacity-100" : "opacity-65")} />
+          <Icon className={cn("w-[15px] h-[15px]", isDiff && "text-purple-400", isActive ? "opacity-100" : "opacity-65")} />
         )}
       </div>
 
-      <span className="flex-1 min-w-0 flex flex-col justify-center leading-tight">
-        <span data-testid="tab-project-name" className="truncate font-medium">{tab.title}</span>
-        {!compact && sessionName && (
+      <span
+        className={cn(
+          "flex-1 min-w-0 flex flex-col leading-tight",
+          twoLine ? "self-stretch justify-start pt-[3px]" : "justify-center",
+        )}
+      >
+        <span data-testid="tab-project-name" className="truncate font-medium">
+          {isDiff ? `${tab.title} (diff)` : tab.title}
+        </span>
+        {!compact && secondLine && (
           <span
             data-testid="tab-session-name"
-            className="truncate text-[11px] font-normal text-muted-foreground"
+            className={cn("text-[11px] font-normal text-muted-foreground", isDiff ? "whitespace-nowrap" : "truncate")}
           >
-            {sessionName}
+            {secondLine}
           </span>
         )}
       </span>

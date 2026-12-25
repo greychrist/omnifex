@@ -9,6 +9,7 @@ interface SerializedTab {
   id: string;
   type: Tab['type'];
   title: string;
+  subtitle?: string;
   /** Missing on pre-Codex records; restored as `'claude'`. */
   agent?: AgentKind;
   sessionId?: string;
@@ -49,6 +50,7 @@ export class TabPersistenceService {
         id: tab.id,
         type: tab.type,
         title: tab.title,
+        subtitle: tab.subtitle,
         agent: tab.agent,
         sessionId: tab.sessionId,
         claudeFileId: tab.claudeFileId,
@@ -123,6 +125,8 @@ export class TabPersistenceService {
             return true;
           case 'claude-file':
             return !!tab.claudeFileId;
+          case 'diff':
+            return !!tab.projectPath;
           default:
             return true;
         }

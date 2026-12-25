@@ -108,7 +108,7 @@ import { useSideChat } from "@/hooks/useSideChat";
 import { useRemoteControl } from "@/hooks/useRemoteControl";
 import { useRemotePrompts } from "@/hooks/useRemotePrompts";
 import { useGitWatchVisibility } from "@/hooks/useGitWatchVisibility";
-import { GitDiffOverlay } from '@/components/git-diff/GitDiffOverlay';
+import { openDiffTab } from '@/lib/diffTab';
 import { ContextLedgerPanel } from "./ContextLedgerPanel";
 import { useSessionPlugins } from "@/hooks/useSessionPlugins";
 import { useSessionMcpStatus } from "@/hooks/useSessionMcpStatus";
@@ -134,7 +134,7 @@ import { useRenderProfile } from "@/hooks/useRenderProfile";
 import { useTabContext } from "@/contexts/TabContext";
 import { SessionPersistenceService } from "@/services/sessionPersistence";
 import { clearInflightBuffer } from "@/lib/inflightCoalescer";
-import { GIT_STATUS_ORDER, NO_GIT_CHANGES } from "@/lib/gitStatusStyle";
+import { NO_GIT_CHANGES } from "@/lib/gitStatusStyle";
 import { useTabSession, useClaudeSessionStore, useTabSessionTitle } from "@/stores/claudeSessionStore";
 import type { PermissionRequestPayload, PermissionSuggestion } from "@/lib/types/permissionRequest";
 
@@ -300,7 +300,6 @@ export const AgentSession: React.FC<AgentSessionProps> = ({
   // The only signal that an "Account Default" session is 1M: its own model string never carries [1m].
   const [accountDefaultModel, setAccountDefaultModel] = useState<string | null>(null);
   const [supportedCommands, setSupportedCommands] = useState<import('@/lib/api').SessionSlashCommand[]>([]);
-  const [diffTarget, setDiffTarget] = useState<{ path: string; label?: string } | null>(null);
 
   const [showSlashCommandsSettings, setShowSlashCommandsSettings] = useState(false);
   const [accountResolution, setAccountResolution] = useState<{
@@ -555,11 +554,6 @@ export const AgentSession: React.FC<AgentSessionProps> = ({
   const gitStatus = gitRepos.find((r) => r.name === '')?.root ?? null;
   const branchPins = useRepoBranchPins(gitRepos.map((r) => r.root.path));
   const repoAliases = useRepoAliases(gitRepos.map((r) => r.root.path));
-  // The diff overlay is pull-only; this bump is its only refresh signal.
-  const diffReading = diffTarget
-    ? gitRepos.flatMap((r) => [r.root, ...r.worktrees]).find((p) => p.path === diffTarget.path) ?? null
-    : null;
-  const gitRefreshToken = diffReading ? GIT_STATUS_ORDER.map((k) => diffReading.counts[k]).join(',') : '';
   const gitWatchErrors = useMemo(() => {
     const out: { label: string; error: string }[] = [];
     for (const repo of gitRepos) {
@@ -2142,7 +2136,10 @@ export const AgentSession: React.FC<AgentSessionProps> = ({
       snapshot={sessionGit}
       pins={branchPins}
       aliases={repoAliases}
-      onViewChanges={(path, label) => { setDiffTarget(label === undefined ? { path } : { path, label }); }}
+      onViewChanges={(path, label) => {
+        const projectName = projectPath.split('/').filter(Boolean).pop() ?? projectPath;
+        openDiffTab(tabContextForAgent, label === undefined ? { path, projectName } : { path, label, projectName });
+      }}
       onOpenRepos={() => { setReposDialogOpen(true); }}
       watch={gitWatchId ? (
         <GitWatchStatusIcon
@@ -2387,15 +2384,6 @@ export const AgentSession: React.FC<AgentSessionProps> = ({
           />
           {projectPath && (
             <ProjectReposDialog projectPath={projectPath} open={reposDialogOpen} onOpenChange={setReposDialogOpen} />
-          )}
-          {diffTarget && (
-            <GitDiffOverlay
-              key={diffTarget.path}
-              projectPath={diffTarget.path}
-              label={diffTarget.label}
-              refreshToken={gitRefreshToken}
-              onClose={() => { setDiffTarget(null); }}
-            />
           )}
           <div className="h-full flex flex-col">
             {messagesList}

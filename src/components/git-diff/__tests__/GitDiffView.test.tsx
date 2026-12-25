@@ -20,7 +20,7 @@ vi.mock('react-syntax-highlighter', () => ({
 }));
 vi.mock('@/hooks', () => ({ useTheme: () => ({ theme: 'dark' }) }));
 
-import { GitDiffOverlay } from '@/components/git-diff/GitDiffOverlay';
+import { GitDiffView } from '@/components/git-diff/GitDiffView';
 import type { GitChangedFile } from '@/lib/api';
 
 const f = (path: string, over: Partial<GitChangedFile> = {}): GitChangedFile => ({
@@ -56,18 +56,14 @@ beforeEach(() => {
 
 afterEach(() => { cleanup(); });
 
-const renderOverlay = (props: Partial<React.ComponentProps<typeof GitDiffOverlay>> = {}) => {
-  const onClose = vi.fn();
-  const utils = render(
-    <GitDiffOverlay projectPath="/p" onClose={onClose} {...props} />,
-  );
-  return { onClose, ...utils };
+const renderView = (props: Partial<React.ComponentProps<typeof GitDiffView>> = {}) => {
+  return render(<GitDiffView projectPath="/p" {...props} />);
 };
 
-describe('GitDiffOverlay', () => {
+describe('GitDiffView', () => {
   describe('loading the file list', () => {
     it('names the worktree it is showing, when given one', async () => {
-      renderOverlay({ projectPath: '/wt', label: 'feat/a' });
+      renderView({ projectPath: '/wt', label: 'feat/a' });
       expect(screen.getByText('feat/a')).toBeTruthy();
       await waitFor(() => {
         expect(listGitChangedFiles).toHaveBeenCalledWith('/wt');
@@ -75,7 +71,7 @@ describe('GitDiffOverlay', () => {
     });
 
     it('reads the changed files for the project', async () => {
-      renderOverlay();
+      renderView();
       await waitFor(() => {
         expect(listGitChangedFiles).toHaveBeenCalledWith('/p');
       });
@@ -83,20 +79,20 @@ describe('GitDiffOverlay', () => {
 
     it('shows the files in the navigator', async () => {
       listGitChangedFiles.mockResolvedValue([f('src/a.ts'), f('src/b.ts')]);
-      renderOverlay();
+      renderView();
       expect(await screen.findByText('a.ts')).toBeTruthy();
       expect(screen.getByText('b.ts')).toBeTruthy();
     });
 
     it('says the tree is clean when nothing changed', async () => {
       listGitChangedFiles.mockResolvedValue([]);
-      renderOverlay();
+      renderView();
       expect(await screen.findByText(/no changes/i)).toBeTruthy();
     });
 
     it('reports a failed read instead of claiming the tree is clean', async () => {
       listGitChangedFiles.mockRejectedValue(new Error('git exploded'));
-      renderOverlay();
+      renderView();
       expect(await screen.findByText(/could not read/i)).toBeTruthy();
     });
   });
@@ -107,7 +103,7 @@ describe('GitDiffOverlay', () => {
       getGitFileDiff.mockImplementation((_p: string, path: string) =>
         Promise.resolve(patchFor(path)),
       );
-      renderOverlay();
+      renderView();
 
       await waitFor(() => {
         expect(getGitFileDiff).toHaveBeenCalledWith('/p', 'src/a.ts', 3, {});
@@ -120,7 +116,7 @@ describe('GitDiffOverlay', () => {
       getGitFileDiff.mockImplementation((_p: string, path: string) =>
         Promise.resolve(patchFor(path)),
       );
-      renderOverlay();
+      renderView();
       await screen.findByText('new0-src/a.ts');
 
       fireEvent.click(screen.getByText('b.ts'));
@@ -130,7 +126,7 @@ describe('GitDiffOverlay', () => {
     it('shows the selected file path in the header', async () => {
       listGitChangedFiles.mockResolvedValue([f('src/deep/a.ts')]);
       getGitFileDiff.mockResolvedValue(patchFor('src/deep/a.ts'));
-      renderOverlay();
+      renderView();
       expect(await screen.findByTestId('diff-header-path')).toHaveProperty(
         'textContent',
         'src/deep/a.ts',
@@ -140,7 +136,7 @@ describe('GitDiffOverlay', () => {
     it('shows added and removed counts for the selected file', async () => {
       listGitChangedFiles.mockResolvedValue([f('a.ts')]);
       getGitFileDiff.mockResolvedValue(patchFor('a.ts', 5, 2));
-      renderOverlay();
+      renderView();
       expect(await screen.findByText('+5')).toBeTruthy();
       expect(screen.getByText('−2')).toBeTruthy();
     });
@@ -148,14 +144,14 @@ describe('GitDiffOverlay', () => {
     it('says so when a file has no renderable patch', async () => {
       listGitChangedFiles.mockResolvedValue([f('a.ts')]);
       getGitFileDiff.mockResolvedValue('');
-      renderOverlay();
+      renderView();
       expect(await screen.findByText(/no diff to show/i)).toBeTruthy();
     });
 
     it('reports a failed patch read', async () => {
       listGitChangedFiles.mockResolvedValue([f('a.ts')]);
       getGitFileDiff.mockRejectedValue(new Error('nope'));
-      renderOverlay();
+      renderView();
       expect(await screen.findByText(/could not read/i)).toBeTruthy();
     });
   });
@@ -164,7 +160,7 @@ describe('GitDiffOverlay', () => {
     it('re-reads the patch with more context when a gap is expanded', async () => {
       listGitChangedFiles.mockResolvedValue([f('a.ts')]);
       getGitFileDiff.mockResolvedValue(patchFor('a.ts'));
-      renderOverlay();
+      renderView();
       await screen.findByText('new0-a.ts');
 
       fireEvent.click(screen.getAllByRole('button', { name: /expand/i })[0]);
@@ -180,7 +176,7 @@ describe('GitDiffOverlay', () => {
       getGitFileDiff.mockImplementation((_p: string, path: string) =>
         Promise.resolve(patchFor(path)),
       );
-      renderOverlay();
+      renderView();
       await screen.findByText('new0-a.ts');
       fireEvent.click(screen.getAllByRole('button', { name: /expand/i })[0]);
       await waitFor(() => { expect(getGitFileDiff.mock.calls.length).toBe(2); });
@@ -197,7 +193,7 @@ describe('GitDiffOverlay', () => {
       screen.getByRole<HTMLSelectElement>('combobox', { name: /compare/i });
 
     it('offers no branch mode when the repo has no base branch', async () => {
-      renderOverlay();
+      renderView();
       await waitFor(() => { expect(getGitDefaultBase).toHaveBeenCalledWith('/p'); });
       expect(screen.queryByRole('combobox', { name: /compare/i })).toBeNull();
     });
@@ -206,7 +202,7 @@ describe('GitDiffOverlay', () => {
       getGitDefaultBase.mockResolvedValue('main');
       listGitBranches.mockResolvedValue(['feat', 'main', 'release']);
       listGitChangedFiles.mockResolvedValue([f('src/a.ts')]);
-      renderOverlay();
+      renderView();
       await screen.findByRole('option', { name: 'Branch vs release' });
       expect(compareSelect().value).toBe('');
       const labels = Array.from(compareSelect().options).map((o) => o.textContent);
@@ -220,7 +216,7 @@ describe('GitDiffOverlay', () => {
       getGitFileDiff.mockImplementation((_p: string, path: string) =>
         Promise.resolve(patchFor(path)),
       );
-      renderOverlay();
+      renderView();
       await screen.findByRole('option', { name: 'Branch vs release' });
 
       fireEvent.change(compareSelect(), { target: { value: 'main' } });
@@ -238,7 +234,7 @@ describe('GitDiffOverlay', () => {
     it('goes back to the working tree when Uncommitted is chosen', async () => {
       getGitDefaultBase.mockResolvedValue('main');
       listGitBranches.mockResolvedValue(['main']);
-      renderOverlay();
+      renderView();
       await screen.findByRole('option', { name: 'Branch vs main' });
       fireEvent.change(compareSelect(), { target: { value: 'main' } });
       await waitFor(() => { expect(listGitChangedFiles).toHaveBeenCalledWith('/p', 'main'); });
@@ -254,7 +250,7 @@ describe('GitDiffOverlay', () => {
       listGitChangedFiles.mockResolvedValue([
         f('src/b.ts', { status: 'renamed', origPath: 'src/a.ts' }),
       ]);
-      renderOverlay();
+      renderView();
       await waitFor(() => {
         expect(getGitFileDiff).toHaveBeenCalledWith('/p', 'src/b.ts', 3, { origPath: 'src/a.ts' });
       });
@@ -263,7 +259,7 @@ describe('GitDiffOverlay', () => {
     it('opens on the branch comparison when nothing is uncommitted', async () => {
       getGitDefaultBase.mockResolvedValue('main');
       listGitBranches.mockResolvedValue(['main']);
-      renderOverlay();
+      renderView();
       await waitFor(() => { expect(listGitChangedFiles).toHaveBeenCalledWith('/p', 'main'); });
       expect(compareSelect().value).toBe('main');
     });
@@ -271,7 +267,7 @@ describe('GitDiffOverlay', () => {
     it('stays on Uncommitted once chosen, even when it is empty', async () => {
       getGitDefaultBase.mockResolvedValue('main');
       listGitBranches.mockResolvedValue(['main']);
-      renderOverlay();
+      renderView();
       await waitFor(() => { expect(compareSelect().value).toBe('main'); });
 
       fireEvent.change(compareSelect(), { target: { value: '' } });
@@ -283,23 +279,16 @@ describe('GitDiffOverlay', () => {
     it('still offers the default base when the branch list fails', async () => {
       getGitDefaultBase.mockResolvedValue('main');
       listGitBranches.mockRejectedValue(new Error('no'));
-      renderOverlay();
+      renderView();
       expect(await screen.findByRole('option', { name: 'Branch vs main' })).toBeTruthy();
     });
   });
 
-  describe('closing', () => {
-    it('closes when the close button is pressed', async () => {
-      const { onClose } = renderOverlay();
-      fireEvent.click(await screen.findByRole('button', { name: /close/i }));
-      expect(onClose).toHaveBeenCalled();
-    });
-
-    it('closes on Escape', async () => {
-      const { onClose } = renderOverlay();
+  describe('as a page of its own', () => {
+    it('has no close button: the tab strip closes it', async () => {
+      renderView();
       await waitFor(() => { expect(listGitChangedFiles).toHaveBeenCalled(); });
-      fireEvent.keyDown(window, { key: 'Escape' });
-      expect(onClose).toHaveBeenCalled();
+      expect(screen.queryByRole('button', { name: /close/i })).toBeNull();
     });
   });
 
@@ -308,22 +297,22 @@ describe('GitDiffOverlay', () => {
     // as the header path.
     it('re-reads the file list when refreshToken changes', async () => {
       listGitChangedFiles.mockResolvedValue([f('src/a.ts')]);
-      const { rerender, onClose } = renderOverlay({ refreshToken: '1' });
+      const { rerender } = renderView({ refreshToken: '1' });
       await screen.findByText('a.ts');
 
       listGitChangedFiles.mockResolvedValue([f('src/a.ts'), f('src/c.ts')]);
       rerender(
-        <GitDiffOverlay projectPath="/p" onClose={onClose} refreshToken="2" />,
+        <GitDiffView projectPath="/p" refreshToken="2" />,
       );
       expect(await screen.findByText('c.ts')).toBeTruthy();
     });
 
     it('does not re-read on an unrelated re-render', async () => {
       listGitChangedFiles.mockResolvedValue([f('src/a.ts')]);
-      const { rerender, onClose } = renderOverlay({ refreshToken: '1' });
+      const { rerender } = renderView({ refreshToken: '1' });
       await screen.findByText('a.ts');
       rerender(
-        <GitDiffOverlay projectPath="/p" onClose={onClose} refreshToken="1" />,
+        <GitDiffView projectPath="/p" refreshToken="1" />,
       );
       await waitFor(() => {
         expect(listGitChangedFiles).toHaveBeenCalledTimes(1);
@@ -335,13 +324,13 @@ describe('GitDiffOverlay', () => {
       getGitFileDiff.mockImplementation((_p: string, path: string) =>
         Promise.resolve(patchFor(path)),
       );
-      const { rerender, onClose } = renderOverlay({ refreshToken: '1' });
+      const { rerender } = renderView({ refreshToken: '1' });
       await screen.findByText('new0-a.ts');
       fireEvent.click(screen.getByText('b.ts'));
       await screen.findByText('new0-b.ts');
 
       rerender(
-        <GitDiffOverlay projectPath="/p" onClose={onClose} refreshToken="2" />,
+        <GitDiffView projectPath="/p" refreshToken="2" />,
       );
 
       expect(await screen.findByTestId('diff-header-path')).toHaveProperty(
@@ -371,24 +360,24 @@ describe('GitDiffOverlay', () => {
     };
 
     it('starts at the default width', async () => {
-      renderOverlay();
+      renderView();
       await waitFor(() => { expect(listGitChangedFiles).toHaveBeenCalled(); });
       expect(pane().style.width).toBe('280px');
     });
 
     it('widens when its edge is dragged', async () => {
-      renderOverlay();
+      renderView();
       await waitFor(() => { expect(listGitChangedFiles).toHaveBeenCalled(); });
       drag(280, 460);
       expect(pane().style.width).toBe('460px');
     });
 
     it('keeps the width the next time the viewer opens', async () => {
-      const first = renderOverlay();
+      const first = renderView();
       await waitFor(() => { expect(listGitChangedFiles).toHaveBeenCalled(); });
       drag(280, 400);
       first.unmount();
-      renderOverlay();
+      renderView();
       expect(pane().style.width).toBe('400px');
     });
   });

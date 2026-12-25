@@ -161,6 +161,25 @@ describe('TabPersistenceService — loadTabs validation', () => {
     expect(tabs.map((t) => t.id)).toEqual(['t2']);
   });
 
+  it('saves a diff tab\'s repo name with it', () => {
+    TabPersistenceService.saveTabs(
+      [makeTab({ id: 'd1', type: 'diff', title: 'encompass', subtitle: 'Backend', projectPath: '/p/Backend' })],
+      'd1',
+    );
+    expect(TabPersistenceService.loadTabs().tabs[0]).toMatchObject({ title: 'encompass', subtitle: 'Backend' });
+  });
+
+  it('restores a diff tab with its repo path and drops one without', () => {
+    const at = new Date(0).toISOString();
+    const row = { status: 'idle', hasUnsavedChanges: false, createdAt: at, updatedAt: at };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify([
+      { ...row, id: 'd1', type: 'diff', title: 'encompass', subtitle: 'Backend', projectPath: '/repos/omnifex', order: 0 },
+      { ...row, id: 'd2', type: 'diff', title: 'lost', order: 1 },
+    ]));
+    const { tabs } = TabPersistenceService.loadTabs();
+    expect(tabs.map((t) => [t.id, t.projectPath, t.subtitle])).toEqual([['d1', '/repos/omnifex', 'Backend']]);
+  });
+
   it('reorders tabs by `order` and renumbers them 0..n-1', () => {
     const out = JSON.stringify([
       { id: 'b', type: 'projects', title: 'B', status: 'idle', hasUnsavedChanges: false, order: 5, createdAt: new Date(0).toISOString(), updatedAt: new Date(0).toISOString() },

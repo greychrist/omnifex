@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { X, GitCompare, Loader2 } from "lucide-react";
+import { GitCompare, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { api, type GitChangedFile } from "@/lib/api";
 import { parseUnifiedDiff, type DiffFile } from "@/lib/unifiedDiff";
@@ -16,10 +16,9 @@ const CONTEXT_LADDER = [3, 25, 100, 1_000_000] as const;
 
 const PARSE_LINE_BUDGET = 60_000;
 
-export interface GitDiffOverlayProps {
+export interface GitDiffViewProps {
   projectPath: string;
   label?: string;
-  onClose: () => void;
   refreshToken?: string;
   className?: string;
 }
@@ -33,10 +32,9 @@ function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
-export const GitDiffOverlay: React.FC<GitDiffOverlayProps> = ({
+export const GitDiffView: React.FC<GitDiffViewProps> = ({
   projectPath,
   label,
-  onClose,
   refreshToken = '',
   className,
 }) => {
@@ -59,14 +57,6 @@ export const GitDiffOverlay: React.FC<GitDiffOverlayProps> = ({
     minRight: 480,
     containerRef: bodyRef,
   });
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent): void => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => { window.removeEventListener("keydown", onKeyDown); };
-  }, [onClose]);
 
   useEffect(() => {
     let cancelled = false;
@@ -167,7 +157,7 @@ export const GitDiffOverlay: React.FC<GitDiffOverlayProps> = ({
   return (
     <div
       className={cn(
-        "absolute inset-0 z-30 flex flex-col bg-background",
+        "flex h-full flex-col bg-background",
         className,
       )}
     >
@@ -202,14 +192,6 @@ export const GitDiffOverlay: React.FC<GitDiffOverlayProps> = ({
             {fileList.length} {fileList.length === 1 ? "file" : "files"}
           </span>
         )}
-        <button
-          type="button"
-          aria-label="Close diff viewer"
-          onClick={onClose}
-          className="ml-auto rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
-        >
-          <X className="h-4 w-4" />
-        </button>
       </div>
 
       <div ref={bodyRef} className="flex min-h-0 flex-1">

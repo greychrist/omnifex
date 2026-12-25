@@ -2,7 +2,7 @@
 import React from 'react';
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, act } from '@testing-library/react';
-import { Folder, List, MessageSquare, DollarSign } from 'lucide-react';
+import { Folder, GitPullRequest, List, MessageSquare, DollarSign } from 'lucide-react';
 import { getTabIcon, TabManager, TAB_REVEAL_MARGIN_PX } from '../TabManager';
 import type { Tab } from '@/contexts/TabContext';
 import type { JsonlNode } from '@/types/jsonl';
@@ -202,6 +202,10 @@ describe('getTabIcon', () => {
   it('returns the type default when no per-tab icon override is set', () => {
     expect(getTabIcon({ type: 'projects' })).toBe(Folder);
     expect(getTabIcon({ type: 'chat' })).toBe(MessageSquare);
+  });
+
+  it('gives the diff tab its own icon', () => {
+    expect(getTabIcon({ type: 'diff' })).toBe(GitPullRequest);
   });
 
   it('gives the cost-report tab its own icon', () => {
@@ -772,6 +776,48 @@ describe('tab max width', () => {
     const { container } = render(<TabManager />);
     const tab = container.querySelector<HTMLElement>('[data-tab-id="a"]');
     expect(tab?.style.maxWidth).toBe('300px');
+  });
+
+  it('draws a diff tab like a session tab: project and "(diff)" on top, its repo beneath, with the status bar\'s repos icon', () => {
+    installState({ tabs: [makeTab({ id: 'd', type: 'diff', title: 'encompass', subtitle: 'Backend', projectPath: '/p/Backend' })] });
+
+    const { container } = render(<TabManager />);
+    expect(screen.getByTestId('tab-project-name').textContent).toBe('encompass (diff)');
+    expect(screen.getByTestId('tab-project-name').className).toBe('truncate font-medium');
+    const repo = screen.getByTestId('tab-session-name');
+    expect(repo.textContent).toBe('Backend');
+    expect(repo.className).toContain('text-[11px] font-normal text-muted-foreground');
+    expect(repo.className).toContain('whitespace-nowrap');
+    const icon = container.querySelector('[data-tab-id="d"] svg.lucide-git-pull-request');
+    expect(icon?.getAttribute('class')).toContain('text-purple-400');
+    expect(icon?.parentElement?.className).toContain('self-start');
+  });
+
+  it('keeps an unnamed session\'s project name on the top line instead of floating in the middle', () => {
+    installState({ tabs: [makeTab({ id: 'a', type: 'chat', title: 'omnifex' })] });
+    render(<TabManager />);
+    expect(screen.queryByTestId('tab-session-name')).toBeNull();
+    const column = screen.getByTestId('tab-project-name').parentElement!;
+    expect(column.className).toContain('justify-start');
+    expect(column.className).not.toContain('justify-center');
+  });
+
+  it('centers the name of a tab that only ever has one line', () => {
+    installState({ tabs: [makeTab({ id: 's', type: 'settings', title: 'Settings' })] });
+    render(<TabManager />);
+    expect(screen.getByTestId('tab-project-name').parentElement!.className).toContain('justify-center');
+  });
+
+  it('shows a diff tab\'s whole repo name: the tab width limit does not apply to it', () => {
+    maxWidth.current = 300;
+    installState({ tabs: [
+      makeTab({ id: 'a', type: 'chat', title: 'encompass' }),
+      makeTab({ id: 'd', type: 'diff', title: 'encompass', subtitle: 'encompass-platform-frontend', projectPath: '/p/fe' }),
+    ] });
+
+    const { container } = render(<TabManager />);
+    expect(container.querySelector<HTMLElement>('[data-tab-id="a"]')?.style.maxWidth).toBe('300px');
+    expect(container.querySelector<HTMLElement>('[data-tab-id="d"]')?.style.maxWidth).toBe('');
   });
 
   it('truncates the project and session names instead of widening the tab', () => {
