@@ -5,6 +5,20 @@ All notable changes to OmniFex (formerly GreyChrist) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.114] — 2026-12-27
+
+### Changed
+
+- Slash commands and skills in the chat are one line on your side instead of a blue bubble: an icon in a border, the command in plain words, and its arguments. Long arguments show their first line and open on a click. Copy still gives you the exact command.
+- Model, effort and permission switches sit on your side too, with the new value in its own color.
+- The Claude Code release review that OmniFex starts is one line naming the versions, which opens onto the full prompt. Past reviews are drawn the same way.
+- A bordered icon now always marks something you did. Claude's thoughts and tool steps no longer have one; a failed step is still red.
+- The icon on your prompts sits in a rounded square instead of a circle.
+
+### Fixed
+
+- The slash command picker puts the closest name first. Typing `/comp` picks `/compact`, where it used to list commands that only mentioned the word in their description. Among names that match equally well, the shortest wins.
+
 ## [0.5.113] — 2026-12-25
 
 ### Changed
