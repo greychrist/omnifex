@@ -18,6 +18,15 @@ export function parseCommandEnvelope(text: string): CommandEnvelope | null {
   };
 }
 
+export interface SlashCommand { name: string; args?: string }
+
+/** Text as typed. The name stops at a second slash, so an absolute path is not a command. */
+export function parseTypedCommand(text: string): SlashCommand | null {
+  const m = /^(\/[A-Za-z][\w:.-]*)(?:\s+([\s\S]*))?$/.exec(text.trim());
+  if (!m) return null;
+  return m[2] ? { name: m[1], args: m[2] } : { name: m[1] };
+}
+
 export const COMMAND_NAME_TAG = '<command-name>';
 
 /** The tags must open the text: a tag further in is a prompt quoting one. */

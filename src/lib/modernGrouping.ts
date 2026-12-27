@@ -4,7 +4,9 @@ import type { MessageRenderingConfig } from './messageRenderingConfig';
 import { isMessageFullyHidden } from './recordVisibility';
 import { isMainPrompt } from './transcriptStepper';
 import { rowKeyOf } from './rowKey';
-import { commandEnvelopeKind, isRecapCommandRecord, localCommandOutput, parseCommandEnvelope } from './commandEnvelope';
+import { commandEnvelopeKind, isRecapCommandRecord, localCommandOutput, parseCommandEnvelope, parseTypedCommand, type SlashCommand } from './commandEnvelope';
+import { parseCliReviewPrompt, type CliReviewRange } from './cliReviewPrompt';
+import { isPendingPromptPlaceholder } from './promptReconciliation';
 import { sessionWritesLostText } from './sessionWritesLost';
 import { modernLineOf, type LineAccent, type ModernLine } from './modernLines';
 import { originInjectedKind } from './messageKind';
@@ -41,6 +43,8 @@ export type ModernItem =
   | {
       kind: 'prompt'; key: string; node: JsonlNode; text: string;
       images?: PromptImage[];
+      command?: SlashCommand;
+      cliReview?: CliReviewRange;
       /** Settings' sample only: the transcript learns a prompt is remote from the remote-prompts store. */
       remote?: boolean;
     }
@@ -101,7 +105,7 @@ function plainText(node: JsonlNode): string {
   return contentOf(node).filter((b) => b.type === 'text').map((b) => String(b.text ?? '')).join('\n');
 }
 
-type PromptShape = Pick<Extract<ModernItem, { kind: 'prompt' }>, 'text' | 'images'>;
+type PromptShape = Pick<Extract<ModernItem, { kind: 'prompt' }>, 'text' | 'images' | 'command' | 'cliReview'>;
 
 function promptOf(node: JsonlNode): PromptShape | null {
   if (node.kind !== 'user') return null;
@@ -111,7 +115,9 @@ function promptOf(node: JsonlNode): PromptShape | null {
   if (isEcho && (node.userKind === 'local-command' || isMainPrompt(node))) {
     const env = parseCommandEnvelope(text);
     if (!env) return null;
-    return { text: env.args ? `${env.name} ${env.args}` : env.name };
+    return env.args
+      ? { text: `${env.name} ${env.args}`, command: { name: env.name, args: env.args } }
+      : { text: env.name, command: { name: env.name } };
   }
   if (!isMainPrompt(node)) return null;
   const blocks = contentOf(node);
@@ -125,7 +131,12 @@ function promptOf(node: JsonlNode): PromptShape | null {
   }
   if (/<command-(name|message)>|<local-command-/.test(text)) return null;
   if (!text.trim() && images.length === 0) return null;
-  return images.length > 0 ? { text, images } : { text };
+  if (images.length > 0) return { text, images };
+  const cliReview = parseCliReviewPrompt(text);
+  if (cliReview) return { text, cliReview };
+  // Only a just-sent prompt is read by its text: once recorded, the CLI's envelope says whether it was a command.
+  const command = isPendingPromptPlaceholder(node) ? parseTypedCommand(text) : null;
+  return command ? { text, command } : { text };
 }
 
 function recapOf(node: JsonlNode): string | null {

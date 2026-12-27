@@ -24,16 +24,6 @@ function prompt(text: string): ModernItem {
 }
 
 describe('Modern prompt bubble', () => {
-  it('draws a slash command in the body font, name and arguments alike', () => {
-    render(<ModernTranscriptItem item={prompt('/compact keep the plan')} live={false} ctx={ctx} />);
-    expect(screen.getByText('/compact keep the plan').closest('.font-mono')).toBeNull();
-  });
-
-  it('draws a bare slash command in the body font', () => {
-    render(<ModernTranscriptItem item={prompt('/deploy-to-production')} live={false} ctx={ctx} />);
-    expect(screen.getByText('/deploy-to-production').closest('.font-mono')).toBeNull();
-  });
-
   it('draws an ordinary prompt in the body font', () => {
     render(<ModernTranscriptItem item={prompt('hello there')} live={false} ctx={ctx} />);
     expect(screen.getByText('hello there').closest('.font-mono')).toBeNull();

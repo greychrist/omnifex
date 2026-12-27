@@ -15,7 +15,7 @@ import { ModernTranscriptItem, type ModernRowContext } from '@/components/transc
 afterEach(() => { cleanup(); });
 
 const ctx = { lookupsFor: () => ({}), tabId: 't' } as unknown as ModernRowContext;
-const node = { kind: 'permission-mode', raw: { type: 'permission-mode' } } as unknown as JsonlNode;
+const node = { kind: 'system', subtype: 'status', raw: { type: 'system', subtype: 'status' } } as unknown as JsonlNode;
 const draw = (line: ModernLine) =>
   render(<ModernTranscriptItem item={{ kind: 'line', key: 'l', node, line }} live={false} ctx={ctx} />);
 

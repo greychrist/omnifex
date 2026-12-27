@@ -4,7 +4,8 @@ import { classifyStandaloneKind } from './messageKind';
 import { bookkeepingText, progressText, rateLimitText, streamEnvelopeText, systemRecordText } from './recordText';
 import { summariseContextAttachment } from './contextLedger';
 import { isTaskLifecycleMarker } from './subagentEvents';
-import { commandEnvelopeKind, localCommandOutput } from './commandEnvelope';
+import { commandEnvelopeKind, localCommandOutput, type SlashCommand } from './commandEnvelope';
+import type { CliReviewRange } from './cliReviewPrompt';
 import { EFFORT_OPTIONS, PERMISSION_OPTIONS } from './sessionDefaultOptions';
 import { EFFORT_LEVELS, PERMISSION_MODES } from '@/components/ControlBar';
 
@@ -15,10 +16,14 @@ export interface ModernLine {
   title: string;
   detail?: string;
   body?: string;
+  /** Stands in for a folded body, so it goes once the body is open. */
+  preview?: string;
   mono?: boolean;
   fold?: boolean;
   tone?: 'error' | 'warn';
   accent?: LineAccent;
+  /** The accent is the detail's own color (a model, effort or mode), not the record kind's. */
+  tintDetail?: boolean;
 }
 
 const DETAIL_MAX = 100;
@@ -43,7 +48,7 @@ function effortAccent(value: string): LineAccent | undefined {
 }
 
 function withAccent(line: ModernLine, accent: LineAccent | undefined): ModernLine {
-  return accent ? { ...line, accent } : line;
+  return accent ? { ...line, accent, tintDetail: true } : line;
 }
 
 function effortLabel(value: string): string {
@@ -61,6 +66,49 @@ function withText(base: Omit<ModernLine, 'detail' | 'body' | 'fold'>, text: stri
   if (!t) return base;
   if (!t.includes('\n') && t.length <= DETAIL_MAX) return { ...base, detail: t };
   return { ...base, body: t, fold: true };
+}
+
+const COMMAND_ICONS: Record<string, IconName> = {
+  compact: 'Scissors',
+  autocompact: 'Scissors',
+  recap: 'History',
+  model: 'Cpu',
+  effort: 'Zap',
+  permissions: 'ShieldCheck',
+  commit: 'GitCommitHorizontal',
+  review: 'GitPullRequest',
+  'code-review': 'GitPullRequest',
+};
+
+/** The same color as the picker's own marker for that switch. */
+function switchAccent(name: string, args: string | undefined): LineAccent | undefined {
+  const value = args?.trim();
+  if (!value) return undefined;
+  if (name === 'model') return { kind: 'model', model: value };
+  return name === 'effort' ? effortAccent(value) : undefined;
+}
+
+const PREVIEW_MAX = 60;
+
+export function slashCommandLine(command: SlashCommand, style: { icon: IconName; accentColor: string }): ModernLine {
+  const name = command.name.replace(/^\//, '');
+  const line = withAccent(withText({
+    icon: COMMAND_ICONS[name] ?? style.icon,
+    title: humanize(name.slice(name.lastIndexOf(':') + 1)),
+    accent: { kind: 'css', color: style.accentColor },
+  }, command.args ?? ''), switchAccent(name, command.args));
+  return line.body ? { ...line, preview: `${line.body.split('\n', 1)[0].slice(0, PREVIEW_MAX).replace(/[.\s]+$/, '')}…` } : line;
+}
+
+export function cliReviewLine(range: CliReviewRange, prompt: string, accentColor: string): ModernLine {
+  return {
+    icon: 'ListChecks',
+    title: 'Claude Code release review',
+    detail: `${range.from} → ${range.to}`,
+    body: prompt.trim(),
+    fold: true,
+    accent: { kind: 'css', color: accentColor },
+  };
 }
 
 function commandOutputLine(icon: IconName, title: string, output: string): ModernLine {
@@ -136,7 +184,7 @@ function specificLine(node: JsonlNode, kindId: string, icon: IconName, label: st
     case 'control-change':
       if (node.control === 'permission') return withAccent({ icon, title: 'Permission mode', detail: permissionModeLabel(node.value) }, permissionAccent(node.value));
       if (node.control === 'effort') return withAccent({ icon, title: 'Effort', detail: effortLabel(node.value) }, effortAccent(node.value));
-      return { icon, title: 'Model', detail: node.value, accent: { kind: 'model', model: node.value } };
+      return { icon, title: 'Model', detail: node.value, accent: { kind: 'model', model: node.value }, tintDetail: true };
 
     case 'permission-mode': {
       const mode = node.raw.permissionMode;

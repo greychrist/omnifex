@@ -150,23 +150,21 @@ describe('Modern chain of thought — shadcn Trace steps', () => {
     expect(within(box).getByText('Skill: OmniFex Release')).toBeInTheDocument();
   });
 
-  it('sets step icons in a bordered chip, brighter than the muted step titles', () => {
+  it('draws step icons unboxed, brighter than the muted step titles', () => {
     open([thought, tool('Bash', { command: 'npm test' }, 'ok')]);
     document.querySelectorAll('[data-step-kind]').forEach((icon) => {
       expect(icon.className).toMatch(/text-foreground\/85/);
-      expect(icon).toHaveClass('border', 'rounded-md');
+      expect(icon).not.toHaveAttribute('data-boxed-icon');
+      expect(icon).not.toHaveClass('border');
     });
     expect(document.querySelectorAll('[data-step-kind]').length).toBe(2);
   });
 
-  it('lets a failed step turn its icon chip red, over the brighter default', () => {
+  it('lets a failed step turn its icon red, over the brighter default', () => {
     open([tool('Grep', { pattern: 'x' }, 'No such file or directory', 'error')]);
     const icon = document.querySelector('[data-step-kind]')!;
     expect(icon.closest('[data-status="error"]')).not.toBeNull();
     expect(icon.className).toMatch(/in-data-\[status=error\]:text-destructive/);
-    // Red via `.modern-step-icon` in styles.css: border-color utilities lose to the
-    // unlayered `* { border-color }` rule.
-    expect(icon).toHaveClass('modern-step-icon');
   });
 
   it('stays open when the run finishes if you opened a step inside it while it was live', () => {
@@ -247,12 +245,11 @@ describe('Modern chain of thought — Settings › Chats › Modern', () => {
     expect(root.style.getPropertyValue('--color-destructive')).toBe('');
   });
 
-  it('colors a step kind\'s icon chip and the rule beside its opened body', () => {
+  it('colors a step kind\'s icon and the rule beside its opened body', () => {
     withModern({ timelineOpen: 'always', stepColors: { command: '#22c55e' } as ModernStyle['stepColors'] },
       <ChainOfThought entries={[tool('Bash', { command: 'npm test' }, 'ok'), tool('Grep', { pattern: 'x' }, 'hit')]} nodes={[]} live={false} ctx={ctx} />);
     const chip = screen.getByText(/^Ran npm test/).closest('[data-slot="trace-line"]')!.querySelector<HTMLElement>('[data-step-kind]')!;
     expect(chip.style.color).toBe('rgb(34, 197, 94)');
-    expect(chip.style.borderColor).not.toBe('');
     expect(screen.getByText(/^Ran npm test/).closest<HTMLElement>('[data-slot="trace-title"]')!.style.color).toBe('rgb(34, 197, 94)');
     fireEvent.click(screen.getByRole('button', { name: /Ran npm test/ }));
     const rule = screen.getByText('ok').closest<HTMLElement>('[data-slot="trace-collapsible-content"] > div')!;

@@ -44,6 +44,23 @@ export function TraceIcon({ className, ...props }: React.ComponentProps<'span'>)
   );
 }
 
+function halfStrength(color: string): string {
+  return /^#[0-9a-f]{6}$/i.test(color) ? `${color}80` : `color-mix(in oklch, ${color} 50%, transparent)`;
+}
+
+/** Marks something the user did; Claude's own lines use a bare TraceIcon. */
+export function TraceBoxedIcon({ color, ...props }: Omit<React.ComponentProps<typeof TraceIcon>, 'className' | 'style'> & { color?: string }) {
+  return (
+    <TraceIcon
+      data-boxed-icon
+      // Inline: the `* { border-color }` reset beats border-color utilities.
+      style={color ? { color, borderColor: halfStrength(color) } : undefined}
+      className="-m-[3px] size-[22px] rounded-md border bg-muted/40 text-foreground/85"
+      {...props}
+    />
+  );
+}
+
 export function TraceTitle({ className, ...props }: React.ComponentProps<'span'>) {
   return <span data-slot="trace-title" className={cn('min-w-0 truncate', className)} {...props} />;
 }

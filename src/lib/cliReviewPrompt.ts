@@ -186,6 +186,14 @@ and say so in the report.
    Updates popover; the bump doesn't clear the review warning there.
 `;
 
+export interface CliReviewRange { from: string; to: string }
+
+/** Transcripts hold only the rendered text, so the opening lines above are what identify a review. */
+export function parseCliReviewPrompt(text: string): CliReviewRange | null {
+  const m = /^# Claude Code release review\s+Review every Claude Code release \*\*after `([^`]+)` up to and\s+including `([^`]+)`/.exec(text.trimStart());
+  return m ? { from: m[1], to: m[2] } : null;
+}
+
 /** Split/join, not String.replace: a replacement string reads `$&` and `$1` as backreferences. */
 export function renderCliReviewPrompt(reviewedVersion: string, installedVersion: string): string {
   return CLI_REVIEW_PROMPT

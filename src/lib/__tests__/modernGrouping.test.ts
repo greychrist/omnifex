@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { JsonlNode } from '@/types/jsonl';
+import { renderCliReviewPrompt } from '../cliReviewPrompt';
 import { createDefaultConfig } from '../messageRenderingConfig';
 import { ALL_KIND_RECORDS, KIND_OF_RECORD } from './fixtures/allKindRecords';
 import { buildModernItems, keepUnchangedItems, type ModernItem } from '../modernGrouping';
@@ -291,20 +292,45 @@ describe('buildModernItems — prompts that are not plain text', () => {
     expect(p.images).toEqual([{ src: 'data:image/png;base64,AAAA', mediaType: 'image/png' }]);
   });
 
-  it('draws a built-in slash command echo as a command bubble', () => {
+  it('reads a built-in slash command echo as a command', () => {
     const echo = userNode('local-command', [{ type: 'text', text: '<command-name>/compact</command-name>\n<command-message>compact</command-message>\n<command-args>keep the plan</command-args>' }]);
     const items = buildModernItems([echo], createDefaultConfig());
     expect(kinds(items)).toEqual(['prompt']);
     const p = items[0];
     if (p.kind !== 'prompt') throw new Error('shape');
     expect(p.text).toBe('/compact keep the plan');
+    expect(p.command).toEqual({ name: '/compact', args: 'keep the plan' });
   });
 
-  it('draws a skill command echo as a command bubble too', () => {
+  it('recognizes the CLI review OmniFex sends, and not a prompt that quotes it', () => {
+    const review = renderCliReviewPrompt('2.1.350', '2.1.358');
+    const items = buildModernItems([prompt(review), prompt(`Why did this fail?\n${review}`)], createDefaultConfig());
+    expect(items.map((i) => (i.kind === 'prompt' ? i.cliReview : 'other'))).toEqual([{ from: '2.1.350', to: '2.1.358' }, undefined]);
+  });
+
+  it('reads a just-sent slash command as a command before the CLI records it', () => {
+    const p = buildModernItems([prompt('/compact keep the plan')], createDefaultConfig())[0];
+    if (p?.kind !== 'prompt') throw new Error('shape');
+    expect(p.command).toEqual({ name: '/compact', args: 'keep the plan' });
+  });
+
+  it('leaves prose, paths, recorded prompts and prompts with images as ordinary prompts', () => {
+    const recorded = userNode('prompt', [{ type: 'text', text: '/compact is slow' }]);
+    (recorded as unknown as { raw: { uuid: string } }).raw.uuid = 'u1';
+    const withImage = userNode('prompt', [
+      { type: 'text', text: '/review this' },
+      { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'AAAA' } },
+    ]);
+    const items = buildModernItems([prompt('hello'), prompt('/Users/greg/x is broken'), prompt('see /compact'), recorded, withImage], createDefaultConfig());
+    expect(items.map((i) => (i.kind === 'prompt' ? i.command : 'other'))).toEqual([undefined, undefined, undefined, undefined, undefined]);
+  });
+
+  it('reads a skill command echo as a command too', () => {
     const echo = userNode('prompt', [{ type: 'text', text: '<command-message>review</command-message>\n<command-name>/review</command-name>' }]);
     const p = buildModernItems([echo], createDefaultConfig())[0];
     if (p?.kind !== 'prompt') throw new Error('shape');
     expect(p.text).toBe('/review');
+    expect(p.command).toEqual({ name: '/review' });
   });
 });
 

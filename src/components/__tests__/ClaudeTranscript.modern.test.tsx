@@ -288,7 +288,7 @@ describe('ClaudeTranscript — Modern chat format', () => {
     } as unknown as JsonlNode;
     const { container } = renderModern(true, [prompt, slash], () => {}, false, 'Compacting context');
     expect(screen.getByText('Compacting context', { selector: '.modern-shimmer' })).toBeInTheDocument();
-    expect(screen.getByText('/compact')).toBeInTheDocument();
+    expect(screen.getByText('Compact')).toBeInTheDocument();
     expect(container.querySelectorAll('[data-stream-row]')).toHaveLength(0);
   });
 

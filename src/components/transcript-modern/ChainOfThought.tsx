@@ -151,21 +151,15 @@ function titleStyle(color: string | undefined): React.CSSProperties | undefined 
   return color ? ({ color, '--modern-shimmer-color': color } as React.CSSProperties) : undefined;
 }
 
-function halfStrength(hex: string): string {
-  return /^#[0-9a-f]{6}$/i.test(hex) ? `${hex}80` : hex;
-}
-
 function KindIcon({ kind, color }: { kind: StepKind | 'thought'; color?: string }) {
   const icon = useMessageRenderingConfig().config.modern.stepIcons[kind];
-  // A failed step's red border is `.modern-step-icon` in styles.css.
   return (
     <TraceIcon
       data-step-kind={kind}
-      // Inline: the `* { border-color }` reset beats border-color utilities.
-      style={color ? { color, borderColor: halfStrength(color) } : undefined}
-      className="modern-step-icon -m-[3px] size-[22px] rounded-md border bg-muted/40 text-foreground/85 in-data-[status=error]:bg-destructive/10 in-data-[status=error]:text-destructive"
+      style={color ? { color } : undefined}
+      className="text-foreground/85 in-data-[status=error]:text-destructive"
     >
-      <IconRenderer name={icon} className="size-3" />
+      <IconRenderer name={icon} />
     </TraceIcon>
   );
 }

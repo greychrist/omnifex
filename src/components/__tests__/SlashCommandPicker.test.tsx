@@ -233,10 +233,32 @@ describe('SlashCommandPicker ordering and sorting', () => {
     expect(allRows()).toEqual(['/zeta', '/alpha', '/status', '/aaa']);
   });
 
-  it('keeps that scope order while filtering', async () => {
-    renderPicker({ initialQuery: 'a' } as never);
-    await waitFor(() => { notNull(screen.queryByText('/zeta')); });
-    expect(commandOrder()).toEqual(['/zeta', '/alpha', '/aaa']);
+  it('ranks name matches over descriptions, shortest first, whatever their type', async () => {
+    slashCommandsListMock.mockResolvedValue([
+      makeCmd({ name: 'brain-eval', full_command: '/brain-eval', scope: 'project', description: 'compared with a compaction' }),
+      makeCmd({ name: 'compact-memory', full_command: '/compact-memory', scope: 'user' }),
+    ]);
+    sessionSupportedCommandsMock.mockResolvedValue([
+      { name: 'autocompact', description: '' },
+      { name: 'anthropic-skills:computer-use', description: '' },
+      { name: 'compact', description: '' },
+    ]);
+    const { rerender } = render(<SlashCommandPicker {...baseProps} initialQuery="comp" />);
+    await waitFor(() => {
+      expect(commandOrder()).toEqual(['/compact', '/compact-memory', '/anthropic-skills:computer-use', '/autocompact', '/brain-eval']);
+    });
+    rerender(<SlashCommandPicker {...baseProps} initialQuery="compac" />);
+    expect(commandOrder()).toEqual(['/compact', '/compact-memory', '/autocompact', '/brain-eval']);
+  });
+
+  it('keeps the type order among commands that match only by description', async () => {
+    slashCommandsListMock.mockResolvedValue([
+      makeCmd({ name: 'bb', full_command: '/bb', scope: 'user', description: 'tidy' }),
+      makeCmd({ name: 'long-name', full_command: '/long-name', scope: 'project', description: 'tidy' }),
+    ]);
+    sessionSupportedCommandsMock.mockResolvedValue([{ name: 'a', description: 'tidy' }]);
+    render(<SlashCommandPicker {...baseProps} initialQuery="tidy" />);
+    await waitFor(() => { expect(commandOrder()).toEqual(['/long-name', '/bb', '/a']); });
   });
 
   it('sorts by a column ascending, then descending, then back to the default', async () => {

@@ -85,6 +85,17 @@ const compareBy = (key: SortKey, a: SlashCommand, b: SlashCommand): number => {
   return a.name.localeCompare(b.name);
 };
 
+const NO_NAME_MATCH = 4;
+
+/** 0 exact, 1 starts the name, 2 starts a word in it (`/anthropic-skills:computer-use` for "comp"), 3 inside it. */
+function matchRank(cmd: SlashCommand, query: string): number {
+  const name = cmd.full_command.replace(/^\//, "").toLowerCase();
+  if (name === query) return 0;
+  if (name.startsWith(query)) return 1;
+  if (name.split(/[:_-]/).some(word => word.startsWith(query))) return 2;
+  return name.includes(query) ? 3 : NO_NAME_MATCH;
+}
+
 const toSlashCommands = (sdkCommands: import("@/lib/api").SessionSlashCommand[]): SlashCommand[] =>
   sdkCommands.map(cmd => ({
     id: `${cliCommandScope(cmd.name)}::${cmd.name}`,
@@ -251,21 +262,16 @@ export const SlashCommandPicker: React.FC<SlashCommandPickerProps> = ({
         const tie = byColumn === 0 ? a.name.localeCompare(b.name) : byColumn;
         return sort.dir === "asc" ? tie : -tie;
       }
-      // An exact name match first: it is what Enter should pick.
-      if (query) {
-        const aExact = a.name.toLowerCase() === query;
-        const bExact = b.name.toLowerCase() === query;
-        if (aExact && !bExact) return -1;
-        if (!aExact && bExact) return 1;
+      // Enter picks the top row, so a match on the name outranks scope, which only breaks ties.
+      const rank = query ? matchRank(a, query) : NO_NAME_MATCH;
+      const byMatch = query ? rank - matchRank(b, query) : 0;
+      if (byMatch !== 0) return byMatch;
+      if (rank < NO_NAME_MATCH) {
+        const byLength = a.full_command.length - b.full_command.length;
+        if (byLength !== 0) return byLength;
       }
       const byScope = scopeRank(a.scope) - scopeRank(b.scope);
       if (byScope !== 0) return byScope;
-      if (query) {
-        const aStarts = a.name.toLowerCase().startsWith(query);
-        const bStarts = b.name.toLowerCase().startsWith(query);
-        if (aStarts && !bStarts) return -1;
-        if (!aStarts && bStarts) return 1;
-      }
       return a.name.localeCompare(b.name);
     });
 

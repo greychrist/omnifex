@@ -4,6 +4,7 @@ import { modelOwnColor, screenChartMode } from '@/lib/costChartPalette';
 import { IconRenderer } from '@/components/settings-panels/appearance/iconMap';
 import {
   Trace,
+  TraceBoxedIcon,
   TraceCollapsible,
   TraceCollapsibleContent,
   TraceCollapsibleTrigger,
@@ -25,15 +26,18 @@ function accentColor(accent: LineAccent | undefined): string | undefined {
   return modelOwnColor(accent.model, screenChartMode()) ?? undefined;
 }
 
-export function RecordLine({ line }: { line: ModernLine }) {
+export function RecordLine({ line, boxed = false }: { line: ModernLine; boxed?: boolean }) {
   const [open, setOpen] = React.useState(false);
   const color = accentColor(line.accent);
   const accent = color ? { color } : undefined;
   const head = (
     <TraceLine status={line.tone}>
-      <TraceIcon style={accent}><IconRenderer name={line.icon} /></TraceIcon>
-      <TraceTitle style={accent}>{line.title}</TraceTitle>
-      {line.detail && <TraceDescription className="min-w-0 shrink truncate">{line.detail}</TraceDescription>}
+      {boxed
+        ? <TraceBoxedIcon color={color}><IconRenderer name={line.icon} className="size-3" /></TraceBoxedIcon>
+        : <TraceIcon style={accent}><IconRenderer name={line.icon} /></TraceIcon>}
+      <TraceTitle {...(boxed ? { className: 'text-foreground' } : { style: accent })}>{line.title}</TraceTitle>
+      {line.detail && <TraceDescription style={boxed && line.tintDetail ? accent : undefined} className="min-w-0 shrink truncate">{line.detail}</TraceDescription>}
+      {line.preview && !open && <TraceDescription className="min-w-0 shrink truncate">{line.preview}</TraceDescription>}
     </TraceLine>
   );
   if (!line.body) return <Trace data-record-line>{head}</Trace>;

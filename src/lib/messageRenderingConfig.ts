@@ -123,6 +123,7 @@ export const ALLOWED_ICONS = [
   "Flame",
   "Smile",
   "Hourglass",
+  "History",
   "AlertOctagon",
   "AlertTriangle",
   "Bell",
@@ -198,7 +199,7 @@ export const KIND_REGISTRY: Record<string, KindDef> = {
   "assistant.tool-use": { id: "assistant.tool-use", category: "agent", label: "Tool call", description: "Claude invoking a tool.", default: { accentColor: "#9ca3af", icon: "Terminal", standard: true } },
   "assistant.askUserQuestion": { id: "assistant.askUserQuestion", category: "agent", label: "Question (answered)", description: "An answered AskUserQuestion card.", default: { accentColor: "#6366f1", icon: "MessageCircleQuestion", standard: true } },
   "user.prompt": { id: "user.prompt", category: "user", label: "User prompt", description: "What you typed.", default: { alwaysShown: true } },
-  "user.command": { id: "user.command", category: "user", label: "Slash command", description: "A `/command` you ran.", default: { icon: "ChevronRight" } },
+  "user.command": { id: "user.command", category: "user", label: "Slash command", description: "A `/command` you ran.", default: { icon: "Sparkles" } },
   "user.commandOutput": { id: "user.commandOutput", category: "user", label: "Command output", description: "Local stdout from a slash command.", default: { standard: false } },
   "user.subagentPrompt": { id: "user.subagentPrompt", category: "user", label: "Subagent prompt", description: "A prompt generated for a subagent.", default: { accentColor: "#f59e0b", icon: "Bot" } },
   "user.skillInjection": { id: "user.skillInjection", category: "user", label: "Skill injection", description: "Skill body injected into the conversation.", default: { accentColor: "#a855f7", icon: "Sparkles" } },
@@ -273,8 +274,8 @@ export const KIND_REGISTRY: Record<string, KindDef> = {
   "attachment.deferred_tools_delta": { id: "attachment.deferred_tools_delta", category: "system", label: "Deferred tools changed", description: "Tool schemas deferred behind ToolSearch, added or removed.", default: { accentColor: "#4b5563", icon: "Package", standard: false } },
   "attachment.skill_listing": { id: "attachment.skill_listing", category: "system", label: "Skills listing", description: "The set of skills offered to this session.", default: { accentColor: "#4b5563", icon: "Sparkles", standard: false } },
   "attachment.project_doc_reads": { id: "attachment.project_doc_reads", category: "system", label: "Project docs read", description: "claude.ai project documents read into this session on your behalf.", default: { accentColor: "#f59e0b", icon: "FileText", standard: true } },
-  "control.effort": { id: "control.effort", category: "live", label: "Effort changed", description: "You changed the reasoning effort level.", default: { accentColor: "#9ca3af", icon: "Settings", standard: true } },
-  "control.model": { id: "control.model", category: "live", label: "Model changed", description: "You changed the model.", default: { accentColor: "#9ca3af", icon: "Settings", standard: true } },
+  "control.effort": { id: "control.effort", category: "live", label: "Effort changed", description: "You changed the reasoning effort level.", default: { accentColor: "#9ca3af", icon: "Zap", standard: true } },
+  "control.model": { id: "control.model", category: "live", label: "Model changed", description: "You changed the model.", default: { accentColor: "#9ca3af", icon: "Cpu", standard: true } },
   // jsonl-tail never forwards the persisted `permission-mode` line live; this marker covers the live session.
   "control.permission": { id: "control.permission", category: "live", label: "Permission changed (live)", description: "You changed the permission mode.", default: { accentColor: "#f59e0b", icon: "ShieldCheck", standard: true } },
 };
