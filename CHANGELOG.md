@@ -5,6 +5,19 @@ All notable changes to OmniFex (formerly GreyChrist) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.115] — 2026-12-28
+
+### Added
+
+- **Cloud sessions, picked up here.** Projects has a Cloud sessions view that lists the sessions you started on claude.ai or your phone, for every Claude account. Pick up here copies one into its local checkout and opens it as a normal session. A session with no repository asks which folder to use, and one that isn't listed can be found by its link.
+- A pickup can archive the original on claude.ai, so one entry is left instead of two. The box starts off while Claude is still working, or when the session's branch isn't known to be on the remote.
+- The pickup dialog warns when the session's branch isn't on the remote, and a line in the transcript marks where the cloud part ended and says if the branch did not come across.
+
+### Fixed
+
+- A project whose folder was moved, and whose Claude history was moved with it, showed as "Folder missing" under its old path. It now shows at its new path.
+- Deleting a project whose Claude history folder is a link failed with an error, and could have reached the history of the project behind the link. Only the link is removed now.
+
 ## [0.5.114] — 2026-12-27
 
 ### Changed
