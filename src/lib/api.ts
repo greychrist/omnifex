@@ -6,7 +6,7 @@ import type { SideChat, SideChatAskResult } from '@/lib/sideChat';
 import type { TaskOutputTail } from '@/lib/backgroundShells';
 import type { RemoteControlState } from '@/lib/remoteControl';
 import type {
-  CloudAccountSessions, CloudFolder, CloudFolderCheck, CloudPickup, CloudRepository, FoundCloudSession,
+  CloudAccountSessions, CloudFolder, CloudFolderCheck, CloudPickupResult, CloudRepository, FoundCloudSession,
 } from '@/lib/cloudSessions';
 
 /** The daemon can't tell `undefined` from missing. */
@@ -1597,13 +1597,14 @@ export const api = {
     return apiCall("cloud_session_folders", { configDir, ...(repository ? { repository } : {}) });
   },
 
-  async checkCloudSessionFolder(projectPath: string): Promise<CloudFolderCheck> {
-    return apiCall("check_cloud_session_folder", { projectPath });
+  async checkCloudSessionFolder(projectPath: string, branch: string | null): Promise<CloudFolderCheck> {
+    return apiCall("check_cloud_session_folder", { projectPath, ...(branch ? { branch } : {}) });
   },
 
   async pickUpCloudSession(args: {
     configDir: string; cloudSessionId: string; projectPath: string; title: string;
-  }): Promise<CloudPickup> {
+    archive: boolean; expectedBranch: string | null;
+  }): Promise<CloudPickupResult> {
     return apiCall("pick_up_cloud_session", args);
   },
 

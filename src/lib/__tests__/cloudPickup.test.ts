@@ -35,6 +35,15 @@ describe('a picked-up cloud session', () => {
     expect(items[0]).toMatchObject({ kind: 'pickup', url: null });
   });
 
+  it('says on the divider when the branch did not come across', () => {
+    const records = pickup();
+    records[1] = rec({ type: 'system', subtype: 'informational', content: "Session resumed without branch: Couldn't check out branch 'claude/x'" });
+    (records[0] as unknown as { raw: { gitBranch?: string } }).raw.gitBranch = 'main';
+    const items = transcriptItems([prompt('in the cloud'), ...records], createDefaultConfig(), 'standard');
+    expect(items.map((i) => i.kind)).toEqual(['prompt', 'pickup']);
+    expect(items[1]).toMatchObject({ missingBranch: { name: 'claude/x', stayedOn: 'main' } });
+  });
+
   it('keeps a rename the user typed later', () => {
     const later = user('<command-name>/rename</command-name>\n<command-message>rename</command-message>\n<command-args>Mine</command-args>');
     const items = transcriptItems([...pickup(), prompt('go'), later], createDefaultConfig(), 'standard');

@@ -38,8 +38,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   api.listCloudSessions.mockResolvedValue(accounts([session()]));
   api.cloudSessionFolders.mockResolvedValue([{ path: '/Users/g/repo', matches: true }, { path: '/Users/g/other', matches: false }]);
-  api.checkCloudSessionFolder.mockResolvedValue({ branch: 'main', changes: [] });
-  api.pickUpCloudSession.mockResolvedValue(PICKED);
+  api.checkCloudSessionFolder.mockResolvedValue({ branch: 'main', changes: [], branchPushed: true });
+  api.pickUpCloudSession.mockResolvedValue({ ...PICKED, archiveError: null });
 });
 
 describe('Cloud sessions view', () => {
@@ -86,12 +86,15 @@ describe('Cloud sessions view', () => {
     expect(dialog).toHaveTextContent('~/repo');
     expect(dialog).toHaveTextContent('Another open session here will switch branches too.');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Pick up' }));
-    await waitFor(() => { expect(onOpen).toHaveBeenCalledWith(PICKED); });
-    expect(api.pickUpCloudSession).toHaveBeenCalledWith({ configDir: '/cfg', cloudSessionId: 'session_01A', projectPath: '/Users/g/repo', title: 'Fix it' });
+    await waitFor(() => { expect(onOpen).toHaveBeenCalledWith(expect.objectContaining(PICKED)); });
+    expect(api.checkCloudSessionFolder).toHaveBeenCalledWith('/Users/g/repo', 'claude/fix');
+    expect(api.pickUpCloudSession).toHaveBeenCalledWith({
+      configDir: '/cfg', cloudSessionId: 'session_01A', projectPath: '/Users/g/repo', title: 'Fix it', archive: true, expectedBranch: 'claude/fix',
+    });
   });
 
   it('will not pick up over changed files, and checks again on request', async () => {
-    api.checkCloudSessionFolder.mockResolvedValueOnce({ branch: 'main', changes: [{ path: 'a.ts', status: 'modified' }] });
+    api.checkCloudSessionFolder.mockResolvedValueOnce({ branch: 'main', changes: [{ path: 'a.ts', status: 'modified' }], branchPushed: true });
     open();
     const dialog = await pickUpRow();
     expect(await within(dialog).findByText('a.ts')).toBeInTheDocument();
@@ -138,6 +141,48 @@ describe('Cloud sessions view', () => {
     expect(onOpen).not.toHaveBeenCalled();
   });
 
+  it('warns when the branch is not on the remote, and leaves the original open unless told otherwise', async () => {
+    api.checkCloudSessionFolder.mockResolvedValue({ branch: 'main', changes: [], branchPushed: false });
+    open(() => true);
+    const dialog = await pickUpRow();
+    expect(await within(dialog).findByText(/isn’t on the remote/)).toBeInTheDocument();
+    expect(dialog).toHaveTextContent('stays on main');
+    expect(dialog).not.toHaveTextContent('will switch branches');
+    const box = within(dialog).getByRole('checkbox', { name: /Archive the original/ });
+    expect(box).not.toBeChecked();
+    fireEvent.click(box);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Pick up' }));
+    await waitFor(() => { expect(api.pickUpCloudSession).toHaveBeenCalledWith(expect.objectContaining({ archive: true, expectedBranch: null })); });
+  });
+
+  it('does not archive when it cannot tell whether the branch was pushed', async () => {
+    api.checkCloudSessionFolder.mockResolvedValue({ branch: 'main', changes: [], branchPushed: null });
+    open();
+    const dialog = await pickUpRow();
+    expect(await within(dialog).findByText(/Couldn’t check/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('checkbox', { name: /Archive the original/ })).not.toBeChecked();
+  });
+
+  it('does not offer to archive by default while Claude is working', async () => {
+    api.listCloudSessions.mockResolvedValue(accounts([session({ status: 'working' })]));
+    open();
+    const dialog = await pickUpRow();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Pick up anyway' }));
+    expect(await within(dialog).findByRole('checkbox', { name: /Archive the original/ })).not.toBeChecked();
+  });
+
+  it('says when the original could not be archived, then opens the copy', async () => {
+    api.pickUpCloudSession.mockResolvedValue({ ...PICKED, archiveError: 'Try later.' });
+    open();
+    const dialog = await pickUpRow();
+    await waitFor(() => { expect(within(dialog).getByRole('button', { name: 'Pick up' })).toBeEnabled(); });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Pick up' }));
+    expect(await within(dialog).findByText(/Try later\./)).toBeInTheDocument();
+    expect(onOpen).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Open session' }));
+    expect(onOpen).toHaveBeenCalledWith(expect.objectContaining(PICKED));
+  });
+
   it('finds a session from a pasted link', async () => {
     api.listCloudSessions.mockResolvedValue(accounts([]));
     api.findCloudSession.mockResolvedValue({ account: 'Personal', configDir: '/cfg', session: session() });
@@ -152,9 +197,10 @@ describe('Cloud sessions view', () => {
 
 describe('PickupLine', () => {
   it('links to the original only when it is known', () => {
-    const { rerender } = render(<PickupLine at="2026-12-28T06:55:33Z" url="https://claude.ai/code/session_01A" />);
+    const { rerender } = render(<PickupLine at="2026-12-28T06:55:33Z" url="https://claude.ai/code/session_01A" missingBranch={null} />);
     expect(screen.getByRole('link')).toHaveAttribute('href', 'https://claude.ai/code/session_01A');
-    rerender(<PickupLine at={null} url={null} />);
+    rerender(<PickupLine at={null} url={null} missingBranch={{ name: 'claude/x', stayedOn: 'main' }} />);
+    expect(screen.getByText(/didn’t come across/)).toHaveTextContent('main');
     expect(screen.getByText('Picked up from the cloud')).toBeInTheDocument();
     expect(screen.queryByRole('link')).toBeNull();
   });

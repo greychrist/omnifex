@@ -192,13 +192,28 @@ describe('folders and check', () => {
     git(projectPath, 'add', 'a'); git(projectPath, 'commit', '-qm', 'a');
     fs.writeFileSync(path.join(projectPath, 'new'), '1');
     const { service } = setup({});
-    expect(await service.check(projectPath)).toEqual({ branch: 'main', changes: [] });
+    expect(await service.check(projectPath)).toEqual({ branch: 'main', changes: [], branchPushed: null });
     fs.writeFileSync(path.join(projectPath, 'a'), '2');
     expect((await service.check(projectPath)).changes).toEqual([{ path: 'a', status: 'modified' }]);
   });
 
+  it('says whether the session branch was pushed, and admits when it cannot tell', async () => {
+    const remote = path.join(tmp, 'remote.git');
+    git(tmp, 'init', '-q', '--bare', remote);
+    git(projectPath, 'init', '-q', '-b', 'main');
+    git(projectPath, 'commit', '-q', '--allow-empty', '-m', 'a');
+    git(projectPath, 'remote', 'add', 'origin', remote);
+    git(projectPath, 'push', '-q', 'origin', 'main:refs/heads/claude/pushed');
+    const { service } = setup({});
+    expect((await service.check(projectPath, 'claude/pushed')).branchPushed).toBe(true);
+    expect((await service.check(projectPath, 'pushed')).branchPushed).toBe(false);
+    expect((await service.check(projectPath)).branchPushed).toBeNull();
+    fs.rmSync(remote, { recursive: true });
+    expect((await service.check(projectPath, 'claude/pushed')).branchPushed).toBeNull();
+  });
+
   it('answers for a folder that is not a repository', async () => {
-    expect(await setup({}).service.check(projectPath)).toEqual({ branch: null, changes: [] });
+    expect(await setup({}).service.check(projectPath)).toEqual({ branch: null, changes: [], branchPushed: null });
   });
 });
 
@@ -211,7 +226,7 @@ describe('pickUp', () => {
 
   it('teleports in the folder, renames to persist the transcript, and remembers the pickup', async () => {
     const { service, started, sent, settings } = setup({ onSend: succeed });
-    await expect(service.pickUp(args())).resolves.toEqual({ sessionId: 'local-1', projectPath, projectId: encodeProjectId(projectPath) });
+    await expect(service.pickUp(args())).resolves.toEqual({ sessionId: 'local-1', projectPath, projectId: encodeProjectId(projectPath), archiveError: null });
     expect(started[0]).toMatchObject({ projectPath, configDir: configDir(), teleportSessionId: 'session_01A', resume: false });
     expect(sent).toEqual(['/rename Fix it']);
     expect(JSON.parse(settings.get('cloud_sessions.picked_up.session_01A')!)).toEqual({ sessionId: 'local-1', projectPath });
@@ -248,6 +263,41 @@ describe('pickUp', () => {
     await expect(failed.service.pickUp(args())).rejects.toThrow('Branch not found');
     const empty = setup({ onSend: (emit) => { emit.message({ type: 'result', is_error: false, session_id: 'nope' }); } });
     await expect(empty.service.pickUp(args())).rejects.toThrow(/transcript/);
+  });
+
+  it('archives the original only when asked, and only after the pickup is saved', async () => {
+    const order: string[] = [];
+    const archive = (p: Record<string, unknown>) => { order.push(`${String(p.action)} ${String(p.session_id)}`); return { status: 'ok' }; };
+    const { service, requests } = setup({ onSend: succeed, replies: { update_cloud_session: archive } }, {
+      saveSetting: () => { order.push('saved'); },
+    });
+    await expect(service.pickUp({ ...args(), archive: true })).resolves.toMatchObject({ archiveError: null });
+    expect(order).toEqual(['saved', 'archive session_01A']);
+    requests.length = 0;
+    await service.pickUp(args());
+    expect(requests).toEqual([]);
+  });
+
+  it('keeps the pickup when archiving fails, and says why', async () => {
+    const { service } = setup({ onSend: succeed, replies: { update_cloud_session: { status: 'failed', message: 'Try later.' } } });
+    await expect(service.pickUp({ ...args(), archive: true })).resolves.toMatchObject({ sessionId: 'local-1', archiveError: 'Try later.' });
+  });
+
+  it('leaves the original open when its branch was expected here and did not arrive', async () => {
+    git(projectPath, 'init', '-q', '-b', 'main');
+    const { service, requests } = setup({ onSend: succeed, replies: { update_cloud_session: { status: 'ok' } } });
+    const result = await service.pickUp({ ...args(), archive: true, expectedBranch: 'claude/x' });
+    expect(result.archiveError).toMatch(/claude\/x/);
+    expect(requests).toEqual([]);
+    await expect(service.pickUp({ ...args(), archive: true, expectedBranch: 'main' })).resolves.toMatchObject({ archiveError: null });
+  });
+
+  it('still lists an archived session that was picked up here', async () => {
+    const { service } = setup({ onSend: succeed, replies: { list_cloud_sessions: { status: 'ok', sessions: [
+      row({ lifecycle_status: 'archived', status: 'archived' }), row({ id: 'session_01B', lifecycle_status: 'archived' }),
+    ] } } });
+    await service.pickUp(args());
+    expect((await service.list())[0].sessions.map((s) => s.id)).toEqual(['session_01A']);
   });
 
   it('runs one pickup of a session at a time', async () => {

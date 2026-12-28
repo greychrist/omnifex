@@ -4,7 +4,7 @@ import { AccountBadge } from '@/components/AccountBadge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { api } from '@/lib/api';
-import type { CloudFolder, CloudFolderCheck, CloudPickup, FoundCloudSession } from '@/lib/cloudSessions';
+import type { CloudFolder, CloudFolderCheck, CloudPickup, CloudPickupResult, FoundCloudSession } from '@/lib/cloudSessions';
 import { logAndForget } from '@/lib/fireAndLog';
 import { platform } from '@/lib/platform';
 
@@ -35,13 +35,16 @@ const Fact: React.FC<{ label: string; children: React.ReactNode }> = ({ label, c
 
 export const PickUpDialog: React.FC<Props> = ({ target, isFolderOpen, onClose, onPickedUp }) => {
   const { account, configDir, session } = target;
-  const { repository } = session;
+  const { repository, branch: sessionBranch } = session;
   const [acceptedWorking, setAcceptedWorking] = useState(session.status !== 'working');
   const [folders, setFolders] = useState<CloudFolder[] | null>(null);
   const [folder, setFolder] = useState<string | null>(null);
   const [check, setCheck] = useState<CloudFolderCheck | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Null until the user decides, so the default can follow the branch check. */
+  const [archiveChoice, setArchiveChoice] = useState<boolean | null>(null);
+  const [picked, setPicked] = useState<CloudPickupResult | null>(null);
   const checking = useRef<string | null>(null);
 
   const choose = useCallback(async (path: string) => {
@@ -50,12 +53,12 @@ export const PickUpDialog: React.FC<Props> = ({ target, isFolderOpen, onClose, o
     setCheck(null);
     setError(null);
     try {
-      const result = await api.checkCloudSessionFolder(path);
+      const result = await api.checkCloudSessionFolder(path, sessionBranch);
       if (checking.current === path) setCheck(result);
     } catch (err) {
       if (checking.current === path) setError(messageOf(err));
     }
-  }, []);
+  }, [sessionBranch]);
 
   useEffect(() => {
     let live = true;
@@ -84,12 +87,25 @@ export const PickUpDialog: React.FC<Props> = ({ target, isFolderOpen, onClose, o
     await choose(picked);
   };
 
+  const pushed = check?.branchPushed ?? null;
+  const branchArrives = repository === null || pushed === true;
+  const archive = archiveChoice ?? (session.status !== 'working' && branchArrives);
+
   const pickUp = async () => {
     if (!folder) return;
     setBusy(true);
     setError(null);
     try {
-      onPickedUp(await api.pickUpCloudSession({ configDir, cloudSessionId: session.id, projectPath: folder, title: session.title }));
+      const result = await api.pickUpCloudSession({
+        configDir, cloudSessionId: session.id, projectPath: folder, title: session.title,
+        archive, expectedBranch: check?.branchPushed ? sessionBranch : null,
+      });
+      if (result.archiveError) {
+        setPicked(result);
+        setBusy(false);
+        return;
+      }
+      onPickedUp(result);
       onClose();
     } catch (err) {
       setError(messageOf(err));
@@ -98,11 +114,12 @@ export const PickUpDialog: React.FC<Props> = ({ target, isFolderOpen, onClose, o
   };
 
   const dirty = check !== null && check.changes.length > 0;
-  const switches = repository !== null && check !== null && check.branch !== session.branch;
+  const switches = repository !== null && check !== null && pushed !== false && check.branch !== sessionBranch;
   const missing = repository !== null && folders !== null && folders.length === 0;
   const listFolders = folders !== null && (repository === null || folders.length > 1);
 
-  const title = !acceptedWorking ? 'Claude is still working on this'
+  const title = picked ? 'Picked up, but the original is still open'
+    : !acceptedWorking ? 'Claude is still working on this'
     : missing ? `${repository.name} isn’t on this Mac`
       : dirty ? 'Commit or stash your changes first'
         : repository === null ? 'Choose a folder for this session'
@@ -118,7 +135,9 @@ export const PickUpDialog: React.FC<Props> = ({ target, isFolderOpen, onClose, o
           </DialogDescription>
         </DialogHeader>
 
-        {!acceptedWorking ? (
+        {picked ? (
+          <Warning>{picked.archiveError} You can archive it on claude.ai.</Warning>
+        ) : !acceptedWorking ? (
           <Warning>A copy made now will miss whatever the cloud session does next, including commits it hasn’t pushed.</Warning>
         ) : missing ? (
           <p className="text-xs text-muted-foreground">
@@ -158,6 +177,12 @@ export const PickUpDialog: React.FC<Props> = ({ target, isFolderOpen, onClose, o
                     <span className="font-mono">{session.branch ?? 'the session’s branch'}</span>
                   </Fact>
                 )}
+                {pushed === false && (
+                  <Fact label="Branch">
+                    <span className="text-muted-foreground">stays on </span>
+                    <span className="font-mono">{check?.branch ?? 'the current commit'}</span>
+                  </Fact>
+                )}
                 <Fact label="Account"><AccountBadge name={account} size="sm" /></Fact>
               </div>
             )}
@@ -174,6 +199,14 @@ export const PickUpDialog: React.FC<Props> = ({ target, isFolderOpen, onClose, o
                 )}
               </div>
             )}
+            {repository && !dirty && pushed === false && (
+              <Warning>
+                <span className="font-mono">{sessionBranch}</span> isn’t on the remote. Any code changes that exist only in the cloud won’t come across.
+              </Warning>
+            )}
+            {repository && !dirty && check !== null && pushed === null && (
+              <Warning>Couldn’t check whether the session’s branch is on the remote. If it isn’t, its code changes won’t come across.</Warning>
+            )}
             {switches && !dirty && folder && isFolderOpen?.(folder) && (
               <Warning>Another open session here will switch branches too.</Warning>
             )}
@@ -182,12 +215,20 @@ export const PickUpDialog: React.FC<Props> = ({ target, isFolderOpen, onClose, o
                 ? 'Claude Code won’t pick up a session over uncommitted changes. OmniFex leaves them alone.'
                 : 'You get a copy. New work here won’t show in the cloud session.'}
             </p>
+            {!dirty && (
+              <label className="inline-flex w-fit cursor-pointer items-center gap-2 text-xs">
+                <input type="checkbox" checked={archive} disabled={busy} onChange={(e) => { setArchiveChoice(e.target.checked); }} />
+                Archive the original on claude.ai
+              </label>
+            )}
           </>
         )}
         {error && <p role="alert" className="whitespace-pre-line break-words text-xs text-destructive">{error}</p>}
 
         <DialogFooter>
-          {!acceptedWorking ? (
+          {picked ? (
+            <Button onClick={() => { onPickedUp(picked); onClose(); }}>Open session</Button>
+          ) : !acceptedWorking ? (
             <>
               <Button variant="outline" onClick={() => { setAcceptedWorking(true); }}>Pick up anyway</Button>
               <Button onClick={onClose}>Wait for it to finish</Button>

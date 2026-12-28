@@ -52,6 +52,7 @@ const CLOUD_ROWS = [
 
 const REPLIES = {
   list_cloud_sessions: () => ({ status: 'ok', sessions: CLOUD_ROWS }),
+  update_cloud_session: () => ({ status: 'ok' }),
   get_cloud_session: (r) => ({ status: 'ok', session: CLOUD_ROWS.find((c) => c.id === r.session_id) ?? cloudRow(r.session_id, 'Pasted session', 5) }),
   initialize: () => ({ commands: [{ name: 'rename', description: 'Rename the current conversation', argumentHint: '[name]', builtin: true }], agents: [], models: [{ value: 'default', displayName: 'Default', resolvedModel: model }], account: { email: 'ui-check@example.com' } }),
   get_usage: () => ({
@@ -90,8 +91,8 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
     say('user', 'The greeting test fails now and then. Find out why and fix it.');
     say('assistant', 'Fixed. It passes 50 of 50 runs, and the change is pushed.', { id: 'msg_cloud', type: 'message', model, stop_reason: 'end_turn', usage: { input_tokens: 2, output_tokens: 20 } });
     record('attachment', undefined, { attachment: { type: 'remote_session_change', url: `https://claude.ai/code/${flag('--teleport')}` } });
-    record('user', { role: 'user', content: `This session is being continued from another machine. Application state may have changed. The updated working directory is ${cwd}` }, { isMeta: true });
-    record('system', undefined, { subtype: 'informational', content: 'Session resumed' });
+    record('user', { role: 'user', content: `This session is being continued from another machine. Application state may have changed. The updated working directory is ${cwd}` }, { isMeta: true, gitBranch: 'main' });
+    record('system', undefined, { subtype: 'informational', content: flag('--teleport') === 'session_01NoRepo' ? 'Session resumed' : "Session resumed without branch: Couldn't check out branch 'claude/fix-greeting'" });
     const title = frame.message.content[0].text.replace('/rename ', '');
     record('user', { role: 'user', content: `<command-name>/rename</command-name>\n<command-message>rename</command-message>\n<command-args>${title}</command-args>` });
     record('system', undefined, { subtype: 'local_command', content: `<local-command-stdout>Session renamed to: ${title}</local-command-stdout>` });

@@ -32,6 +32,11 @@ export interface CloudAccountSessions {
   unavailable: string | null;
 }
 
+export interface CloudPickupResult extends CloudPickup {
+  /** Why the original is still open, when archiving it was asked for. */
+  archiveError: string | null;
+}
+
 export interface FoundCloudSession {
   account: string;
   configDir: string;
@@ -47,6 +52,8 @@ export interface CloudFolderCheck {
   branch: string | null;
   /** Tracked changes only: the CLI's teleport refuses those and ignores untracked files. */
   changes: { path: string; status: string }[];
+  /** Whether the session's branch is on origin; null when not asked or not reachable. */
+  branchPushed: boolean | null;
 }
 
 export function parseCloudSessionRef(text: string): string | null {

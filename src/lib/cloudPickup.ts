@@ -19,11 +19,29 @@ export function isCloudPickupRecord(node: JsonlNode): boolean {
 /** The records OmniFex's own pickup leaves right after the marker, which nobody typed. */
 export function isCloudPickupTail(node: JsonlNode): boolean {
   if (node.kind === 'custom-title') return true;
-  if (node.kind === 'system' && node.subtype === 'informational') return textOf(node) === 'Session resumed';
+  if (node.kind === 'system' && node.subtype === 'informational') return textOf(node).startsWith('Session resumed');
   if (node.kind === 'system' && node.subtype === 'local_command') return textOf(node).includes('Session renamed to:');
   if (node.kind !== 'user' || node.userKind !== 'local-command') return false;
   const text = textOf(node);
   return commandEnvelopeKind(text) === 'echo' && parseCommandEnvelope(text)?.name === '/rename';
+}
+
+export interface MissingBranch {
+  name: string;
+  stayedOn: string | null;
+}
+
+/** The CLI's own report that the cloud branch was not checked out, from the records right after the marker. */
+export function missingBranchAfter(marker: JsonlNode, messages: readonly JsonlNode[]): MissingBranch | null {
+  const at = messages.indexOf(marker);
+  for (const node of messages.slice(at + 1, at + 4)) {
+    if (node.kind !== 'system' || node.subtype !== 'informational') continue;
+    const name = /^Session resumed without branch: .*'([^']+)'/.exec(textOf(node))?.[1];
+    if (!name) continue;
+    const gitBranch = (marker as { raw?: { gitBranch?: unknown } }).raw?.gitBranch;
+    return { name, stayedOn: typeof gitBranch === 'string' && gitBranch && gitBranch !== 'HEAD' ? gitBranch : null };
+  }
+  return null;
 }
 
 export function cloudSessionUrl(messages: readonly JsonlNode[]): string | null {

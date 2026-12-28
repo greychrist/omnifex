@@ -19,6 +19,7 @@ const { values: opt } = parseArgs({
     setting: { type: 'string', multiple: true, default: [] },
     click: { type: 'string', multiple: true, default: [] },
     repo: { type: 'boolean', default: false },
+    clean: { type: 'boolean', default: false },
     eval: { type: 'string' },
     size: { type: 'string', default: '1440x900' },
     out: { type: 'string' },
@@ -64,8 +65,11 @@ if (opt.repo) {
   fs.writeFileSync(path.join(project, 'README.md'), '# demo\n');
   git('add', '-A');
   git('commit', '-q', '-m', 'init');
-  git('remote', 'add', 'origin', 'https://github.com/example/demo-project.git');
-  fs.writeFileSync(path.join(project, 'src/greet.ts'), "export function greet(name: string): string {\n  return `Hello, ${name}!`;\n}\n");
+  const origin = path.join(dir('example'), 'demo-project.git');
+  git('init', '-q', '--bare', origin);
+  git('remote', 'add', 'origin', origin);
+  git('push', '-q', 'origin', 'main', 'main:refs/heads/claude/release-notes');
+  if (!opt.clean) fs.writeFileSync(path.join(project, 'src/greet.ts'), "export function greet(name: string): string {\n  return `Hello, ${name}!`;\n}\n");
   fs.writeFileSync(path.join(project, 'src/farewell.ts'), "export const farewell = 'Bye';\n");
 }
 fs.writeFileSync(path.join(configDir, '.claude.json'), JSON.stringify({ oauthAccount: { emailAddress: 'ui-check@example.com' } }));

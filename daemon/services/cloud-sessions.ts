@@ -10,6 +10,7 @@ import {
   type CloudFolder,
   type CloudFolderCheck,
   type CloudPickup,
+  type CloudPickupResult,
   type CloudRepository,
   type CloudSession,
   type CloudSessionStatus,
@@ -30,6 +31,7 @@ const MAX_PAGES = 5;
 const PICK_UP_TIMEOUT_MS = 180_000;
 const EXIT_TIMEOUT_MS = 5_000;
 const GIT_TIMEOUT_MS = 5_000;
+const REMOTE_TIMEOUT_MS = 10_000;
 
 export type CloudEngine = Pick<
   AgentEngine,
@@ -51,14 +53,17 @@ export interface PickUpArgs {
   cloudSessionId: string;
   projectPath: string;
   title: string;
+  archive?: boolean;
+  /** Archiving is skipped when the folder does not end up on this branch. */
+  expectedBranch?: string | null;
 }
 
 export interface CloudSessionsService {
   list(): Promise<CloudAccountSessions[]>;
   find(ref: string): Promise<FoundCloudSession>;
   folders(configDir: string, repository: CloudRepository | null): Promise<CloudFolder[]>;
-  check(projectPath: string): Promise<CloudFolderCheck>;
-  pickUp(args: PickUpArgs): Promise<CloudPickup>;
+  check(projectPath: string, branch?: string | null): Promise<CloudFolderCheck>;
+  pickUp(args: PickUpArgs): Promise<CloudPickupResult>;
 }
 
 interface CloudRow {
@@ -117,6 +122,21 @@ async function git(cwd: string, args: string[]): Promise<string> {
   }
 }
 
+const currentBranch = async (cwd: string): Promise<string | null> =>
+  text(await git(cwd, ['symbolic-ref', '--short', '-q', 'HEAD']));
+
+/** Null when origin cannot be asked, which must not read as "not pushed". */
+async function isPushed(cwd: string, branch: string): Promise<boolean | null> {
+  try {
+    await execFileAsync(gitBinary(), ['ls-remote', '--exit-code', '--heads', 'origin', `refs/heads/${branch}`], {
+      cwd, timeout: REMOTE_TIMEOUT_MS, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+    });
+    return true;
+  } catch (err) {
+    return (err as { code?: unknown }).code === 2 ? false : null;
+  }
+}
+
 async function hasRemote(projectPath: string, repository: CloudRepository): Promise<boolean> {
   const out = await git(projectPath, ['config', '--get-regexp', String.raw`^remote\..*\.url$`]);
   return out.split('\n').some((line) => {
@@ -131,7 +151,7 @@ function requireOk(reply: CloudReply | null | undefined): CloudReply {
 }
 
 export function createCloudSessionsService(deps: CloudSessionsDeps): CloudSessionsService {
-  const pickups = new Map<string, Promise<CloudPickup>>();
+  const pickups = new Map<string, Promise<CloudPickupResult>>();
   const claudeAccounts = () => deps.accounts().filter((a) => a.engine === 'claude');
 
   function pickupOf(configDir: string, cloudId: string): CloudPickup | null {
@@ -185,8 +205,11 @@ export function createCloudSessionsService(deps: CloudSessionsDeps): CloudSessio
         cursor = next;
       }
       return rows
-        .filter((r) => r.environment_kind === 'anthropic_cloud' && r.lifecycle_status !== 'archived')
-        .flatMap((r) => toSession(configDir, r) ?? []);
+        .filter((r) => r.environment_kind === 'anthropic_cloud')
+        .flatMap((r) => {
+          const session = toSession(configDir, r);
+          return session && (r.lifecycle_status !== 'archived' || session.pickedUp) ? session : [];
+        });
     });
   }
 
@@ -248,6 +271,26 @@ export function createCloudSessionsService(deps: CloudSessionsDeps): CloudSessio
     return { sessionId, projectPath, projectId: encodeProjectId(projectPath) };
   }
 
+  async function archiveOriginal(args: PickUpArgs): Promise<string | null> {
+    const { configDir, cloudSessionId, projectPath, expectedBranch } = args;
+    try {
+      if (expectedBranch && await currentBranch(projectPath) !== expectedBranch) {
+        return `Its branch ${expectedBranch} did not come across, so the original was left open.`;
+      }
+      requireOk(await withCli(configDir, (engine) => engine.sendControlRequest<CloudReply>(
+        'update_cloud_session', { session_id: cloudSessionId, action: 'archive' }, { timeoutMs: LIST_TIMEOUT_MS },
+      )));
+      return null;
+    } catch (err) {
+      return messageOf(err);
+    }
+  }
+
+  async function pickUpOnce(args: PickUpArgs): Promise<CloudPickupResult> {
+    const picked = await teleport(args);
+    return { ...picked, archiveError: args.archive ? await archiveOriginal(args) : null };
+  }
+
   return {
     list: () => Promise.all(claudeAccounts().map(async ({ name, configDir }) => {
       try {
@@ -290,13 +333,15 @@ export function createCloudSessionsService(deps: CloudSessionsDeps): CloudSessio
       return [...folders.filter((f) => f.matches), ...folders.filter((f) => !f.matches)];
     },
 
-    async check(projectPath) {
-      const [branch, files] = await Promise.all([
-        git(projectPath, ['symbolic-ref', '--short', '-q', 'HEAD']),
+    async check(projectPath, sessionBranch) {
+      const [branch, files, branchPushed] = await Promise.all([
+        currentBranch(projectPath),
         listChangedFiles(projectPath),
+        sessionBranch ? isPushed(projectPath, sessionBranch) : null,
       ]);
       return {
-        branch: text(branch),
+        branch,
+        branchPushed,
         changes: files.filter((f) => f.status !== 'untracked').map((f) => ({ path: f.path, status: f.status })),
       };
     },
@@ -308,7 +353,7 @@ export function createCloudSessionsService(deps: CloudSessionsDeps): CloudSessio
       }
       const running = pickups.get(args.cloudSessionId);
       if (running) return running;
-      const pickup = teleport(args).finally(() => { pickups.delete(args.cloudSessionId); });
+      const pickup = pickUpOnce(args).finally(() => { pickups.delete(args.cloudSessionId); });
       pickups.set(args.cloudSessionId, pickup);
       return pickup;
     },

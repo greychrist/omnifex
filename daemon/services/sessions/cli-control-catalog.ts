@@ -25,6 +25,7 @@ export const CLI_CONTROL_REQUESTS: Readonly<Record<string, CliControlEntry>> = {
   get_usage: { status: 'wired', note: 'Live usage.' },
   list_cloud_sessions: { status: 'wired', note: 'Cloud sessions on the Projects page (cloud-sessions.ts). The CLI marks it @internal.' },
   get_cloud_session: { status: 'wired', note: 'A pasted cloud session link (cloud-sessions.ts). The CLI marks it @internal.' },
+  update_cloud_session: { status: 'wired', note: 'Archives the original after a cloud pickup (cloud-sessions.ts). The CLI marks it @internal.' },
   get_task_output: { status: 'wired', note: 'Background shell output.' },
   list_permission_rules: { status: 'wired', note: 'Permission rules the CLI actually loaded.' },
   mcp_status: { status: 'wired', note: 'MCP panel.' },

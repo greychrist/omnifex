@@ -604,14 +604,19 @@ export function getHandlerMap(services: Services = {}): Record<string, HandlerFn
       return cloudSessions?.folders(configDir, (p?.repository as CloudRepository | undefined) ?? null) ?? [];
     }),
     check_cloud_session_folder: wrapWith((p: Record<string, unknown>) =>
-      cloudSessions?.check((p?.projectPath ?? p?.project_path) as string) ?? null),
+      cloudSessions?.check((p?.projectPath ?? p?.project_path) as string, (p?.branch as string | undefined) ?? null) ?? null),
     pick_up_cloud_session: wrapWith((p: Record<string, unknown>) => {
       const configDir = (p?.configDir ?? p?.config_dir) as string;
       const cloudSessionId = (p?.cloudSessionId ?? p?.cloud_session_id) as string;
       const projectPath = (p?.projectPath ?? p?.project_path) as string;
       if (!configDir || !cloudSessionId || !projectPath) throw new Error('configDir, cloudSessionId and projectPath are required');
       assertOwnedConfigDir(configDir);
-      return cloudSessions?.pickUp({ configDir, cloudSessionId, projectPath, title: (p?.title as string | undefined) ?? '' }) ?? null;
+      return cloudSessions?.pickUp({
+        configDir, cloudSessionId, projectPath,
+        title: (p?.title as string | undefined) ?? '',
+        archive: p?.archive === true,
+        expectedBranch: ((p?.expectedBranch ?? p?.expected_branch) as string | null | undefined) ?? null,
+      }) ?? null;
     }),
 
     // Null on a CLI too old to answer; the caller keeps the file view.

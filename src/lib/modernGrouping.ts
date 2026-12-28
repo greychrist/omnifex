@@ -12,7 +12,7 @@ import { modernLineOf, type LineAccent, type ModernLine } from './modernLines';
 import { originInjectedKind } from './messageKind';
 import { formatTokens } from './contextPressure';
 import { shortDuration } from './modernSteps';
-import { cloudSessionUrl, isCloudPickupRecord, isCloudPickupTail } from './cloudPickup';
+import { cloudSessionUrl, isCloudPickupRecord, isCloudPickupTail, missingBranchAfter, type MissingBranch } from './cloudPickup';
 
 /** The removed progress mod's tool: old transcripts still hold its calls, which are bookkeeping, not work. */
 const LEGACY_PROGRESS_TOOL = 'mcp__omnifex__progress';
@@ -61,7 +61,7 @@ export type ModernItem =
       summary?: string;
       summaryNode?: JsonlNode;
     }
-  | { kind: 'pickup'; key: string; node: JsonlNode; url: string | null }
+  | { kind: 'pickup'; key: string; node: JsonlNode; url: string | null; missingBranch: MissingBranch | null }
   | { kind: 'recap'; key: string; node: JsonlNode; text: string }
   | { kind: 'instructions'; key: string; node: JsonlNode; files: InstructionFile[] }
   | { kind: 'line'; key: string; node: JsonlNode; line: ModernLine };
@@ -234,7 +234,7 @@ export function buildModernItems(
 
     if (isCloudPickupRecord(node)) {
       closeWork();
-      items.push({ kind: 'pickup', key: `cp-${nodeKey}`, node, url: cloudSessionUrl(allMessages) });
+      items.push({ kind: 'pickup', key: `cp-${nodeKey}`, node, url: cloudSessionUrl(allMessages), missingBranch: missingBranchAfter(node, allMessages) });
       afterPickup = true;
       continue;
     }
@@ -397,7 +397,7 @@ function sameItem(a: ModernItem, b: ModernItem): boolean {
     case 'prompt':
     case 'text': return a.node === (b as typeof a).node && a.text === (b as typeof a).text;
     case 'compaction': return a.node === (b as typeof a).node && a.summaryNode === (b as typeof a).summaryNode;
-    case 'pickup': return a.node === (b as typeof a).node && a.url === (b as typeof a).url;
+    case 'pickup': return a.node === (b as typeof a).node && a.url === (b as typeof a).url && a.missingBranch?.name === (b as typeof a).missingBranch?.name;
     case 'instructions': return a.node === (b as typeof a).node;
     // A line's look is resolved from config at build time, so a settings change must replace it.
     case 'line': return a.node === (b as typeof a).node && sameLine(a.line, (b as typeof a).line);

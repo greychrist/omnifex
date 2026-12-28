@@ -145,7 +145,7 @@ export const ModernTranscriptItem = React.memo(function ModernTranscriptItem({
         </RecordActions>
       );
     case 'pickup':
-      return <PickupLine at={'receivedAt' in item.node ? item.node.receivedAt : null} url={item.url} />;
+      return <PickupLine at={'receivedAt' in item.node ? item.node.receivedAt : null} url={item.url} missingBranch={item.missingBranch} />;
     case 'instructions':
       return (
         <RecordActions item={item} nodes={[item.node]} copy={() => item.files.map((f) => f.path).join('\n')}>
