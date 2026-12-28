@@ -205,6 +205,16 @@ describe('ClaudeCliEngine', () => {
     expect(args).not.toContain('--session-id');
   });
 
+  it('passes --teleport beside its own session id', async () => {
+    const fake = makeFakeChild();
+    mockedSpawn.mockReturnValue(fake as never);
+    const engine = createClaudeCliEngine({ tabId: 't', claudeBinaryPath: '/bin/claude' });
+    await engine.start({ ...baseParams, teleportSessionId: 'session_01A' });
+    const args = mockedSpawn.mock.calls[0][1] as string[];
+    expect(args[args.indexOf('--teleport') + 1]).toBe('session_01A');
+    expect(args).toContain('--session-id');
+  });
+
   it('forwards a parsed stdout line to onMessage subscribers', async () => {
     const fake = makeFakeChild();
     mockedSpawn.mockReturnValue(fake as never);

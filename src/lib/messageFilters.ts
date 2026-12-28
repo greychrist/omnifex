@@ -6,11 +6,14 @@ import { toolResultHasImages } from "@/lib/toolResultImages";
 import { isCliSidechannelRecord } from "@/lib/cliSidechannelRecords";
 import { titleChangeIndices } from "@/lib/sessionTitle";
 import { summariseContextAttachment } from "@/lib/contextLedger";
+import { isCloudPickupRecord } from "@/lib/cloudPickup";
 
 export function filterDisplayableMessages(messages: JsonlNode[]): JsonlNode[] {
   const keptTitles = titleChangeIndices(messages);
 
   return messages.filter((message, index) => {
+    if (isCloudPickupRecord(message)) return true;
+
     // Skill injections are isMeta in the JSONL (isSynthetic live) but carry the SKILL.md body.
     const isMeta = message.kind === 'user' && message.userKind !== 'peer-message' && (message.raw as { isMeta?: boolean }).isMeta === true;
     const isSkillInjected = isMeta && !!detectSkillInjection(message, messages);

@@ -27,20 +27,33 @@ const holdTurn = process.env.UI_CHECK_HOLD === '1';
 
 const out = (frame) => { process.stdout.write(`${JSON.stringify({ session_id: sessionId, ...frame })}\n`); };
 let parentUuid = null;
-const record = (type, message) => {
+const record = (type, message, extra = {}) => {
   const uuid = randomUUID();
   fs.mkdirSync(path.dirname(transcript), { recursive: true });
   fs.appendFileSync(transcript, `${JSON.stringify({
     type, message, uuid, parentUuid, sessionId, cwd, timestamp: new Date().toISOString(),
     version: process.env.UI_CHECK_CLI_VERSION, isSidechain: false, userType: 'external',
-    ...(type === 'user' ? { origin: { kind: 'human' } } : {}),
+    ...(type === 'user' ? { origin: { kind: 'human' } } : {}), ...extra,
   })}\n`);
   parentUuid = uuid;
   return uuid;
 };
 
+const cloudRow = (id, title, minutes, over = {}) => ({
+  id, title, status: 'idle', lifecycle_status: 'active', environment_kind: 'anthropic_cloud',
+  last_event_at: new Date(Date.now() - minutes * 60_000).toISOString(), ...over,
+});
+const CLOUD_ROWS = [
+  cloudRow('session_01Working', 'Tidy up the release notes', 0, { status: 'running', repository: { owner: 'example', name: 'demo-project' }, current_branch: 'claude/release-notes', summary: { status_detail: 'Running tests' } }),
+  cloudRow('session_01Asks', 'Compare two retry strategies', 20, { repository: { owner: 'example', name: 'elsewhere' }, current_branch: 'claude/retry', summary: { status_category: 'need_input', status_detail: 'Asked which approach you prefer' } }),
+  cloudRow('session_01NoRepo', 'Session connection from laptop', 60),
+  cloudRow('session_01Ready', 'Fix the flaky greeting test', 180, { repository: { owner: 'example', name: 'demo-project' }, current_branch: 'claude/fix-greeting', summary: { status_category: 'completed', status_detail: 'Test passes 50 of 50 runs; branch pushed' } }),
+];
+
 const REPLIES = {
-  initialize: () => ({ commands: [], agents: [], models: [{ value: 'default', displayName: 'Default', resolvedModel: model }], account: { email: 'ui-check@example.com' } }),
+  list_cloud_sessions: () => ({ status: 'ok', sessions: CLOUD_ROWS }),
+  get_cloud_session: (r) => ({ status: 'ok', session: CLOUD_ROWS.find((c) => c.id === r.session_id) ?? cloudRow(r.session_id, 'Pasted session', 5) }),
+  initialize: () => ({ commands: [{ name: 'rename', description: 'Rename the current conversation', argumentHint: '[name]', builtin: true }], agents: [], models: [{ value: 'default', displayName: 'Default', resolvedModel: model }], account: { email: 'ui-check@example.com' } }),
   get_usage: () => ({
     session: { model_usage: {} },
     subscription_type: 'max',
@@ -67,11 +80,25 @@ let sentInit = false;
 readline.createInterface({ input: process.stdin }).on('line', (line) => {
   const frame = JSON.parse(line);
   if (frame.type === 'control_request') {
-    const reply = REPLIES[frame.request.subtype]?.() ?? {};
+    const reply = REPLIES[frame.request.subtype]?.(frame.request) ?? {};
     out({ type: 'control_response', response: { subtype: 'success', request_id: frame.request_id, response: reply } });
     return;
   }
   if (frame.type !== 'user') return;
+  if (flag('--teleport')) {
+    const say = (type, text, extra) => record(type, { role: type, content: [{ type: 'text', text }], ...extra });
+    say('user', 'The greeting test fails now and then. Find out why and fix it.');
+    say('assistant', 'Fixed. It passes 50 of 50 runs, and the change is pushed.', { id: 'msg_cloud', type: 'message', model, stop_reason: 'end_turn', usage: { input_tokens: 2, output_tokens: 20 } });
+    record('attachment', undefined, { attachment: { type: 'remote_session_change', url: `https://claude.ai/code/${flag('--teleport')}` } });
+    record('user', { role: 'user', content: `This session is being continued from another machine. Application state may have changed. The updated working directory is ${cwd}` }, { isMeta: true });
+    record('system', undefined, { subtype: 'informational', content: 'Session resumed' });
+    const title = frame.message.content[0].text.replace('/rename ', '');
+    record('user', { role: 'user', content: `<command-name>/rename</command-name>\n<command-message>rename</command-message>\n<command-args>${title}</command-args>` });
+    record('system', undefined, { subtype: 'local_command', content: `<local-command-stdout>Session renamed to: ${title}</local-command-stdout>` });
+    fs.appendFileSync(transcript, `${JSON.stringify({ type: 'custom-title', customTitle: title, sessionId })}\n`);
+    out({ type: 'result', subtype: 'success', is_error: false, num_turns: 0, result: `Session renamed to: ${title}`, total_cost_usd: 0 });
+    return;
+  }
   if (!sentInit) {
     sentInit = true;
     out({ type: 'system', subtype: 'init', cwd, model, tools: [], mcp_servers: [], permissionMode: 'auto', slash_commands: [], uuid: randomUUID() });

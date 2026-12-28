@@ -74,6 +74,10 @@ const TabPanelImpl: React.FC<TabPanelProps> = ({ tab, isActive }) => {
     (project: Project) => openChatPaths.some((p) => isInsideOrSame(p, project.path)),
     [openChatPaths],
   );
+  const isFolderOpen = React.useCallback(
+    (path: string) => openChatPaths.some((p) => isInsideOrSame(p, path)),
+    [openChatPaths],
+  );
   const [projects, setProjects] = React.useState<Project[]>(() => getCachedProjects() ?? []);
   const [hiddenProjects, setHiddenProjects] = React.useState<Project[]>([]);
   // Until the first listProjects answers, an empty list means "unknown", not "none".
@@ -560,6 +564,15 @@ const TabPanelImpl: React.FC<TabPanelProps> = ({ tab, isActive }) => {
                       hiddenProjects={hiddenProjects}
                       onUnhide={handleUnhideProject}
                       isProjectOpen={isProjectOpen}
+                      isFolderOpen={isFolderOpen}
+                      onCloudSessionOpen={({ sessionId, projectId, projectPath }) => {
+                        openSessionInTab({
+                          id: sessionId,
+                          project_id: projectId,
+                          project_path: projectPath,
+                          created_at: Math.floor(Date.now() / 1000),
+                        });
+                      }}
                       onOpenSettings={fireAndLog('tab-content:project-settings', setSettingsProject)}
                       loading={!projectsLoaded}
                     />

@@ -7,6 +7,8 @@ import type { WatchHolder } from '../services/git-watcher';
 import { createBrainHandlers, type BrainMcpHandlerDeps } from './brain-handlers';
 import type { BrainService } from '../services/brain/registry';
 import { claimCliUpdateNotice } from '../services/cli-update-notice';
+import type { CloudSessionsService } from '../services/cloud-sessions';
+import type { CloudRepository } from '../../src/lib/cloudSessions';
 
 export interface Services {
   brain?: BrainService;
@@ -198,6 +200,7 @@ export interface Services {
   commands?: {
     listSupported(configDir: string): unknown;
   };
+  cloudSessions?: CloudSessionsService;
   gitWatcher?: {
     listWorktrees(projectPath: string): Promise<{ path: string; branch: string | null }[]>;
     startSession(projectPath: string, holder: WatchHolder | undefined): Promise<{
@@ -366,7 +369,7 @@ function costFilters(p: Record<string, unknown> | undefined): Record<string, unk
 }
 
 export function getHandlerMap(services: Services = {}): Record<string, HandlerFn> {
-  const { brain, brainMcp, accounts, claude, sessions, cost, modelPricing, usage, rateLimits, usageRunner, claudeBinary, mcp, slashCommands, sessionsSummary, logging, database, proxy, permissionsIO, models, commands, gitWatcher, branchColors, projectRepos, repoAliases, gitBranches, gitDiff, lima, filesystem, oneShotTerminal, codexAuth, claudeAuth, codexSessionWalker, accountIdentity, allowRawSql } = services;
+  const { brain, brainMcp, accounts, claude, sessions, cost, modelPricing, usage, rateLimits, usageRunner, claudeBinary, mcp, slashCommands, sessionsSummary, logging, database, proxy, permissionsIO, models, commands, cloudSessions, gitWatcher, branchColors, projectRepos, repoAliases, gitBranches, gitDiff, lima, filesystem, oneShotTerminal, codexAuth, claudeAuth, codexSessionWalker, accountIdentity, allowRawSql } = services;
 
   // A renderer-supplied configDir must belong to a known account, so a stale tab can't write into another account's config.
   const normalizeDir = (dir: string): string => dir.replace(/\/+$/, '');
@@ -592,6 +595,24 @@ export function getHandlerMap(services: Services = {}): Record<string, HandlerFn
       return models.refresh(configDir);
     }),
     list_supported_commands: wrapWith((p: Record<string, unknown>) => commands?.listSupported((p?.configDir ?? p?.config_dir) as string) ?? []),
+
+    list_cloud_sessions: wrap(() => cloudSessions?.list() ?? []),
+    find_cloud_session: wrapWith((p: Record<string, unknown>) => cloudSessions?.find((p?.ref as string | undefined) ?? '') ?? null),
+    cloud_session_folders: wrapWith((p: Record<string, unknown>) => {
+      const configDir = (p?.configDir ?? p?.config_dir) as string;
+      assertOwnedConfigDir(configDir);
+      return cloudSessions?.folders(configDir, (p?.repository as CloudRepository | undefined) ?? null) ?? [];
+    }),
+    check_cloud_session_folder: wrapWith((p: Record<string, unknown>) =>
+      cloudSessions?.check((p?.projectPath ?? p?.project_path) as string) ?? null),
+    pick_up_cloud_session: wrapWith((p: Record<string, unknown>) => {
+      const configDir = (p?.configDir ?? p?.config_dir) as string;
+      const cloudSessionId = (p?.cloudSessionId ?? p?.cloud_session_id) as string;
+      const projectPath = (p?.projectPath ?? p?.project_path) as string;
+      if (!configDir || !cloudSessionId || !projectPath) throw new Error('configDir, cloudSessionId and projectPath are required');
+      assertOwnedConfigDir(configDir);
+      return cloudSessions?.pickUp({ configDir, cloudSessionId, projectPath, title: (p?.title as string | undefined) ?? '' }) ?? null;
+    }),
 
     // Null on a CLI too old to answer; the caller keeps the file view.
     session_list_permission_rules: wrapWith((p: Record<string, unknown>) => {

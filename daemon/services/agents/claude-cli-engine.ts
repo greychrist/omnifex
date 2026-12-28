@@ -65,6 +65,7 @@ function buildArgs(p: AgentStartParams): string[] {
   } else {
     args.push('--session-id', p.sessionId);
   }
+  if (p.teleportSessionId) args.push('--teleport', p.teleportSessionId);
   if (p.model && p.model !== 'default') {
     args.push('--model', p.model);
   }

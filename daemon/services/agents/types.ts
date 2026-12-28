@@ -8,6 +8,8 @@ export interface AgentStartParams {
   /** Minted by the caller and reused across engine restarts; never taken from the CLI. */
   sessionId: string;
   resume: boolean;
+  /** Starts from a copy of this claude.ai cloud session, checking out its branch in `projectPath`. */
+  teleportSessionId?: string;
   allowedTools?: string[];
   effort?: string;
   claude?: Record<string, unknown>;

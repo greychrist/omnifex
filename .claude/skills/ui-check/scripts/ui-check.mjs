@@ -64,6 +64,7 @@ if (opt.repo) {
   fs.writeFileSync(path.join(project, 'README.md'), '# demo\n');
   git('add', '-A');
   git('commit', '-q', '-m', 'init');
+  git('remote', 'add', 'origin', 'https://github.com/example/demo-project.git');
   fs.writeFileSync(path.join(project, 'src/greet.ts'), "export function greet(name: string): string {\n  return `Hello, ${name}!`;\n}\n");
   fs.writeFileSync(path.join(project, 'src/farewell.ts'), "export const farewell = 'Bye';\n");
 }

@@ -5,6 +5,9 @@ import type { HooksConfiguration } from '@/types/hooks';
 import type { SideChat, SideChatAskResult } from '@/lib/sideChat';
 import type { TaskOutputTail } from '@/lib/backgroundShells';
 import type { RemoteControlState } from '@/lib/remoteControl';
+import type {
+  CloudAccountSessions, CloudFolder, CloudFolderCheck, CloudPickup, CloudRepository, FoundCloudSession,
+} from '@/lib/cloudSessions';
 
 /** The daemon can't tell `undefined` from missing. */
 function stripUndefined(obj: object): Record<string, unknown> {
@@ -1580,6 +1583,28 @@ export const api = {
 
   async refreshSupportedModels(configDir: string): Promise<SessionModelInfo[]> {
     return apiCall("refresh_supported_models", { configDir });
+  },
+
+  async listCloudSessions(): Promise<CloudAccountSessions[]> {
+    return apiCall("list_cloud_sessions");
+  },
+
+  async findCloudSession(ref: string): Promise<FoundCloudSession> {
+    return apiCall("find_cloud_session", { ref });
+  },
+
+  async cloudSessionFolders(configDir: string, repository: CloudRepository | null): Promise<CloudFolder[]> {
+    return apiCall("cloud_session_folders", { configDir, ...(repository ? { repository } : {}) });
+  },
+
+  async checkCloudSessionFolder(projectPath: string): Promise<CloudFolderCheck> {
+    return apiCall("check_cloud_session_folder", { projectPath });
+  },
+
+  async pickUpCloudSession(args: {
+    configDir: string; cloudSessionId: string; projectPath: string; title: string;
+  }): Promise<CloudPickup> {
+    return apiCall("pick_up_cloud_session", args);
   },
 
   async listSupportedCommands(configDir: string): Promise<SessionSlashCommand[]> {

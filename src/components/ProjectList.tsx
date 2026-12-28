@@ -17,23 +17,14 @@ import { cn } from "@/lib/utils";
 import { AccountBadge } from "@/components/AccountBadge";
 import { AccountPicker } from "@/components/AccountPicker";
 import { fireAndLog } from "@/lib/fireAndLog";
+import { formatRelativeTime } from "@/lib/relativeTime";
+import { CloudSessionsPanel } from "@/components/cloud-sessions/CloudSessionsPanel";
+import type { CloudPickup } from "@/lib/cloudSessions";
+import { ProjectsViewToggle, type ProjectsView } from "@/components/cloud-sessions/ProjectsViewToggle";
+import { useCloudSessions } from "@/hooks/useCloudSessions";
 
 type SortKey = 'name' | 'account' | 'lastActivity';
 type SortDir = 'asc' | 'desc';
-
-function formatRelativeTime(unixSeconds: number): string {
-  const now = Date.now() / 1000;
-  const diff = Math.max(0, now - unixSeconds);
-  if (diff < 60) return 'just now';
-  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
-  if (diff < 86_400) return `${Math.floor(diff / 3600)}h ago`;
-  if (diff < 86_400 * 30) return `${Math.floor(diff / 86_400)}d ago`;
-  if (diff < 86_400 * 365) return `${Math.floor(diff / (86_400 * 30))}mo ago`;
-  return new Date(unixSeconds * 1000).toLocaleDateString('en-US', {
-    month: 'short',
-    year: 'numeric',
-  });
-}
 
 interface ProjectListProps {
   projects: Project[];
@@ -48,6 +39,9 @@ interface ProjectListProps {
   hiddenProjects?: Project[];
   onUnhide?: (project: Project) => void | Promise<void>;
   isProjectOpen?: (project: Project) => boolean;
+  isFolderOpen?: (path: string) => boolean;
+  /** Without it there is no Cloud sessions view. */
+  onCloudSessionOpen?: (picked: CloudPickup) => void;
   loading?: boolean;
   className?: string;
 }
@@ -86,12 +80,19 @@ export const ProjectList: React.FC<ProjectListProps> = ({
   hiddenProjects = [],
   onUnhide,
   isProjectOpen,
+  isFolderOpen,
+  onCloudSessionOpen,
   loading = false,
   className,
 }) => {
   const [pendingHide, setPendingHide] = useState<Project | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Project | null>(null);
   const [showHidden, setShowHidden] = useState(false);
+  const [view, setView] = useState<ProjectsView>('projects');
+  const cloud = useCloudSessions(view === 'cloud');
+  const viewToggle = onCloudSessionOpen && (
+    <ProjectsViewToggle view={view} onChange={setView} waiting={cloud.waiting} />
+  );
   const pendingDeleteName = pendingDelete ? getProjectName(pendingDelete.path) : '';
   const pendingDeleteOpen = pendingDelete !== null && (isProjectOpen?.(pendingDelete) ?? false);
   const closeDelete = () => {
@@ -215,7 +216,16 @@ export const ProjectList: React.FC<ProjectListProps> = ({
         </div>
 
         <div className="flex-1 min-h-0 px-6 pb-6 flex flex-col">
-          {loading && projects.length === 0 ? (
+          {onCloudSessionOpen && view === 'cloud' ? (
+            <Card className="p-6 flex-1 min-h-0 flex flex-col">
+              <CloudSessionsPanel
+                cloud={cloud}
+                viewToggle={viewToggle}
+                isFolderOpen={isFolderOpen}
+                onOpen={onCloudSessionOpen}
+              />
+            </Card>
+          ) : loading && projects.length === 0 ? (
             <Card className="p-6 flex-1 min-h-0 flex flex-col" data-testid="project-list-skeleton" aria-busy="true">
               <div className="h-6 w-48 mb-4 rounded bg-muted animate-pulse" />
               <div className="flex flex-col gap-3">
@@ -233,12 +243,14 @@ export const ProjectList: React.FC<ProjectListProps> = ({
           ) : projects.length > 0 ? (
             <Card className="p-6 flex-1 min-h-0 flex flex-col">
               <div className="flex items-center justify-between mb-4 gap-3 shrink-0">
-                <h2 className="text-heading-4">
-                  Recent Projects
-                  <span className="ml-2 text-caption text-muted-foreground font-normal">
-                    ({visibleProjects.length}{accountFilter !== 'all' ? ` of ${projects.length}` : ''})
-                  </span>
-                </h2>
+                {viewToggle ?? (
+                  <h2 className="text-heading-4">
+                    Recent Projects
+                    <span className="ml-2 text-caption text-muted-foreground font-normal">
+                      ({visibleProjects.length}{accountFilter !== 'all' ? ` of ${projects.length}` : ''})
+                    </span>
+                  </h2>
+                )}
                 {accountOptions.length > 1 && (
                   <div className="flex items-center gap-2">
                     <label className="text-[10px] uppercase tracking-wider text-muted-foreground">
@@ -483,6 +495,7 @@ export const ProjectList: React.FC<ProjectListProps> = ({
             </Card>
           ) : (
             <Card className="p-12">
+              {viewToggle && <div className="mb-8">{viewToggle}</div>}
               <div className="flex flex-col items-center justify-center text-center">
                 <div className="w-16 h-16 bg-primary/10 rounded-lg flex items-center justify-center mb-4">
                   <FolderOpen className="h-8 w-8 text-primary" />

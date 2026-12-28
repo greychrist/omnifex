@@ -55,9 +55,9 @@ export function modernTurnFooters(
     }
     if (item.kind === 'work') steps += item.entries.filter((e) => e.type === 'tool').length;
     if (item.kind !== 'text') return;
-    // /compact writes its marker before the command's prompt, so look past it.
+    // /compact writes its marker before the command's prompt, and a cloud pickup follows a finished turn: look past both.
     let j = i + 1;
-    while (items[j]?.kind === 'compaction') j++;
+    while (items[j]?.kind === 'compaction' || items[j]?.kind === 'pickup') j++;
     const next = items[j];
     const endsTurn = next ? next.kind === 'prompt' : !running;
     if (!endsTurn) return;

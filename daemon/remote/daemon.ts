@@ -40,6 +40,7 @@ import { createProxyService } from '../services/proxy';
 import { createMCPService } from '../services/mcp';
 import { createModelsService, type ModelInfo } from '../services/models';
 import { createCommandsCatalogService } from '../services/commands-catalog';
+import { createCloudSessionsService } from '../services/cloud-sessions';
 import { createSlashCommandsService } from '../services/slash-commands';
 import { createFilesystemService } from '../services/filesystem';
 import { createCodexSessionWalker } from '../services/codex-session-walker';
@@ -594,6 +595,19 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
     }),
   });
 
+  const cloudSessionsService = createCloudSessionsService({
+    accounts: () => accountsService.listAccounts().map((a) => ({ name: a.name, configDir: a.config_dir, engine: a.engine })),
+    ownerOf: (projectPath) => accountsService.resolve(projectPath).claude?.account.config_dir ?? null,
+    projectPaths: async () => (await claudeService.listProjects()).map((p) => p.path),
+    createEngine: () => {
+      const claudeBinaryPath = claudeBinaryService.findBestBinary();
+      if (!claudeBinaryPath) throw new Error('claude binary not found');
+      return createClaudeCliEngine({ tabId: `cloud-${Date.now().toString(36)}`, claudeBinaryPath });
+    },
+    getSetting: (key) => db.getSetting(key),
+    saveSetting: (key, value) => { db.saveSetting(key, value); },
+  });
+
   const accountWatchers = createAccountWatchers({
     listAccounts: () => accountsService.listAccounts(),
     watchCodexAuth: (dir, onChange) => codexAuthService.watch(dir, onChange),
@@ -887,6 +901,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
       refresh: (configDir) => modelsService.refreshCatalog(configDir),
     },
     commands: { listSupported: (configDir) => commandsCatalogService.getCatalog(configDir) },
+    cloudSessions: cloudSessionsService,
     gitWatcher: {
       listWorktrees: (projectPath) => listWorktrees(projectPath),
       startSession: (projectPath, holder) => sessionGitWatcher.start(projectPath, holder),

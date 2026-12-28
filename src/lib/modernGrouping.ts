@@ -12,6 +12,8 @@ import { modernLineOf, type LineAccent, type ModernLine } from './modernLines';
 import { originInjectedKind } from './messageKind';
 import { formatTokens } from './contextPressure';
 import { shortDuration } from './modernSteps';
+import { cloudSessionUrl, isCloudPickupRecord, isCloudPickupTail } from './cloudPickup';
+
 /** The removed progress mod's tool: old transcripts still hold its calls, which are bookkeeping, not work. */
 const LEGACY_PROGRESS_TOOL = 'mcp__omnifex__progress';
 
@@ -59,6 +61,7 @@ export type ModernItem =
       summary?: string;
       summaryNode?: JsonlNode;
     }
+  | { kind: 'pickup'; key: string; node: JsonlNode; url: string | null }
   | { kind: 'recap'; key: string; node: JsonlNode; text: string }
   | { kind: 'instructions'; key: string; node: JsonlNode; files: InstructionFile[] }
   | { kind: 'line'; key: string; node: JsonlNode; line: ModernLine };
@@ -206,6 +209,7 @@ export function buildModernItems(
   const items: ModernItem[] = [];
   let work = null as Extract<ModernItem, { kind: 'work' }> | null;
   let pendingTokens: number | null = null;
+  let afterPickup = false;
   const skillEntries = new Map<string, { entry: Extract<WorkEntry, { type: 'tool' }>; work: Extract<ModernItem, { kind: 'work' }> }>();
 
   const closeWork = () => { work = null; };
@@ -227,6 +231,15 @@ export function buildModernItems(
     const nodeKey = rowKeyOf(node);
     const startedAt = previousAt;
     previousAt = timeOf(node) ?? previousAt;
+
+    if (isCloudPickupRecord(node)) {
+      closeWork();
+      items.push({ kind: 'pickup', key: `cp-${nodeKey}`, node, url: cloudSessionUrl(allMessages) });
+      afterPickup = true;
+      continue;
+    }
+    if (afterPickup && filtered && isCloudPickupTail(node)) continue;
+    afterPickup = false;
 
     if (isAbsorbedResult(node, claimed)) {
       if (work && !work.nodes.includes(node)) work.nodes.push(node);
@@ -384,6 +397,7 @@ function sameItem(a: ModernItem, b: ModernItem): boolean {
     case 'prompt':
     case 'text': return a.node === (b as typeof a).node && a.text === (b as typeof a).text;
     case 'compaction': return a.node === (b as typeof a).node && a.summaryNode === (b as typeof a).summaryNode;
+    case 'pickup': return a.node === (b as typeof a).node && a.url === (b as typeof a).url;
     case 'instructions': return a.node === (b as typeof a).node;
     // A line's look is resolved from config at build time, so a settings change must replace it.
     case 'line': return a.node === (b as typeof a).node && sameLine(a.line, (b as typeof a).line);

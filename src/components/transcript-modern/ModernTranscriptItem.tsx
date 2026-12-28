@@ -8,6 +8,7 @@ import { CheckCircle2, Cloud, RotateCcw } from 'lucide-react';
 import { extractResendPayload } from '@/lib/extractResendPayload';
 import { NoticeLine } from './NoticeLine';
 import { CompactionLine } from './CompactionLine';
+import { PickupLine } from './PickupLine';
 import { RecapLine } from './RecapLine';
 import { InstructionsLine } from './InstructionsLine';
 import { RecordLine } from './RecordLine';
@@ -143,6 +144,8 @@ export const ModernTranscriptItem = React.memo(function ModernTranscriptItem({
           <CompactionLine detail={item.detail} summary={item.summary} />
         </RecordActions>
       );
+    case 'pickup':
+      return <PickupLine at={'receivedAt' in item.node ? item.node.receivedAt : null} url={item.url} />;
     case 'instructions':
       return (
         <RecordActions item={item} nodes={[item.node]} copy={() => item.files.map((f) => f.path).join('\n')}>
