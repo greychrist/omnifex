@@ -1,4 +1,4 @@
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync, utimesSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, realpathSync, rmSync, writeFileSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -82,6 +82,43 @@ describe('recoverProjectPathAsync', () => {
     expect(await recoverProjectPathAsync(dir, '-Users-dev-Repos-thing')).toBe('/Users/dev/Repos/thing');
     expect(await recoverProjectPathAsync(join(root, 'missing'), '-Users-dev-x')).toBe('/Users/dev/x');
   });
+});
+
+describe('a folder that moved, with its history dir renamed to match', () => {
+  for (const [name, recover] of [
+    ['sync', (d: string, id: string) => Promise.resolve(recoverProjectPath(d, id))],
+    ['async', recoverProjectPathAsync],
+  ] as const) {
+    const moved = () => {
+      const real = realpathSync(root);
+      const to = join(real, 'group', 'my-app');
+      const id = encodeProjectId(to);
+      const dir = project(id);
+      session(dir, 'a.jsonl', [{ type: 'user', cwd: join(real, 'my-app') }]);
+      return { real, from: join(real, 'my-app'), to, id, dir };
+    };
+
+    it(`resolves to the folder the dir name encodes once the recorded one is gone (${name})`, async () => {
+      const { to, id, dir } = moved();
+      mkdirSync(to, { recursive: true });
+      expect(await recover(dir, id)).toBe(to);
+    });
+
+    it(`keeps the recorded folder while it exists (${name})`, async () => {
+      const { from, to, id, dir } = moved();
+      mkdirSync(to, { recursive: true });
+      mkdirSync(from);
+      expect(await recover(dir, id)).toBe(from);
+    });
+
+    it(`keeps the recorded folder when the dir name fits none, or more than one (${name})`, async () => {
+      const { real, from, to, id, dir } = moved();
+      expect(await recover(dir, id)).toBe(from);
+      mkdirSync(to, { recursive: true });
+      mkdirSync(join(real, 'group-my', 'app'), { recursive: true });
+      expect(await recover(dir, id)).toBe(from);
+    });
+  }
 });
 
 // The CLI's prompt-snapshot line can run to tens of KB, past one chunk.

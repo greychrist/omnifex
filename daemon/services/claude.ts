@@ -732,6 +732,13 @@ export function createClaudeService(
     }
   }
 
+  /** The CLI refuses to purge through a link, rightly: the folder behind it can be another project's history. */
+  async function unlinkHistoryLink(configDir: string, projectPath: string): Promise<void> {
+    const dir = path.join(configDir, 'projects', encodeProjectId(projectPath));
+    const stat = await fs.promises.lstat(dir).catch(() => null);
+    if (stat?.isSymbolicLink()) await fs.promises.unlink(dir);
+  }
+
   async function purgeAccount(binary: string, configDir: string, projectPath: string): Promise<boolean> {
     const env = buildClaudeEnv(configDir);
     const result = await run(binary, ['purge', '-y', projectPath], { env, cwd: os.tmpdir(), timeout: 60_000 });
@@ -769,6 +776,7 @@ export function createClaudeService(
     for (const { account, binary } of targets) {
       if (!binary) continue;
       try {
+        await unlinkHistoryLink(account.config_dir, projectPath);
         if (await purgeAccount(binary, account.config_dir, projectPath)) {
           purgedAccounts.push(account.name);
         }

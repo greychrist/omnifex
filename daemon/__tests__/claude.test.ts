@@ -1373,6 +1373,26 @@ describe('claude service', () => {
       expect(fs.existsSync(keep)).toBe(true);
     });
 
+    it('removes a history dir that is a link, and leaves the project behind it alone', async () => {
+      const configDir = path.join(tmpDir, '.claude-linked');
+      const root = fs.realpathSync(tmpDir);
+      const oldPath = path.join(root, 'my-app');
+      const livePath = path.join(root, 'group', 'my-app');
+      fs.mkdirSync(livePath, { recursive: true });
+      const live = seedProject(configDir, oldPath, livePath.replace(/[^a-zA-Z0-9]/g, '-'));
+      const link = path.join(configDir, 'projects', oldPath.replace(/[^a-zA-Z0-9]/g, '-'));
+      fs.symlinkSync(path.basename(live), link);
+      accounts.createAccount({ name: 'Work', configDir });
+      const { svc } = setup();
+
+      expect((await svc.listProjects()).map((p) => p.path)).toEqual([livePath]);
+      await svc.deleteProject({ projectPath: oldPath });
+
+      expect(fs.lstatSync(link, { throwIfNoEntry: false })).toBeUndefined();
+      expect(fs.readdirSync(live)).toEqual(['s.jsonl']);
+      expect((await svc.listProjects()).map((p) => p.path)).toEqual([livePath]);
+    });
+
     it('refuses without a Claude CLI, before touching anything', async () => {
       const projectPath = path.join(tmpDir, 'nocli');
       fs.mkdirSync(projectPath);

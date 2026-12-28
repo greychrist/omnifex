@@ -7,6 +7,37 @@ export function decodeProjectId(projectId: string): string {
   return '/' + stripped.replace(/-/g, '/');
 }
 
+/**
+ * A moved folder's old transcripts still name the old path, but its history dir may have been renamed to the new one.
+ * Showing the old path makes a live project look deleted, and deleting that entry would take the live history with it.
+ */
+function currentPath(cwd: string, projectId: string): string {
+  if (fs.existsSync(cwd) || encodeProjectId(cwd) === projectId) return cwd;
+  return existingFolderFor(projectId) ?? cwd;
+}
+
+/** Null when no folder encodes to this id, or more than one does. */
+function existingFolderFor(projectId: string): string | null {
+  const found: string[] = [];
+  const walk = (dir: string, rest: string): void => {
+    let entries: fs.Dirent[];
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue;
+      const key = `-${entry.name.normalize('NFC').replace(/[^a-zA-Z0-9]/g, '-')}`;
+      if (rest === key) found.push(path.join(dir, entry.name));
+      else if (rest.startsWith(`${key}-`)) walk(path.join(dir, entry.name), rest.slice(key.length));
+      if (found.length > 1) return;
+    }
+  };
+  walk('/', projectId);
+  return found.length === 1 ? found[0] : null;
+}
+
 /** Newest mtime wins: after a folder rename the CLI keeps writing the same encoded dir with the new cwd. */
 export function recoverProjectPath(projectDir: string, projectId: string): string {
   const fallback = decodeProjectId(projectId);
@@ -42,7 +73,7 @@ export function recoverProjectPath(projectDir: string, projectId: string): strin
         pos += n;
         const cwd = scan.push(buf.subarray(0, n), done);
         if (cwd !== undefined) {
-          if (cwd) return cwd;
+          if (cwd) return currentPath(cwd, projectId);
           break;
         }
       }
@@ -89,7 +120,7 @@ export async function recoverProjectPathAsync(projectDir: string, projectId: str
         pos += n;
         const cwd = scan.push(buf.subarray(0, n), done);
         if (cwd !== undefined) {
-          if (cwd) return cwd;
+          if (cwd) return currentPath(cwd, projectId);
           break;
         }
       }
