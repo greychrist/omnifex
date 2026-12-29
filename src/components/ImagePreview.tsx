@@ -108,14 +108,14 @@ export const ImagePreview: React.FC<ImagePreviewProps> = ({
         open={selectedImageIndex !== null} 
         onOpenChange={(open) => !open && setSelectedImageIndex(null)}
       >
-        <DialogContent className="max-w-4xl max-h-[90vh] p-0">
+        <DialogContent className="max-w-4xl max-h-[calc(100vh-8rem)] p-0">
           <DialogTitle className="sr-only">Image Preview</DialogTitle>
           {selectedImageIndex !== null && (
             <div className="relative w-full h-full flex items-center justify-center p-4">
               <img
                 src={getImageSrc(displayImages[selectedImageIndex])}
                 alt={`Full preview ${selectedImageIndex + 1}`}
-                className="max-w-full max-h-full object-contain"
+                className="max-w-full max-h-[calc(100vh-10rem)] object-contain"
                 onError={() => { handleImageError(selectedImageIndex); }}
               />
               
