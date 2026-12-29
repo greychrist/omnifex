@@ -5,6 +5,13 @@ All notable changes to OmniFex (formerly GreyChrist) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.116] — 2026-12-29
+
+### Fixed
+
+- Closing a dialog, such as a pasted image's full-size preview, no longer leaves the dark backdrop on screen while a closing animation runs. The delay grew with the number of open sessions.
+- A tall image in the full-size preview now shrinks to fit the window instead of running off the bottom.
+
 ## [0.5.115] — 2026-12-28
 
 ### Added
