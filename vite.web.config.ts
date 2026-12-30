@@ -28,6 +28,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
+      'aria-hidden': fileURLToPath(new URL('./src/lib/ariaHiddenStub.ts', import.meta.url)),
     },
   },
   build: {

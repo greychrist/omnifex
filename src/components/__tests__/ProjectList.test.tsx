@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, cleanup, fireEvent, screen } from '@testing-library/react';
+import { render, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import type { Project } from '@/lib/api';
 import { ProjectList } from '@/components/ProjectList';
 
@@ -594,7 +594,7 @@ describe('ProjectList — hide', () => {
     expect(dialog.textContent).toMatch(/non-destructive/i);
     expect(dialog.textContent).toMatch(/Hidden projects/);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Hide project' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Hide project' }));
     expect(onHide).toHaveBeenCalledTimes(1);
     expect(onHide.mock.calls[0][0].path).toBe('/repos/bravo');
   });

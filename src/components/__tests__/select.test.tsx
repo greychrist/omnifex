@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from '@testing-library/react';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { fireEvent, render, screen, cleanup } from '@testing-library/react';
+import { beforeAll, describe, expect, it, afterEach } from 'vitest';
 import { SelectComponent } from '@/components/ui/select';
 
 /**
@@ -35,6 +35,8 @@ function openSelect(triggerClass?: string) {
   );
   fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowDown' });
 }
+
+afterEach(cleanup);
 
 describe('SelectComponent dropdown sizing', () => {
   // Binding the Viewport (the scroll container) to the trigger-height variable

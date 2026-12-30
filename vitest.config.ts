@@ -11,6 +11,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(__dirname, 'src'),
+      'aria-hidden': path.resolve(__dirname, 'src/lib/ariaHiddenStub.ts'),
     },
   },
   test: {
@@ -20,6 +21,8 @@ export default defineConfig({
       'src/**/*.test.tsx',
     ],
     environment: 'node',
+    // Externalized packages skip `resolve.alias`, so Radix would load the real `aria-hidden`.
+    server: { deps: { inline: [/@radix-ui/] } },
     // Node 26's Web Storage makes `localStorage` an undefined getter that jsdom won't overwrite.
     execArgv: ['--no-webstorage'],
     // `json` records which test failed, so a flake is never re-run to recover its name.

@@ -32,7 +32,7 @@ const DialogOverlay = React.forwardRef<
     ref={ref}
     className={cn(
       // No exit animation, here or on the content: Radix keeps both mounted
-      // until it ends, and many mounted session tabs delay that end.
+      // until it ends.
       "fixed inset-0 z-50 bg-black/80 data-[state=open]:animate-in data-[state=open]:fade-in-0",
       className
     )}
@@ -49,6 +49,7 @@ const DialogContent = React.forwardRef<
     <DialogOverlay />
     <DialogPrimitive.Content
       ref={ref}
+      aria-modal="true"
       className={cn(
         // `grid-cols-1` (minmax(0, 1fr)) is load-bearing: an implicit `auto`
         // column lets one wide child widen every sibling past the clip edge.
