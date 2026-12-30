@@ -5,6 +5,14 @@ All notable changes to OmniFex (formerly GreyChrist) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.119] — 2026-12-30
+
+### Changed
+
+- A compacted conversation is now drawn as a centered divider between two rules, the same look as "Picked up from the cloud". Clicking it still opens the summary.
+- Both dividers have more room above and below.
+- The colored bar that closes your commands is softer, matching the line that leads into it.
+
 ## [0.5.118] — 2026-12-30
 
 ### Changed
