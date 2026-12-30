@@ -1,5 +1,6 @@
 import { AlertTriangle, CloudDownload, ExternalLink } from 'lucide-react';
 import type { MissingBranch } from '@/lib/cloudPickup';
+import { DividerLine } from './primitives';
 
 export function PickupLine({ at, url, missingBranch }: {
   at: string | null;
@@ -7,10 +8,8 @@ export function PickupLine({ at, url, missingBranch }: {
   missingBranch: MissingBranch | null;
 }) {
   const time = at ? new Date(at) : null;
-  const rule = <span aria-hidden className="h-px min-w-6 flex-1 bg-foreground/20" />;
   const line = (
-    <div data-slot="pickup-line" className="flex items-center gap-3 py-1 text-xs text-muted-foreground">
-      {rule}
+    <DividerLine>
       <span className="inline-flex flex-wrap items-center justify-center gap-x-2">
         <CloudDownload aria-hidden className="h-4 w-4" />
         <span className="font-medium text-foreground">Picked up from the cloud</span>
@@ -25,8 +24,7 @@ export function PickupLine({ at, url, missingBranch }: {
           </a>
         )}
       </span>
-      {rule}
-    </div>
+    </DividerLine>
   );
   if (!missingBranch) return line;
   return (

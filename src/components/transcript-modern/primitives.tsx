@@ -27,6 +27,18 @@ export function Message({ from, children, ...props }: Omit<React.ComponentProps<
   );
 }
 
+/** A point in the session, not a turn: centered between two rules. */
+export function DividerLine({ children, ...props }: Omit<React.ComponentProps<'div'>, 'className'>) {
+  const rule = <span data-divider-rule aria-hidden="true" className="h-px min-w-6 flex-1 bg-foreground/20" />;
+  return (
+    <div data-slot="divider-line" className="flex w-full items-center gap-3 py-4 text-xs text-muted-foreground" {...props}>
+      {rule}
+      {children}
+      {rule}
+    </div>
+  );
+}
+
 export function UserBubble({
   children,
   chip,

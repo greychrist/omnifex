@@ -304,6 +304,8 @@ describe('ClaudeTranscript — Modern chat format', () => {
     const { container } = renderModern(false, [...messages, boundary, summary]);
     const line = screen.getByRole('button', { name: /Compacted conversation/ });
     expect(line).toHaveTextContent('manual · 777k → 27k tokens · 1m 10s');
+    const divider = line.closest('[data-slot="divider-line"]');
+    expect(divider?.querySelectorAll('[data-divider-rule]')).toHaveLength(2);
     expect(screen.queryByText('Summary of the work so far')).toBeNull();
     fireEvent.click(line);
     expect(screen.getByText('Summary of the work so far')).toBeInTheDocument();
