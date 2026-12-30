@@ -1,7 +1,7 @@
 {
   "name": "omnifex",
   "private": true,
-  "version": "0.5.116",
+  "version": "0.5.117",
   "productName": "OmniFex",
   "license": "AGPL-3.0",
   "scripts": {

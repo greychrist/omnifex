@@ -5,6 +5,13 @@ All notable changes to OmniFex (formerly GreyChrist) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.117] — 2026-12-30
+
+### Changed
+
+- Your slash commands, skills, and model, effort and permission switches are easier to spot in the chat. A thin line fades in from the left and leads to the command, and a bar closes the row on the right, both in the command's own color. A long command's bar runs down beside its full text when you open it.
+- The line and bar now mark something you did, in place of the border around the icon. Claude's own lines have neither.
+
 ## [0.5.116] — 2026-12-29
 
 ### Fixed
