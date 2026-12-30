@@ -25,9 +25,10 @@ function draw(item: ModernItem, ctx: Partial<ModernRowContext> = {}) {
 }
 
 describe('Modern command line', () => {
-  it('draws a slash command as a line in plain words on the right, its icon boxed, with no bubble or badge', () => {
+  it('draws a slash command as a line in plain words on the right, a line leading into it and a bar closing it, with no bubble or badge', () => {
     const { container } = draw(command('/compact', 'keep the plan'));
-    expect(container.querySelector('[data-boxed-icon] svg.lucide-scissors')).not.toBeNull();
+    expect(container.querySelector('[data-command-rail] svg.lucide-scissors')).not.toBeNull();
+    expect(container.querySelector('[data-lead-in]')).not.toBeNull();
     expect(screen.getByText('Compact').closest('[data-slot="trace-line"]')).not.toBeNull();
     expect(screen.getByText('keep the plan')).toBeInTheDocument();
     expect(container.querySelector('.modern-prompt, .modern-prompt-line, [data-prompt-badge]')).toBeNull();
@@ -36,10 +37,10 @@ describe('Modern command line', () => {
 
   it('gives Recap the icon its answer has', () => {
     const { container } = draw(command('/recap'));
-    expect(container.querySelector('[data-boxed-icon] svg.lucide-history')).not.toBeNull();
+    expect(container.querySelector('[data-command-rail] svg.lucide-history')).not.toBeNull();
   });
 
-  const iconColor = (c: HTMLElement) => (c.querySelector('[data-boxed-icon]') as HTMLElement).style.color;
+  const iconColor = (c: HTMLElement) => (c.querySelector('[data-command-rail] [data-slot="trace-icon"]') as HTMLElement).style.color;
 
   it('colors the icon of /model and /effort as the pickers do, and a bare /model as any command', () => {
     expect(iconColor(draw(command('/model', 'fable')).container)).toBe('rgb(168, 85, 247)');
@@ -49,6 +50,11 @@ describe('Modern command line', () => {
     const plain = iconColor(draw(command('/recap')).container);
     cleanup();
     expect(iconColor(draw(command('/model')).container)).toBe(plain);
+  });
+
+  it('draws the lead-in line and the bar in the icon color', () => {
+    const { container } = draw(command('/effort', 'high'));
+    expect((container.querySelector('[data-command-rail]') as HTMLElement).style.getPropertyValue('--command-accent')).toBe('var(--color-yellow-600)');
   });
 
   it('leaves the name in the text color, so only the icon is tinted', () => {
@@ -95,7 +101,7 @@ describe('Modern CLI review prompt', () => {
     const text = '# Claude Code release review\n\nthe method';
     const { container } = draw({ kind: 'prompt', key: 'u', node, text, cliReview: { from: '2.1.350', to: '2.1.358' } });
     expect(container.querySelector('.modern-prompt')).toBeNull();
-    expect(container.querySelector('[data-boxed-icon]')).not.toBeNull();
+    expect(container.querySelector('[data-command-rail]')).not.toBeNull();
     expect(screen.getByText('2.1.350 → 2.1.358')).toBeInTheDocument();
     expect(screen.queryByText(/the method/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /Claude Code release review/ }));
@@ -111,10 +117,10 @@ describe("Claude's side", () => {
     ['a compaction', { kind: 'compaction', key: 'c', node, detail: 'manual' }],
     ['a thought', { kind: 'work', key: 'w', nodes: [node], entries: [{ type: 'thinking', key: 't', node, text: 'Hm', ms: null, tokens: 208 }] }],
   ];
-  it.each(rows)('leaves the icon of %s unboxed: a box marks something you did', (_name, item) => {
+  it.each(rows)('leaves %s off the rail: the rail marks something you did', (_name, item) => {
     const { container } = draw(item);
     expect(container.querySelector('svg')).not.toBeNull();
-    expect(container.querySelector('[data-boxed-icon]')).toBeNull();
+    expect(container.querySelector('[data-command-rail]')).toBeNull();
   });
 });
 
@@ -125,13 +131,13 @@ describe('Modern control changes', () => {
     const change = { kind: 'control-change', control: 'model', value: 'opus', sessionId: 's', receivedAt: '' } as JsonlNode;
     const { container } = draw({ kind: 'line', key: 'l', node: change, line });
     expect(container.querySelector('[data-record-row]')).toHaveClass('items-end');
-    expect(container.querySelector('[data-boxed-icon]')).not.toBeNull();
+    expect(container.querySelector('[data-command-rail]')).not.toBeNull();
   });
 
   it('leaves every other record on the left', () => {
     const other = { kind: 'system', subtype: 'status', sessionId: 's', receivedAt: '', raw: { type: 'system' } } as unknown as JsonlNode;
     const { container } = draw({ kind: 'line', key: 'l', node: other, line });
     expect(container.querySelector('[data-record-row]')).toHaveClass('items-start');
-    expect(container.querySelector('[data-boxed-icon]')).toBeNull();
+    expect(container.querySelector('[data-command-rail]')).toBeNull();
   });
 });

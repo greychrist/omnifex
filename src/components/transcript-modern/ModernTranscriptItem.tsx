@@ -171,7 +171,7 @@ export const ModernTranscriptItem = React.memo(function ModernTranscriptItem({
           copy={() => lineCopyText(item.line)}
           from={isYourSwitch(item.node) ? 'user' : 'assistant'}
         >
-          <RecordLine line={item.line} boxed={isYourSwitch(item.node)} />
+          <RecordLine line={item.line} rail={isYourSwitch(item.node)} />
         </RecordActions>
       );
   }
@@ -298,9 +298,9 @@ function CommandRow({ item, note }: { item: Extract<ModernItem, { kind: 'prompt'
     ? cliReviewLine(item.cliReview, item.text, style.accentColor)
     : item.command && slashCommandLine(item.command, style);
   return (
-    <div className="flex min-w-0 max-w-[80%] flex-col items-end">
+    <div className="flex w-full min-w-0 flex-col items-end">
       {note}
-      {line && <RecordLine boxed line={line} />}
+      {line && <RecordLine rail line={line} />}
     </div>
   );
 }
@@ -314,7 +314,7 @@ function RecordActions({ item, nodes, copy, from = 'assistant', children }: {
 }) {
   return (
     <Message from={from} data-record-row={item.kind}>
-      <div className={from === 'user' ? 'min-w-0 max-w-[80%]' : 'w-full min-w-0'}>{children}</div>
+      <div className="w-full min-w-0">{children}</div>
       <MessageActions from={from}>
         <Stamp node={item.node} />
         <CopyButton getText={copy} className="h-6 w-6" />

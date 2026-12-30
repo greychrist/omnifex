@@ -4,7 +4,6 @@ import { modelOwnColor, screenChartMode } from '@/lib/costChartPalette';
 import { IconRenderer } from '@/components/settings-panels/appearance/iconMap';
 import {
   Trace,
-  TraceBoxedIcon,
   TraceCollapsible,
   TraceCollapsibleContent,
   TraceCollapsibleTrigger,
@@ -26,17 +25,34 @@ function accentColor(accent: LineAccent | undefined): string | undefined {
   return modelOwnColor(accent.model, screenChartMode()) ?? undefined;
 }
 
-export function RecordLine({ line, boxed = false }: { line: ModernLine; boxed?: boolean }) {
+/** Marks something the user did; Claude's own lines have no rail. */
+function CommandRail({ color, children }: { color: string | undefined; children: React.ReactNode }) {
+  return (
+    <div
+      data-command-rail
+      className="flex w-full min-w-0 items-start gap-3"
+      style={color ? { '--command-accent': color } as React.CSSProperties : undefined}
+    >
+      <span data-lead-in aria-hidden="true" className="modern-lead-in mt-[14px] h-px min-w-0 flex-1" />
+      <div className="modern-command-rail min-w-0 max-w-[80%] py-[5px] pr-3.5">{children}</div>
+    </div>
+  );
+}
+
+export function RecordLine({ line, rail = false }: { line: ModernLine; rail?: boolean }) {
+  const content = <LineContent line={line} rail={rail} />;
+  return rail ? <CommandRail color={accentColor(line.accent)}>{content}</CommandRail> : content;
+}
+
+function LineContent({ line, rail }: { line: ModernLine; rail: boolean }) {
   const [open, setOpen] = React.useState(false);
   const color = accentColor(line.accent);
   const accent = color ? { color } : undefined;
   const head = (
     <TraceLine status={line.tone}>
-      {boxed
-        ? <TraceBoxedIcon color={color}><IconRenderer name={line.icon} className="size-3" /></TraceBoxedIcon>
-        : <TraceIcon style={accent}><IconRenderer name={line.icon} /></TraceIcon>}
-      <TraceTitle {...(boxed ? { className: 'text-foreground' } : { style: accent })}>{line.title}</TraceTitle>
-      {line.detail && <TraceDescription style={boxed && line.tintDetail ? accent : undefined} className="min-w-0 shrink truncate">{line.detail}</TraceDescription>}
+      <TraceIcon style={accent}><IconRenderer name={line.icon} className={rail ? 'size-3.5' : undefined} /></TraceIcon>
+      <TraceTitle {...(rail ? { className: 'font-medium text-foreground' } : { style: accent })}>{line.title}</TraceTitle>
+      {line.detail && <TraceDescription style={rail && line.tintDetail ? accent : undefined} className="min-w-0 shrink truncate">{line.detail}</TraceDescription>}
       {line.preview && !open && <TraceDescription className="min-w-0 shrink truncate">{line.preview}</TraceDescription>}
     </TraceLine>
   );

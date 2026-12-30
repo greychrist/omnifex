@@ -150,11 +150,10 @@ describe('Modern chain of thought — shadcn Trace steps', () => {
     expect(within(box).getByText('Skill: OmniFex Release')).toBeInTheDocument();
   });
 
-  it('draws step icons unboxed, brighter than the muted step titles', () => {
+  it('draws step icons without a border, brighter than the muted step titles', () => {
     open([thought, tool('Bash', { command: 'npm test' }, 'ok')]);
     document.querySelectorAll('[data-step-kind]').forEach((icon) => {
       expect(icon.className).toMatch(/text-foreground\/85/);
-      expect(icon).not.toHaveAttribute('data-boxed-icon');
       expect(icon).not.toHaveClass('border');
     });
     expect(document.querySelectorAll('[data-step-kind]').length).toBe(2);
