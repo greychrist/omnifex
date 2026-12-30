@@ -145,7 +145,7 @@ html {
   border-left-color: var(--color-border);
 }
 .modern-format .modern-command-rail {
-  border-right: 2px solid var(--command-accent, var(--color-border));
+  border-right: 1px solid var(--command-accent, var(--color-border));
 }
 .modern-format .modern-lead-in {
   background: linear-gradient(to right, transparent, color-mix(in oklab, var(--command-accent, var(--color-border)) 60%, transparent));

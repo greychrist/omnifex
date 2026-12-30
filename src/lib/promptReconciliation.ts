@@ -2,6 +2,7 @@
 // typed prompt, and file-vs-echo is invisible to stream-forward's deny-list. Unmatched records append (fail visible).
 
 import type { JsonlNode } from '@/types/jsonl';
+import { modelOfToken, slashModelResult } from './sessionDerivedState';
 
 type UserNode = Extract<JsonlNode, { kind: 'user' }>;
 
@@ -94,11 +95,21 @@ function timeOf(node: JsonlNode): number {
   return typeof at === 'string' ? Date.parse(at) : NaN;
 }
 
+/** The CLI records a picker's `set_model` as its own `/model`, but only with the next prompt; the live marker stands in until then. */
+function withoutRecordedModelMarker(messages: JsonlNode[], incoming: JsonlNode): JsonlNode[] {
+  const recorded = slashModelResult(incoming)?.model;
+  if (recorded === undefined) return messages;
+  return messages.filter(
+    (m) => !(m.kind === 'control-change' && m.control === 'model' && modelOfToken(m.value) === recorded),
+  );
+}
+
 /**
  * The answer reaches the JSONL before `result`, which drains the queue, so the next echo can be appended first. A
  * persisted record written before an echo's stamp goes above it; only records with a uuid move.
  */
-export function appendCliRecord(messages: JsonlNode[], incoming: JsonlNode): JsonlNode[] {
+export function appendCliRecord(existing: JsonlNode[], incoming: JsonlNode): JsonlNode[] {
+  const messages = withoutRecordedModelMarker(existing, incoming);
   const writtenAt = timeOf(incoming);
   if (uuidOf(incoming) !== null && !Number.isNaN(writtenAt)) {
     const idx = messages.findIndex(

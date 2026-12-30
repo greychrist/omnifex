@@ -91,6 +91,11 @@ export function lastAssistantModel(messages: JsonlNode[]): string | null {
   return null;
 }
 
+/** `alias (concrete-id)` names the concrete id; anything else names itself. */
+export function modelOfToken(token: string): string {
+  return /\(([^()]+)\)\s*$/.exec(token)?.[1].trim() || token.trim();
+}
+
 /**
  * The CLI's reply to a typed `/model`: "Set model to `fable (claude-fable-5-1)`" or "Kept model as `…`",
  * plus " and saved as your default for new sessions" when it rewrote settings.json.
@@ -100,10 +105,8 @@ export function slashModelResult(node: JsonlNode): { model: string; savedAsDefau
   if (text === null) return null;
   const m = /^\s*(?:Set model to|Kept model as) `([^`]+)`(.*)$/s.exec(text);
   if (!m) return null;
-  const token = m[1].trim();
-  const concrete = /\(([^()]+)\)\s*$/.exec(token)?.[1].trim();
   return {
-    model: concrete && concrete.length > 0 ? concrete : token,
+    model: modelOfToken(m[1]),
     savedAsDefault: m[2].includes('and saved as your default for new sessions'),
   };
 }

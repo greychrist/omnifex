@@ -17,7 +17,7 @@ export interface ChangeSessionModelDeps {
   onError(err: unknown): void;
 }
 
-/** Model changes never reach the JSONL, so the live marker is the only scrollback record. */
+/** The CLI's own record of the switch waits for the next prompt, so the live marker shows it until then. */
 export async function changeSessionModel(
   newModel: string,
   deps: ChangeSessionModelDeps,
