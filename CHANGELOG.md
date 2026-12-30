@@ -5,6 +5,17 @@ All notable changes to OmniFex (formerly GreyChrist) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.118] — 2026-12-30
+
+### Changed
+
+- The bar that closes your command, model, effort and permission rows is thinner, matching the line that leads into it.
+
+### Fixed
+
+- Closing a dialog no longer freezes the window for a second or more when another app is using macOS accessibility, as dictation tools and window managers do. The freeze grew with the number and length of the sessions you had open. Menus and selects had the same cause and are fixed too.
+- Switching models from the picker no longer shows the switch twice in the chat once you send your next message.
+
 ## [0.5.117] — 2026-12-30
 
 ### Changed
