@@ -5,6 +5,12 @@ All notable changes to OmniFex (formerly GreyChrist) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.120] — 2026-12-31
+
+### Fixed
+
+- The context line in the left gutter now drops at the "Compacted conversation" divider. It used to stay at the old size, often still red, until Claude's next reply.
+
 ## [0.5.119] — 2026-12-30
 
 ### Changed
