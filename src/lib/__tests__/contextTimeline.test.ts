@@ -49,13 +49,17 @@ const prompt = (): JsonlNode =>
     raw: { type: 'user', message: { role: 'user', content: 'hi' } },
   }) as unknown as JsonlNode;
 
-const compactBoundary = (): JsonlNode =>
+const compactBoundary = (postTokens?: number): JsonlNode =>
   ({
     kind: 'system',
     subtype: 'compact_boundary',
     sessionId: 's1',
     receivedAt: '2026-07-30T10:00:00Z',
-    raw: { type: 'system', subtype: 'compact_boundary' },
+    raw: {
+      type: 'system',
+      subtype: 'compact_boundary',
+      ...(postTokens === undefined ? {} : { compactMetadata: { trigger: 'manual', postTokens } }),
+    },
   }) as unknown as JsonlNode;
 
 describe('buildContextTimeline — sampling', () => {
@@ -204,6 +208,24 @@ describe('buildContextTimeline — compaction', () => {
       opts,
     );
     expect(t.get(later)).toMatchObject({ isReset: false, delta: 15_000 });
+  });
+});
+
+describe('buildContextTimeline — the line drops at the compaction, not at the next reply', () => {
+  it('reads the compacted size from the boundary on, before any reply', () => {
+    const before = assistant(337_000);
+    const boundary = compactBoundary(19_000);
+    const next = prompt();
+    const t = buildContextTimeline([before, boundary, next], opts);
+    expect(t.get(before)).toMatchObject({ level: 'critical', cutLevel: null });
+    expect(t.get(boundary)).toMatchObject({ tokens: 19_000, level: 'none', cutLevel: 'critical', isSample: false });
+    expect(t.get(next)).toMatchObject({ tokens: 19_000, level: 'none', cutLevel: null });
+  });
+
+  it('still measures the next reply against the last one before the compaction', () => {
+    const reply = assistant(40_000);
+    const t = buildContextTimeline([assistant(337_000), compactBoundary(19_000), prompt(), reply], opts);
+    expect(t.get(reply)).toMatchObject({ isReset: true, delta: null, prevTokens: 337_000, tokens: 40_000 });
   });
 });
 

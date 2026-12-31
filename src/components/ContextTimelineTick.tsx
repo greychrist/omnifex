@@ -41,7 +41,7 @@ export const ContextTimelineTick: React.FC<ContextTimelineTickProps> = ({
   // Keep the cell's width before the series starts; returning null jogs the opening rows sideways.
   if (!point) return <div data-timeline-gutter className={GUTTER} aria-hidden="true" />;
 
-  const { tokens, delta, prevTokens, isSample, isJump, isReset, fraction, level } = point;
+  const { tokens, delta, prevTokens, isSample, isJump, isReset, fraction, level, cutLevel } = point;
 
   // Reset rows measure across the compaction; `delta` is null there by design.
   const shownDelta = isReset && prevTokens !== null ? tokens - prevTokens : delta;
@@ -64,12 +64,17 @@ export const ContextTimelineTick: React.FC<ContextTimelineTickProps> = ({
       className={GUTTER}
       title={title}
     >
+      {cutLevel !== null && (
+        <div data-timeline-rail-cut className={cn("absolute left-[7px] w-px top-0 h-6", RAIL_BG[cutLevel])} />
+      )}
       <div
         data-timeline-rail
         className={cn(
           "absolute left-[7px] w-px",
+          // 24px is the center of CompactionLine's divider: DividerLine's `py-4` plus half its 16px text line.
+          cutLevel !== null ? "top-6" : "top-0",
           // `bottom-4` cancels the body column's `pb-4` so the last line ends flush with its card.
-          isLast ? "top-0 bottom-4 rounded-b-full" : "inset-y-0",
+          isLast ? "bottom-4 rounded-b-full" : "bottom-0",
           RAIL_BG[level],
         )}
       />

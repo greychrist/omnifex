@@ -18,6 +18,7 @@ const point = (over: Partial<ContextTimelinePoint> = {}): ContextTimelinePoint =
   isReset: false,
   fraction: 0.12,
   level: 'none',
+  cutLevel: null,
   ...over,
 });
 
@@ -100,14 +101,14 @@ describe('ContextTimelineTick — readout cannot overrun the next row', () => {
   it('runs edge to edge on an ordinary row', () => {
     const { container } = render(<ContextTimelineTick point={point()} />);
     const rail = container.querySelector('[data-timeline-rail]') as HTMLElement;
-    expect(rail.className).toMatch(/\binset-y-0\b/);
+    expect(rail.className).toMatch(/\btop-0 bottom-0\b/);
     expect(rail.className).not.toMatch(/\brounded-b/);
   });
 
   it('stops level with the last card and caps the line off', () => {
     const { container } = render(<ContextTimelineTick point={point()} isLast />);
     const rail = container.querySelector('[data-timeline-rail]') as HTMLElement;
-    expect(rail.className).not.toMatch(/\binset-y-0\b/);
+    expect(rail.className).not.toMatch(/\btop-0 bottom-0\b/);
     expect(rail.className).toMatch(/\bbottom-4\b/);
     expect(rail.className).toMatch(/\btop-0\b/);
     expect(rail.className).toMatch(/\brounded-b-full\b/);
@@ -221,6 +222,25 @@ describe('ContextTimelineTick — rail color tracks pressure', () => {
   });
 });
 
+describe('ContextTimelineTick — a compaction row', () => {
+  it('ends the old color at the divider and starts the new one there', () => {
+    const { container } = render(
+      <ContextTimelineTick point={point({ isSample: false, delta: null, level: 'warn', cutLevel: 'critical' })} />,
+    );
+    const above = container.querySelector('[data-timeline-rail-cut]') as HTMLElement;
+    const below = container.querySelector('[data-timeline-rail]') as HTMLElement;
+    expect(above.className).toMatch(/bg-red-600/);
+    expect(above.className).toMatch(/\btop-0\b/);
+    expect(below.className).toMatch(/bg-amber-500/);
+    expect(below.className).not.toMatch(/\b(inset-y-0|top-0)\b/);
+  });
+
+  it('draws one unbroken rail on every other row', () => {
+    const { container } = render(<ContextTimelineTick point={point({ level: 'critical' })} />);
+    expect(container.querySelector('[data-timeline-rail-cut]')).toBeNull();
+  });
+});
+
 describe('ContextTimelineTick — the rail reads as one line', () => {
   // At a whole-pixel left a 1px rail stays crisp; -translate-x-1/2 put it on
   // half pixels.
@@ -235,7 +255,7 @@ describe('ContextTimelineTick — the rail reads as one line', () => {
   it('spans the full height of its row', () => {
     const { container } = render(<ContextTimelineTick point={point()} />);
     const rail = container.querySelector('[data-timeline-rail]') as HTMLElement;
-    expect(rail.className).toMatch(/\binset-y-0\b/);
+    expect(rail.className).toMatch(/\btop-0 bottom-0\b/);
   });
 });
 

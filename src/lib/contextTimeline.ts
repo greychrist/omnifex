@@ -20,6 +20,8 @@ export interface ContextTimelinePoint {
   isReset: boolean;
   fraction: number;
   level: ContextPressureLevel;
+  /** Set only on a compaction row: the level above its divider, where `level` is the one below. */
+  cutLevel: ContextPressureLevel | null;
 }
 
 /** Keyed by node identity over the full array: the transcript renders a filtered subset, so indices misalign. */
@@ -46,6 +48,22 @@ export function buildContextTimeline(
   for (const node of messages) {
     if (node.kind === 'system' && node.subtype === 'compact_boundary') {
       pendingReset = true;
+      const postTokens = node.raw.compactMetadata?.postTokens;
+      if (typeof postTokens === 'number') {
+        points.set(node, {
+          tokens: postTokens,
+          delta: null,
+          prevTokens: null,
+          isSample: false,
+          isJump: false,
+          isReset: false,
+          fraction: windowFraction(postTokens, limit),
+          level: levelAt(postTokens),
+          cutLevel: lastReading === null ? null : levelAt(lastReading),
+        });
+        lastReading = postTokens;
+        continue;
+      }
     }
 
     const reading = turnContextTotal(node);
@@ -62,6 +80,7 @@ export function buildContextTimeline(
           isReset: false,
           fraction: windowFraction(lastReading, limit),
           level: levelAt(lastReading),
+          cutLevel: null,
         });
       }
       continue;
@@ -83,6 +102,7 @@ export function buildContextTimeline(
       isReset,
       fraction: windowFraction(total, limit),
       level: levelAt(total),
+      cutLevel: null,
     });
   }
 
