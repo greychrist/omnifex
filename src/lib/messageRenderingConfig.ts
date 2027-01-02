@@ -1,4 +1,5 @@
 import { migrateV5 } from "./renderingConfigMigration";
+import { normalizeCommandName, VALUE_COLORED_COMMANDS, type CommandStyle } from "./commandStyles";
 import { isTypefaceId, type Typeface } from "./typefaceCatalog";
 
 // Own key: dev and the installed app share one DB, and a pre-v6 app resets anything non-v5 under the v5 key.
@@ -153,6 +154,15 @@ export const ALLOWED_ICONS = [
   "ListTodo",
   "Wrench",
   "Workflow",
+  "Activity",
+  "HeartPulse",
+  "Stethoscope",
+  "Gauge",
+  "Laptop",
+  "HardDrive",
+  "Trash2",
+  "Bug",
+  "Calendar",
   "ℹ",
   "✗",
   "⚠",
@@ -429,6 +439,7 @@ export const MODERN_ANSWER_SIZES = [12, 13, 14, 15, 16, 18] as const;
 export interface ModernStyle {
   stepIcons: Record<ModernStepKind, IconName>;
   stepColors: Record<ModernStepKind, string | null>;
+  commands: CommandStyle[];
   timelineOpen: TimelineOpen;
   showThoughts: boolean;
   font: ModernFont;
@@ -481,6 +492,7 @@ export const DEFAULT_MODERN: ModernStyle = {
     tool: "Wrench",
   },
   stepColors: Object.fromEntries(MODERN_STEP_KINDS.map((k) => [k, null])) as Record<ModernStepKind, string | null>,
+  commands: [],
   timelineOpen: "while-running",
   showThoughts: true,
   font: "geist",
@@ -535,6 +547,21 @@ function percentOf(v: unknown, base: number): number {
   return Math.min(v, MODERN_PERCENT_MAX);
 }
 
+function commandStylesOf(saved: readonly unknown[]): CommandStyle[] {
+  const out = new Map<string, CommandStyle>();
+  for (const entry of saved) {
+    if (!isRecord(entry) || typeof entry.name !== "string") continue;
+    const name = normalizeCommandName(entry.name);
+    if (!name || out.has(name) || VALUE_COLORED_COMMANDS.includes(name)) continue;
+    out.set(name, {
+      name,
+      ...((ALLOWED_ICONS as readonly unknown[]).includes(entry.icon) ? { icon: entry.icon as IconName } : {}),
+      ...(isHexColor(entry.color) ? { color: entry.color } : {}),
+    });
+  }
+  return [...out.values()];
+}
+
 function mergeModern(saved: Record<string, unknown>, base: ModernStyle): ModernStyle {
   const stepIcons = { ...base.stepIcons };
   if (isRecord(saved.stepIcons)) {
@@ -553,6 +580,7 @@ function mergeModern(saved: Record<string, unknown>, base: ModernStyle): ModernS
   return {
     stepIcons,
     stepColors,
+    commands: Array.isArray(saved.commands) ? commandStylesOf(saved.commands) : base.commands,
     timelineOpen: TIMELINE_OPEN.includes(saved.timelineOpen as TimelineOpen)
       ? (saved.timelineOpen as TimelineOpen)
       : base.timelineOpen,
@@ -611,7 +639,7 @@ export function createDefaultConfig(): MessageRenderingConfig {
     tabIndicators: structuredClone(DEFAULT_TAB_INDICATORS),
     tabs: { ...DEFAULT_TAB_STRIP },
     terminal: { ...DEFAULT_TERMINAL },
-    modern: { ...DEFAULT_MODERN, stepIcons: { ...DEFAULT_MODERN.stepIcons }, stepColors: { ...DEFAULT_MODERN.stepColors } },
+    modern: { ...DEFAULT_MODERN, stepIcons: { ...DEFAULT_MODERN.stepIcons }, stepColors: { ...DEFAULT_MODERN.stepColors }, commands: [] },
   };
 }
 

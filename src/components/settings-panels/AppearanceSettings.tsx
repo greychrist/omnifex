@@ -25,6 +25,7 @@ import { TextEditor } from "./appearance/TextEditor";
 import { StepEditor } from "./appearance/StepEditor";
 import { MODERN_ITEM_KINDS } from "@/lib/renderingConfigMigration";
 import { ModernEditor, ModernSample } from "./appearance/ModernEditor";
+import { CommandStylesEditor } from "./appearance/CommandStylesEditor";
 import { CardShapeEditor } from "./appearance/CardShapeEditor";
 import { ModernTurnPreview } from "./appearance/ModernTurnPreview";
 import type { SettingsPanelProps } from "./types";
@@ -400,6 +401,12 @@ export const AppearanceSettings: React.FC<AppearanceSettingsProps> = ({ setToast
               </SettingsCard>
             </div>
           </div>
+
+          <CommandStylesEditor
+            commands={config.modern.commands}
+            base={resolveKind(config, "user.command")}
+            onChange={(commands) => { setModern({ ...config.modern, commands }); }}
+          />
 
           <SettingsCard
             title="Steps, messages and text"

@@ -60,6 +60,13 @@ function openStep(label: string) {
 }
 
 describe('AppearanceSettings — Modern', () => {
+  it('saves a command added to the Commands card', async () => {
+    await openModern();
+    fireEvent.change(screen.getByLabelText('New command'), { target: { value: '/mac-health' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await waitFor(() => { expect(savedModern().at(-1)?.commands).toEqual([{ name: 'mac-health' }]); });
+  });
+
   it('opens the Modern settings on Messages, and has no Terminal tab', async () => {
     await openModern();
     expect(screen.getByRole('tab', { name: 'Messages' })).toHaveAttribute('aria-selected', 'true');

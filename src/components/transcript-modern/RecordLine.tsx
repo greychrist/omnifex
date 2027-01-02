@@ -19,7 +19,7 @@ function Body({ line }: { line: ModernLine }) {
     : <p className="whitespace-pre-wrap break-words">{line.body}</p>;
 }
 
-function accentColor(accent: LineAccent | undefined): string | undefined {
+export function accentColor(accent: LineAccent | undefined): string | undefined {
   if (!accent) return undefined;
   if (accent.kind === 'css') return accent.color;
   return modelOwnColor(accent.model, screenChartMode()) ?? undefined;

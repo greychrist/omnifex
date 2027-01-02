@@ -105,6 +105,15 @@ import {
   ListTodo,
   Wrench,
   Workflow,
+  Activity,
+  HeartPulse,
+  Stethoscope,
+  Gauge,
+  Laptop,
+  HardDrive,
+  Trash2,
+  Bug,
+  Calendar,
 } from "lucide-react";
 import type { IconName } from "@/lib/messageRenderingConfig";
 
@@ -214,6 +223,15 @@ const LUCIDE_MAP: Record<string, React.ComponentType<{ className?: string }>> = 
   ListTodo,
   Wrench,
   Workflow,
+  Activity,
+  HeartPulse,
+  Stethoscope,
+  Gauge,
+  Laptop,
+  HardDrive,
+  Trash2,
+  Bug,
+  Calendar,
 };
 
 export const IconRenderer: React.FC<{ name: IconName; className?: string }> = ({

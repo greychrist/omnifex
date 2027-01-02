@@ -5,6 +5,7 @@ import { bookkeepingText, progressText, rateLimitText, streamEnvelopeText, syste
 import { summariseContextAttachment } from './contextLedger';
 import { isTaskLifecycleMarker } from './subagentEvents';
 import { commandEnvelopeKind, localCommandOutput, type SlashCommand } from './commandEnvelope';
+import { commandStyleFor, type CommandStyle } from './commandStyles';
 import type { CliReviewRange } from './cliReviewPrompt';
 import { EFFORT_OPTIONS, PERMISSION_OPTIONS } from './sessionDefaultOptions';
 import { EFFORT_LEVELS, PERMISSION_MODES } from '@/components/ControlBar';
@@ -68,7 +69,7 @@ function withText(base: Omit<ModernLine, 'detail' | 'body' | 'fold'>, text: stri
   return { ...base, body: t, fold: true };
 }
 
-const COMMAND_ICONS: Record<string, IconName> = {
+export const COMMAND_ICONS: Readonly<Record<string, IconName>> = {
   compact: 'Scissors',
   autocompact: 'Scissors',
   recap: 'History',
@@ -90,12 +91,17 @@ function switchAccent(name: string, args: string | undefined): LineAccent | unde
 
 const PREVIEW_MAX = 60;
 
-export function slashCommandLine(command: SlashCommand, style: { icon: IconName; accentColor: string }): ModernLine {
+export function slashCommandLine(
+  command: SlashCommand,
+  style: { icon: IconName; accentColor: string },
+  chosen: readonly CommandStyle[] = [],
+): ModernLine {
   const name = command.name.replace(/^\//, '');
+  const own = commandStyleFor(name, chosen);
   const line = withAccent(withText({
-    icon: COMMAND_ICONS[name] ?? style.icon,
+    icon: own?.icon ?? COMMAND_ICONS[name] ?? style.icon,
     title: humanize(name.slice(name.lastIndexOf(':') + 1)),
-    accent: { kind: 'css', color: style.accentColor },
+    accent: { kind: 'css', color: own?.color ?? style.accentColor },
   }, command.args ?? ''), switchAccent(name, command.args));
   return line.body ? { ...line, preview: `${line.body.split('\n', 1)[0].slice(0, PREVIEW_MAX).replace(/[.\s]+$/, '')}…` } : line;
 }

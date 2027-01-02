@@ -11,6 +11,8 @@ vi.mock('@/hooks', () => ({
 }));
 
 import { ModernTranscriptItem, type ModernRowContext } from '@/components/transcript-modern/ModernTranscriptItem';
+import { MessageRenderingPreviewProvider } from '@/contexts/MessageRenderingContext';
+import { createDefaultConfig } from '@/lib/messageRenderingConfig';
 
 afterEach(() => { cleanup(); });
 
@@ -50,6 +52,18 @@ describe('Modern command line', () => {
     const plain = iconColor(draw(command('/recap')).container);
     cleanup();
     expect(iconColor(draw(command('/model')).container)).toBe(plain);
+  });
+
+  it('draws the icon and color chosen for a command in Settings', () => {
+    const config = createDefaultConfig();
+    config.modern.commands = [{ name: 'mac-health', icon: 'HeartPulse', color: '#22c55e' }];
+    const { container } = render(
+      <MessageRenderingPreviewProvider config={config}>
+        <ModernTranscriptItem item={command('/mac-health')} live={false} ctx={{ tabId: 't' }} />
+      </MessageRenderingPreviewProvider>,
+    );
+    expect(container.querySelector('[data-command-rail] svg.lucide-heart-pulse')).not.toBeNull();
+    expect(iconColor(container)).toBe('rgb(34, 197, 94)');
   });
 
   it('draws the lead-in line and the bar in the icon color', () => {

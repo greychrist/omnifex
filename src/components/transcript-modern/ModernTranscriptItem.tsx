@@ -296,7 +296,7 @@ function CommandRow({ item, note }: { item: Extract<ModernItem, { kind: 'prompt'
   const style = resolveKind(config, 'user.command');
   const line = item.cliReview
     ? cliReviewLine(item.cliReview, item.text, style.accentColor)
-    : item.command && slashCommandLine(item.command, style);
+    : item.command && slashCommandLine(item.command, style, config.modern.commands);
   return (
     <div className="flex w-full min-w-0 flex-col items-end">
       {note}
