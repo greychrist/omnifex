@@ -5,6 +5,26 @@ All notable changes to OmniFex (formerly GreyChrist) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.122] — 2027-01-02
+
+### Added
+
+- Two screenshot buttons beside the chat input, for when a remote desktop app doesn't pass the macOS shortcuts through. One copies a selection to the clipboard, like ⌃⇧⌘4. The other saves it and shows the thumbnail you click to mark it up, like ⇧⌘4. macOS asks for Screen Recording permission the first time.
+
+### Changed
+
+- The daemon listens on this Mac only. It used to answer on your Tailscale address as well, with no login. The `host` setting in `~/.omnifex/server.json` is gone, and a value left there is ignored.
+
+### Fixed
+
+- Security: a website open in a browser on this Mac could connect to the daemon, run commands through it and read your project list. The daemon now refuses every page but OmniFex's own.
+- The tab strip's right arrow goes away as soon as you reach the last tab. It could take a second click, or stay up after you switched to the last tab.
+- Typing `/` or `@` in a prompt and then deleting it closes the list, so Enter sends your message again instead of doing nothing.
+
+### Removed
+
+- The iPad and browser client: the Home Screen app, push notifications, and the touch layout. To follow a session from another device, turn on Remote Control in the session's status bar.
+
 ## [0.5.121] — 2027-01-02
 
 ### Added
