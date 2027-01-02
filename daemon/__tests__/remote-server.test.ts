@@ -103,6 +103,7 @@ describe('remote server', () => {
       host: '127.0.0.1',
       port: 0,
       daemonVersion: '0.0.0-test',
+      trustedOrigins: ['http://dev.test:5173'],
       capabilities: { rpcInvoke: true },
       webRoot,
       heartbeatMs: 0,
@@ -123,15 +124,37 @@ describe('remote server', () => {
     rmSync(webRoot, { recursive: true, force: true });
   });
 
-  it('refuses a socket from a sandboxed frame, whose origin is null, and no other', async () => {
-    const attempt = (origin?: string) => new Promise<string>((resolve) => {
-      const ws = new WebSocket(url, origin === undefined ? {} : { origin });
+  // Browsers let any website dial loopback, and the daemon has no login.
+  it('takes a socket only from its own page, the trusted origins and non-browsers', async () => {
+    const attempt = (headers: Record<string, string>) => new Promise<string>((resolve) => {
+      const ws = new WebSocket(url, { headers });
       ws.once('open', () => { ws.close(); resolve('open'); });
       ws.once('error', () => { resolve('refused'); });
     });
-    await expect(attempt('null')).resolves.toBe('refused');
-    await expect(attempt(base)).resolves.toBe('open');
-    await expect(attempt()).resolves.toBe('open');
+    const { port } = new URL(base);
+    for (const origin of [base, `http://localhost:${port}`, 'http://dev.test:5173']) {
+      expect([origin, await attempt({ Origin: origin })]).toEqual([origin, 'open']);
+    }
+    expect(await attempt({})).toBe('open');
+    for (const origin of ['null', 'https://evil.example', 'http://localhost:3000', `https://127.0.0.1:${port}`, `http://127.0.0.1.evil.example:${port}`]) {
+      expect([origin, await attempt({ Origin: origin })]).toEqual([origin, 'refused']);
+    }
+    // DNS rebinding: a name that resolves here, where the page's own origin and host agree.
+    expect(await attempt({ Origin: `http://evil.example:${port}`, Host: `evil.example:${port}` })).toBe('refused');
+    expect(await attempt({ Host: `evil.example:${port}` })).toBe('refused');
+  });
+
+  it('answers http only under a loopback name, and lets only trusted origins read it', async () => {
+    const get = (headers: Record<string, string>) => new Promise<{ status?: number; cors?: string }>((res, rej) => {
+      httpGet(`${base}/api/projects`, { headers }, (r) => {
+        r.resume();
+        res({ status: r.statusCode, cors: r.headers['access-control-allow-origin'] });
+      }).on('error', rej);
+    });
+    expect(await get({})).toEqual({ status: 200, cors: undefined });
+    expect(await get({ Origin: 'http://dev.test:5173' })).toEqual({ status: 200, cors: 'http://dev.test:5173' });
+    expect(await get({ Origin: 'https://evil.example' })).toEqual({ status: 200, cors: undefined });
+    expect((await get({ Host: 'evil.example' })).status).toBe(403);
   });
 
   // A peer that never answers the close frame would hold close() for ws's 30s

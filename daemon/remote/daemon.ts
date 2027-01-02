@@ -6,7 +6,7 @@ import path from 'node:path';
 import type { Services } from '../ipc/handlers';
 
 import { startPeriodicWork } from '../periodic-work';
-import { isDevDaemon, periodicWorkGate } from './dev-instance';
+import { DEV_PAGE_ORIGIN, isDevDaemon, periodicWorkGate } from './dev-instance';
 import { progressingTurns } from './idle-watch';
 import { createLoggingOptions } from '../logging-options';
 import { createSessionCloseWork } from '../session-close-work';
@@ -247,6 +247,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
   const server = createRemoteServer({
     host: config.host,
     port: config.port,
+    trustedOrigins: isDevDaemon(process.env) ? [DEV_PAGE_ORIGIN] : [],
     daemonVersion: opts.version,
     capabilities: { rpcInvoke: true, attachments: 'base64', web: webRoot !== null },
     webRoot,

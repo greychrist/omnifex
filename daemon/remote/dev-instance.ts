@@ -6,6 +6,8 @@ export type Env = Record<string, string | undefined>;
 
 export const DEV_STATE_DIR_NAME = '.omnifex-dev';
 export const DEV_PORT = 47701;
+/** Where `npm start` serves the page (`vite.web.config.ts`, `scripts/dev.ts`). */
+export const DEV_PAGE_ORIGIN = 'http://localhost:5173';
 export const DEV_DAEMON_ENV = 'OMNIFEX_DEV_DAEMON';
 
 /**

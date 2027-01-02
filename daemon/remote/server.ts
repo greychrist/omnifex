@@ -1,4 +1,4 @@
-// No authentication: listening on loopback only is the boundary.
+// No authentication: the boundary is loopback only, plus the origin check that keeps websites out.
 import { randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { createReadStream, existsSync, statSync } from 'node:fs';
@@ -33,6 +33,8 @@ export interface RemoteServerLogger {
 export interface RemoteServerDeps {
   host: string;
   port: number;
+  /** Pages besides the daemon's own that may connect. */
+  trustedOrigins?: readonly string[];
   daemonVersion: string;
   capabilities?: Record<string, unknown>;
   webRoot?: string | null;
@@ -81,8 +83,7 @@ interface Connection extends ClientContext {
   closeListeners: (() => void)[];
 }
 
-/** A sandboxed frame's origin is always `null`; the daemon has no login, so this refusal is a wall of its own beside the frame's CSP. */
-const refusesSandboxedFrames = ({ origin }: { origin: string }): boolean => origin !== 'null';
+const LOOPBACK_NAMES = ['127.0.0.1', 'localhost'];
 
 const CLOSE_GRACE_MS = 1_000;
 
@@ -101,6 +102,18 @@ export function createRemoteServer(deps: RemoteServerDeps): RemoteServer {
   let wss: WebSocketServer | null = null;
   let heartbeat: NodeJS.Timeout | null = null;
   let address: { host: string; port: number } | null = null;
+
+  // Browsers let any website dial loopback and the daemon has no login, so the page's origin is the only check.
+  // No origin means no browser sent it. A shown page's sandboxed frame sends `null`, which is never trusted.
+  function trustsOrigin(origin: string | undefined): boolean {
+    if (!origin) return true;
+    return LOOPBACK_NAMES.some((name) => origin === `http://${name}:${address?.port}`) || (deps.trustedOrigins ?? []).includes(origin);
+  }
+
+  /** DNS rebinding: a hostile name can resolve to loopback, and then its requests look same-origin. */
+  function namesLoopback(req: IncomingMessage): boolean {
+    return LOOPBACK_NAMES.includes((req.headers.host ?? '').replace(/:\d+$/, ''));
+  }
 
   function send(conn: Connection, message: ServerMessage): void {
     if (conn.socket.readyState !== conn.socket.OPEN) return;
@@ -258,7 +271,6 @@ export function createRemoteServer(deps: RemoteServerDeps): RemoteServer {
       'content-type': 'application/json; charset=utf-8',
       'content-length': Buffer.byteLength(text),
       'cache-control': 'no-store',
-      'access-control-allow-origin': '*',
     });
     res.end(text);
   }
@@ -303,6 +315,13 @@ export function createRemoteServer(deps: RemoteServerDeps): RemoteServer {
   }
 
   function onRequest(req: IncomingMessage, res: ServerResponse): void {
+    if (!namesLoopback(req)) {
+      json(res, 403, { error: 'forbidden' });
+      return;
+    }
+    const { origin } = req.headers;
+    res.setHeader('vary', 'origin');
+    if (origin && trustsOrigin(origin)) res.setHeader('access-control-allow-origin', origin);
     const url = new URL(req.url ?? '/', 'http://localhost');
 
     if (req.method !== 'GET' && req.method !== 'HEAD') {
@@ -357,7 +376,7 @@ export function createRemoteServer(deps: RemoteServerDeps): RemoteServer {
       return new Promise((resolvePromise, reject) => {
         const srv = createServer(onRequest);
         http = srv;
-        wss = new WebSocketServer({ server: srv, path: '/ws', verifyClient: refusesSandboxedFrames });
+        wss = new WebSocketServer({ server: srv, path: '/ws', verifyClient: ({ origin, req }: { origin: string; req: IncomingMessage }) => namesLoopback(req) && trustsOrigin(origin) });
         wss.on('connection', onSocket);
         if (heartbeatMs > 0) {
           heartbeat = setInterval(() => {
