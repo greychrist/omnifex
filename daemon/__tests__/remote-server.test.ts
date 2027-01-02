@@ -123,6 +123,17 @@ describe('remote server', () => {
     rmSync(webRoot, { recursive: true, force: true });
   });
 
+  it('refuses a socket from a sandboxed frame, whose origin is null, and no other', async () => {
+    const attempt = (origin?: string) => new Promise<string>((resolve) => {
+      const ws = new WebSocket(url, origin === undefined ? {} : { origin });
+      ws.once('open', () => { ws.close(); resolve('open'); });
+      ws.once('error', () => { resolve('refused'); });
+    });
+    await expect(attempt('null')).resolves.toBe('refused');
+    await expect(attempt(base)).resolves.toBe('open');
+    await expect(attempt()).resolves.toBe('open');
+  });
+
   // A peer that never answers the close frame would hold close() for ws's 30s
   // close timeout.
   it('closes promptly even when a client never answers the close', async () => {

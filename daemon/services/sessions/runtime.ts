@@ -349,6 +349,7 @@ export function restartQuery(
     permissionMode: handle.startParams.permissionMode,
     sessionId: handle.sessionId,
     resume,
+    mcpConfigPath: handle.startParams.mcpConfigPath,
   }).then(() => {
     setStatus(handle, { sessionStatus: 'started' }, tabId, deps.sendToRenderer);
     if (deps.cliUsageSink) beginCliProcess(handle, deps.cliUsageSink);

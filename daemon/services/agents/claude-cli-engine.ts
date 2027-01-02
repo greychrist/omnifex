@@ -79,6 +79,8 @@ function buildArgs(p: AgentStartParams): string[] {
   if (p.allowedTools && p.allowedTools.length > 0) {
     args.push('--allowed-tools', p.allowedTools.join(','));
   }
+  // Never with `--strict-mcp-config`: it would suppress the user's other MCP servers.
+  if (p.mcpConfigPath) args.push('--mcp-config', p.mcpConfigPath);
   return args;
 }
 

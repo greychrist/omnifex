@@ -91,6 +91,9 @@ interface Connection extends ClientContext {
   closeListeners: (() => void)[];
 }
 
+/** A sandboxed frame's origin is always `null`; the daemon has no login, so this refusal is a wall of its own beside the frame's CSP. */
+const refusesSandboxedFrames = ({ origin }: { origin: string }): boolean => origin !== 'null';
+
 const CLOSE_GRACE_MS = 1_000;
 
 export function createRemoteServer(deps: RemoteServerDeps): RemoteServer {
@@ -385,7 +388,7 @@ export function createRemoteServer(deps: RemoteServerDeps): RemoteServer {
 
   async function listenOn(host: string, port: number): Promise<boolean> {
     const extraHttp = createServer(onRequest);
-    const extraWss = new WebSocketServer({ server: extraHttp, path: '/ws' });
+    const extraWss = new WebSocketServer({ server: extraHttp, path: '/ws', verifyClient: refusesSandboxedFrames });
     extraWss.on('connection', onSocket);
     // `ws` re-emits the http server's errors; the bind failure is logged below.
     extraWss.on('error', () => {});
@@ -453,7 +456,7 @@ export function createRemoteServer(deps: RemoteServerDeps): RemoteServer {
       return new Promise((resolvePromise, reject) => {
         const srv = createServer(onRequest);
         http = srv;
-        wss = new WebSocketServer({ server: srv, path: '/ws' });
+        wss = new WebSocketServer({ server: srv, path: '/ws', verifyClient: refusesSandboxedFrames });
         wss.on('connection', onSocket);
         if (heartbeatMs > 0) {
           heartbeat = setInterval(() => {

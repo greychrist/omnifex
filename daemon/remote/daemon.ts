@@ -123,6 +123,8 @@ import { createRemoteHandlers, type RpcHandler } from './handlers';
 import { createRemoteServer, type RemoteServerLogger } from './server';
 import { resolveWebRoot } from './webroot';
 import { createPushService, pushPayloadFor } from './push';
+import { createPagesService } from '../services/pages/service';
+import { createPagesLink } from '../services/pages/link';
 
 interface AccountWire {
   id: number;
@@ -452,6 +454,28 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
     },
   });
 
+  const pagesService = createPagesService({
+    file: path.join(config.stateDir, 'pages.json'),
+    accountOf: (configDir) => {
+      const account = accountsService.getAccountByConfigDir(configDir);
+      return account ? { name: account.name, color: account.color, icon: account.icon } : null;
+    },
+    sessionOf: (id) => {
+      const projectPath = sessionLog.meta(id)?.projectPath;
+      // After /clear the CLI's own id differs from the one the session was started under.
+      return projectPath ? { id: sessionsService.getHealth(id).sessionId ?? id, projectPath } : null;
+    },
+    clients: () => server.clients,
+    warn: (message, meta) => { log.warn(message, meta); },
+  });
+  const pagesLink = createPagesLink({
+    stateDir: config.stateDir,
+    execPath: process.execPath,
+    serverScript: path.join(__dirname, 'pages-mcp.js'),
+    show: (request) => pagesService.show(request),
+    warn: (message, meta) => { log.warn(message, meta); },
+  });
+
   const sessionsService = createSessionsService(
     sendToRenderer,
     loggingService,
@@ -506,6 +530,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
       sessionDefaults: (configDir) => accountsService.getAccountByConfigDir(configDir)?.session_defaults,
       title: transcriptTitleReader(),
     }),
+    (sessionId, configDir) => pagesLink.spawnConfig(sessionId, configDir),
   );
   sessionsRef = sessionsService;
 
@@ -902,6 +927,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
     },
     commands: { listSupported: (configDir) => commandsCatalogService.getCatalog(configDir) },
     cloudSessions: cloudSessionsService,
+    pages: pagesService,
     gitWatcher: {
       listWorktrees: (projectPath) => listWorktrees(projectPath),
       startSession: (projectPath, holder) => sessionGitWatcher.start(projectPath, holder),
@@ -956,6 +982,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
   } satisfies Required<Services>) as Record<string, RpcHandler>;
 
   const handlers = createRemoteHandlers({
+    onPrompt: (sessionId, client) => { pagesService.noteSender(sessionId, client); },
     sessions: sessionsService,
     log: sessionLog,
     bridge,
@@ -998,6 +1025,8 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
   }
 
   const address = await server.listen();
+  // Only once the port is ours: until then an outgoing daemon may still own the socket file.
+  await pagesLink.listen();
   log.info('omnifex-server ready', { version: opts.version, ...address, stateDir: config.stateDir, userDataDir: config.userDataDir });
 
   if (config.hostIsFallback) {
@@ -1026,6 +1055,9 @@ export async function startDaemon(opts: DaemonOptions): Promise<RunningDaemon> {
       accountWatchers.disposeAll();
       for (const t of timers) clearInterval(t);
       for (const t of permissionTimers.values()) clearTimeout(t);
+      // Before the port is released, so a successor never has its socket file removed by this close.
+      pagesService.close();
+      await pagesLink.close();
       await server.close();
       try {
         sessionsService.stopAll();

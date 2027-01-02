@@ -12,6 +12,8 @@ export interface AgentStartParams {
   teleportSessionId?: string;
   allowedTools?: string[];
   effort?: string;
+  /** An extra `--mcp-config` file, merged with the account's own servers. */
+  mcpConfigPath?: string;
   claude?: Record<string, unknown>;
   codex?: Record<string, unknown>;
 }

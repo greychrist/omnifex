@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
+import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 
 const argv = process.argv.slice(2);
@@ -77,8 +78,31 @@ const REPLIES = {
   get_context_usage: () => ({ categories: [], totalTokens: settledTokens, maxTokens: 1_000_000, rawMaxTokens: 1_000_000, percentage: Math.round(settledTokens / 10_000), model }),
 };
 
+/** Calls the real show_page server the way the CLI does, over the --mcp-config this session was launched with. */
+async function showPage(file) {
+  const { mcpServers } = JSON.parse(fs.readFileSync(flag('--mcp-config'), 'utf8'));
+  const { command, args, env } = mcpServers['omnifex-pages'];
+  const server = spawn(command, args, { env: { ...process.env, ...env }, stdio: ['pipe', 'pipe', 'inherit'] });
+  const replies = readline.createInterface({ input: server.stdout });
+  const send = (m) => { server.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', ...m })}\n`); };
+  const title = /<title>([^<]+)/.exec(fs.readFileSync(file, 'utf8'))?.[1] ?? 'Page';
+  send({ id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'ui-check', version: '1' } } });
+  for await (const line of replies) {
+    const m = JSON.parse(line);
+    if (m.id === 1) {
+      send({ method: 'notifications/initialized' });
+      send({ id: 2, method: 'tools/call', params: { name: 'show_page', arguments: { path: file, title, icon: 'map' } } });
+    }
+    if (m.id === 2) {
+      if (m.error ?? m.result.isError) console.error(`show_page: ${JSON.stringify(m.error ?? m.result)}`);
+      break;
+    }
+  }
+  server.kill();
+}
+
 let sentInit = false;
-readline.createInterface({ input: process.stdin }).on('line', (line) => {
+readline.createInterface({ input: process.stdin }).on('line', async (line) => {
   const frame = JSON.parse(line);
   if (frame.type === 'control_request') {
     const reply = REPLIES[frame.request.subtype]?.(frame.request) ?? {};
@@ -105,6 +129,8 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
     out({ type: 'system', subtype: 'init', cwd, model, tools: [], mcp_servers: [], permissionMode: 'auto', slash_commands: [], uuid: randomUUID() });
   }
   record('user', frame.message);
+  const page = /^Show (.+\.html)$/.exec(frame.message.content?.[0]?.text ?? frame.message.content)?.[1];
+  if (page) await showPage(page);
   const usage = { input_tokens: 2, cache_read_input_tokens: turnTokens - 502, cache_creation_input_tokens: 0, output_tokens: 500 };
   const message = { id: `msg_${randomUUID()}`, type: 'message', role: 'assistant', model, content: [{ type: 'text', text: 'Stand-in reply from ui-check.' }], stop_reason: holdTurn ? null : 'end_turn', usage };
   const uuid = record('assistant', message);

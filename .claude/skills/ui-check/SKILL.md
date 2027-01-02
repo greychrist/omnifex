@@ -23,6 +23,10 @@ page loaded.
 - `--setting key=value`: an `app_settings` row. Repeatable.
 - `--click <css selector>` or `--click "text=Settings"` (a button's exact text): click,
   then a PNG. Repeatable, in order.
+- `--page <file.html>`: the stand-in calls the real `show_page` on a copy of it.
+  Chrome is a browser client, so the page's scripts are off, as on the iPad.
+- `--page-update <file.html>`: then replace it while its tab is behind another.
+- `--restart`: then restart the daemon and reload, with no session running.
 - `--repo`: make the demo project a git repo with one changed and one new file,
   for the branch bar and the diff tab. Add `--clean` to leave the tracked file
   unchanged, which a cloud pickup needs.

@@ -253,3 +253,17 @@ describe('TabPersistenceService — migrateFromOldFormat', () => {
     expect(localStorage.getItem('opcode_tabs')).toBe('[OLD]');
   });
 });
+
+describe('TabPersistenceService — page tabs', () => {
+  it('restores one tab per page with its account, and drops one with no page id', () => {
+    TabPersistenceService.saveTabs([
+      makeTab({ id: 'a', type: 'page', title: 'Lemonade sales', pageId: 'p1', icon: 'map', accountName: 'Home', hasUpdate: true, order: 0 }),
+      makeTab({ id: 'b', type: 'page', title: 'Bake sale', pageId: 'p2', order: 1 }),
+      makeTab({ id: 'c', type: 'page', title: 'Broken', order: 2 }),
+    ], 'b');
+    const { tabs, activeTabId } = TabPersistenceService.loadTabs();
+    expect(tabs.map((t) => t.pageId)).toEqual(['p1', 'p2']);
+    expect(tabs[0]).toMatchObject({ icon: 'map', accountName: 'Home', hasUpdate: true });
+    expect(activeTabId).toBe('b');
+  });
+});

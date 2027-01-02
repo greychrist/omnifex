@@ -37,6 +37,8 @@ export default defineConfig({
         'daemon/__tests__/**',
         // Thin stdio entry over the tested mcp-tools.ts.
         'daemon/brain-mcp.ts',
+        // Thin stdio entry over the tested link.ts.
+        'daemon/pages-mcp.ts',
       ],
       // Reported, not gated: hard thresholds tripped release builds on diffs that barely moved coverage.
     },

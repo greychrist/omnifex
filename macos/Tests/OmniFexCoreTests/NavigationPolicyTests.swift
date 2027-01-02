@@ -44,6 +44,21 @@ import Testing
     }
 }
 
+@Suite struct SubframePolicyTests {
+    let policy = NavigationPolicy(appOrigin: URL(string: "http://127.0.0.1:47700/"), devServer: URL(string: "http://localhost:5173/"))
+
+    @Test func aFrameShowsOnlyTheTextItWasGiven() {
+        for url in ["about:srcdoc", "about:srcdoc#totals", "about:blank", ""] { #expect(policy.allowsSubframe(url)) }
+    }
+
+    @Test func aFrameGoesNowhereElse() {
+        for url in [
+            "https://example.com/?secret", "http://127.0.0.1:47700/", "http://localhost:5173/", "data:text/html,x",
+            "blob:null/1", "file:///etc/hosts", "greychrist-file:///tmp/a.png", "about:srcdocs", "javascript:1",
+        ] { #expect(!policy.allowsSubframe(url)) }
+    }
+}
+
 @Suite struct BridgeAccessTests {
     let packaged = NavigationPolicy(appOrigin: URL(string: "http://100.64.0.1:47700/"), devServer: nil)
     let dev = NavigationPolicy(appOrigin: nil, devServer: URL(string: "http://localhost:5173/"))

@@ -34,7 +34,14 @@ public struct NavigationPolicy: Sendable {
         return scheme == "http" || scheme == "https" ? .external : .deny
     }
 
-    /// Main frame on the app's origin only: link previews put arbitrary URLs in iframes, and the bridge
+    /// A shown page's frame is given its text, never an address. One that navigates itself could carry the page's
+    /// contents away in the URL.
+    public func allowsSubframe(_ raw: String) -> Bool {
+        let document = raw.prefix { $0 != "#" }
+        return document.isEmpty || document == "about:blank" || document == "about:srcdoc"
+    }
+
+    /// Main frame on the app's origin only: shown pages are hostile iframes of this page, and the bridge
     /// reaches `updater:install`. `port` is `WKSecurityOrigin`'s, where 0 means the scheme's default.
     public func allowsBridge(isMainFrame: Bool, scheme: String, host: String, port: Int) -> Bool {
         guard isMainFrame else { return false }

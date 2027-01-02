@@ -7,6 +7,7 @@ import type { WatchHolder } from '../services/git-watcher';
 import { createBrainHandlers, type BrainMcpHandlerDeps } from './brain-handlers';
 import type { BrainService } from '../services/brain/registry';
 import { claimCliUpdateNotice } from '../services/cli-update-notice';
+import type { PagesService } from '../services/pages/service';
 import type { CloudSessionsService } from '../services/cloud-sessions';
 import type { CloudRepository } from '../../src/lib/cloudSessions';
 
@@ -201,6 +202,7 @@ export interface Services {
     listSupported(configDir: string): unknown;
   };
   cloudSessions?: CloudSessionsService;
+  pages?: Pick<PagesService, 'list' | 'get'>;
   gitWatcher?: {
     listWorktrees(projectPath: string): Promise<{ path: string; branch: string | null }[]>;
     startSession(projectPath: string, holder: WatchHolder | undefined): Promise<{
@@ -369,7 +371,7 @@ function costFilters(p: Record<string, unknown> | undefined): Record<string, unk
 }
 
 export function getHandlerMap(services: Services = {}): Record<string, HandlerFn> {
-  const { brain, brainMcp, accounts, claude, sessions, cost, modelPricing, usage, rateLimits, usageRunner, claudeBinary, mcp, slashCommands, sessionsSummary, logging, database, proxy, permissionsIO, models, commands, cloudSessions, gitWatcher, branchColors, projectRepos, repoAliases, gitBranches, gitDiff, lima, filesystem, oneShotTerminal, codexAuth, claudeAuth, codexSessionWalker, accountIdentity, allowRawSql } = services;
+  const { brain, brainMcp, accounts, claude, sessions, cost, modelPricing, usage, rateLimits, usageRunner, claudeBinary, mcp, slashCommands, sessionsSummary, logging, database, proxy, permissionsIO, models, commands, cloudSessions, pages, gitWatcher, branchColors, projectRepos, repoAliases, gitBranches, gitDiff, lima, filesystem, oneShotTerminal, codexAuth, claudeAuth, codexSessionWalker, accountIdentity, allowRawSql } = services;
 
   // A renderer-supplied configDir must belong to a known account, so a stale tab can't write into another account's config.
   const normalizeDir = (dir: string): string => dir.replace(/\/+$/, '');
@@ -596,6 +598,11 @@ export function getHandlerMap(services: Services = {}): Record<string, HandlerFn
     }),
     list_supported_commands: wrapWith((p: Record<string, unknown>) => commands?.listSupported((p?.configDir ?? p?.config_dir) as string) ?? []),
 
+    pages_list: wrap(() => pages?.list() ?? []),
+    pages_get: wrapWith((p: Record<string, unknown>) => {
+      if (typeof p?.id !== 'string') throw new Error('id is required');
+      return pages?.get(p.id) ?? null;
+    }),
     list_cloud_sessions: wrap(() => cloudSessions?.list() ?? []),
     find_cloud_session: wrapWith((p: Record<string, unknown>) => cloudSessions?.find((p?.ref as string | undefined) ?? '') ?? null),
     cloud_session_folders: wrapWith((p: Record<string, unknown>) => {

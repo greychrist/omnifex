@@ -12,6 +12,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, WKNav
     let sourceId: Int
     private let overlay = StatusOverlay()
     private var loaded = false
+    private var pagesContained = false
 
     init(services: AppServices) {
         self.services = services
@@ -56,6 +57,9 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, WKNav
     func start() {
         overlay.showStarting()
         Task {
+            if !pagesContained {
+                pagesContained = await PageContainment.install(on: webView.configuration.userContentController)
+            }
             let result = await services.daemon.ensure()
             switch result {
             case .success:
@@ -126,10 +130,12 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, WKNav
     private var policy: NavigationPolicy { services.navigationPolicy }
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void) {
-        // Only the main frame is guarded: subframes are link previews of other sites.
-        guard action.targetFrame?.isMainFrame ?? true, let url = action.request.url else {
-            return decisionHandler(.allow)
+        guard let url = action.request.url else { return decisionHandler(.allow) }
+        if let target = action.targetFrame, !target.isMainFrame {
+            return decisionHandler(policy.allowsSubframe(url.absoluteString) ? .allow : .cancel)
         }
+        // A frame may navigate neither the window nor, through a new one, the user's browser.
+        guard Self.fromMainFrame(action) else { return decisionHandler(.cancel) }
         switch policy.classify(url.absoluteString, isDownload: action.shouldPerformDownload) {
         case .allow: decisionHandler(.allow)
         case .download: decisionHandler(.download)
@@ -138,6 +144,11 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, WKNav
             decisionHandler(.cancel)
         case .deny: decisionHandler(.cancel)
         }
+    }
+
+    /// `sourceFrame` is declared non-optional, yet WebKit leaves it nil for some navigations and reading it then crashes.
+    private static func fromMainFrame(_ action: WKNavigationAction) -> Bool {
+        (action.value(forKey: "sourceFrame") as? WKFrameInfo)?.isMainFrame ?? true
     }
 
     func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
@@ -186,7 +197,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, WKNav
 
     /// `window.open` / `target=_blank`: never a second in-app browser.
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-        if let url = action.request.url, policy.classify(url.absoluteString) == .external {
+        if Self.fromMainFrame(action), let url = action.request.url, policy.classify(url.absoluteString) == .external {
             NSWorkspace.shared.open(url)
         }
         return nil

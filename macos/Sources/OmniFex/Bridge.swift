@@ -20,6 +20,7 @@ enum Bridge {
           set.add(callback);
           return () => { set.delete(callback); };
         },
+        get containsPages() { return window.__omnifexContainsPages === true; },
       });
       Object.defineProperty(window, '__omnifexNativeEmit', {
         value(channel, args) {
@@ -78,7 +79,7 @@ final class BridgeMessageHandler: NSObject, WKScriptMessageHandlerWithReply {
             replyHandler(nil, "Malformed native call")
             return
         }
-        // Main frame on the app's origin only: link previews put other sites in iframes of this page.
+        // Main frame on the app's origin only: shown pages are hostile iframes of this page.
         let origin = message.frameInfo.securityOrigin
         guard services.navigationPolicy.allowsBridge(
             isMainFrame: message.frameInfo.isMainFrame,

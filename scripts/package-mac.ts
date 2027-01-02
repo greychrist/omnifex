@@ -94,7 +94,7 @@ fs.copyFileSync(path.join(root, 'assets', 'greychrist_success.aiff'), path.join(
 
 // The daemon reads its version from here, and `ensure` compares it with the app's.
 fs.writeFileSync(path.join(L.appRoot, 'package.json'), `${JSON.stringify({ name: 'omnifex', version, private: true }, null, 2)}\n`);
-for (const f of ['omnifex-server.js', 'brain-mcp.js']) fs.copyFileSync(path.join(root, '.vite', 'build', f), path.join(L.build, f));
+for (const f of ['omnifex-server.js', 'brain-mcp.js', 'pages-mcp.js']) fs.copyFileSync(path.join(root, '.vite', 'build', f), path.join(L.build, f));
 
 for (const mod of NATIVE_MODULES) {
   const src = path.join(root, 'node_modules', mod);

@@ -80,3 +80,29 @@ describe('createPlatform().showNotification', () => {
     await expect(createPlatform(null).showNotification({ title: 'T', body: 'B', id: 'x:1' })).resolves.toBe(false);
   });
 });
+
+describe('createPlatform().containsPageScripts', () => {
+  it('is true only when the app says its native blocks are in place', () => {
+    const bridge = (containsPages?: boolean) => ({ invoke: async () => null, onEvent: () => () => {}, ...(containsPages === undefined ? {} : { containsPages }) });
+    expect(createPlatform(null).containsPageScripts).toBe(false);
+    expect(createPlatform(bridge()).containsPageScripts).toBe(false);
+    expect(createPlatform(bridge(false)).containsPageScripts).toBe(false);
+    expect(createPlatform(bridge(true)).containsPageScripts).toBe(true);
+  });
+});
+
+describe('createPlatform().openFileInBrowser', () => {
+  it('hands the app an encoded file address and the browser, or the default one', async () => {
+    const { bridge, invoke } = fakeBridge();
+    await createPlatform(bridge).openFileInBrowser('/tmp/50% off #1.html', 'com.example.browser');
+    await createPlatform(bridge).openFileInBrowser('/tmp/a.html', null);
+    expect(invoke.mock.calls).toEqual([
+      ['open_path', { path: 'file:///tmp/50%25%20off%20%231.html', browser: 'com.example.browser' }],
+      ['open_path', { path: 'file:///tmp/a.html', browser: 'default' }],
+    ]);
+  });
+
+  it('is not for a web client', async () => {
+    await expect(createPlatform(null).openFileInBrowser('/tmp/a.html', null)).rejects.toThrow(/not available/);
+  });
+});

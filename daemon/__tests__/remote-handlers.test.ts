@@ -78,10 +78,12 @@ describe('remote handlers', () => {
   let fake: ReturnType<typeof fakeSessions>;
   const sendRef = { current: (() => {}) as (channel: string, ...args: unknown[]) => void };
   let ids: string[];
+  const onPrompt = vi.fn();
   let resolveAccount: (p: string) => { accountId: number; configDir: string } | null;
   let viewers: Map<string, ClientContext[]>;
 
   beforeEach(() => {
+    onPrompt.mockClear();
     root = mkdtempSync(join(tmpdir(), 'omnifex-handlers-'));
     repo = join(root, 'repo');
     mkdirSync(repo);
@@ -100,6 +102,7 @@ describe('remote handlers', () => {
       bridge,
       projects,
       viewers: (id) => viewers.get(id) ?? [],
+      onPrompt,
       rpc: {
         handlers: {
           list_accounts: async (event: unknown, params?: Record<string, unknown>) => { rpcSeen.push({ event, params }); return [{ id: 1 }]; },
@@ -170,6 +173,14 @@ describe('remote handlers', () => {
       { type: 'text', text: 'see' },
       { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'AAA=' } },
     ]);
+  });
+
+  it('reports which client sent a prompt', async () => {
+    const project = await addProject();
+    await h['session.create']({ projectId: project.projectId }, fakeCtx().ctx);
+    const { ctx } = fakeCtx();
+    void h['turn.send']({ sessionId: 'sid-1', content: 'hi' }, ctx);
+    expect(onPrompt.mock.calls).toEqual([['sid-1', ctx]]);
   });
 
   it('kill announces the end of the session itself — stopped state and a complete event', async () => {

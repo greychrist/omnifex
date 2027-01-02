@@ -1,3 +1,4 @@
+import type { PageContent, PageInfo } from '@/lib/pages/types';
 import { apiCall } from './apiAdapter';
 import { platform } from './platform';
 import type { ModInspection } from "./mods";
@@ -2159,6 +2160,14 @@ export const api = {
   async getGitDefaultBase(projectPath: string): Promise<string | null> {
     const result = await apiCall<string | null>("git_default_base", { projectPath });
     return result ?? null;
+  },
+
+  async pagesList(): Promise<PageInfo[]> {
+    return (await apiCall<PageInfo[] | null>("pages_list")) ?? [];
+  },
+
+  async pagesGet(id: string): Promise<PageContent | null> {
+    return (await apiCall<PageContent | null>("pages_get", { id })) ?? null;
   },
 
   async limaCheckInstalled(): Promise<{ installed: boolean }> {

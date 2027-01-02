@@ -2,7 +2,7 @@
 import React from 'react';
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, act } from '@testing-library/react';
-import { Folder, GitPullRequest, List, MessageSquare, DollarSign } from 'lucide-react';
+import { FileText, Folder, GitPullRequest, List, MessageSquare, DollarSign } from 'lucide-react';
 import { getTabIcon, TabManager, TAB_REVEAL_MARGIN_PX } from '../TabManager';
 import type { Tab } from '@/contexts/TabContext';
 import type { JsonlNode } from '@/types/jsonl';
@@ -195,6 +195,34 @@ describe('tab hover shows the session name', () => {
     installState({ tabs: [makeTab({ id: 't1', type: 'chat', title: 'omnifex' })] });
     const { container } = render(<TabManager />);
     expect(hoverTextFor('t1', container)).toBeNull();
+  });
+});
+
+describe('a page tab', () => {
+  const pageTab = (over: Partial<Tab>) => makeTab({ id: 'p', type: 'page', title: 'Lemonade sales', pageId: 'x', ...over });
+  const show = (over: Partial<Tab>, activeTabId: string) => {
+    installState({ tabs: [makeTab({ id: 't1', type: 'chat', title: 'demo' }), pageTab(over)], activeTabId });
+    render(<TabManager />);
+  };
+
+  it('uses the icon asked for, and a file for a name it does not have', () => {
+    expect(getTabIcon({ type: 'page', icon: 'folder' })).toBe(Folder);
+    expect(getTabIcon({ type: 'page', icon: 'no-such-icon' })).toBe(FileText);
+    expect(getTabIcon({ type: 'page', icon: 'constructor' })).toBe(FileText);
+    expect(getTabIcon({ type: 'page' })).toBe(FileText);
+  });
+
+  it('carries its account badge', () => {
+    show({ accountName: 'Home' }, 't1');
+    expect(screen.getByTitle('Home')).toBeTruthy();
+  });
+
+  it('shows a dot for an update only while it is behind another tab', () => {
+    show({ hasUpdate: true }, 't1');
+    expect(screen.getByRole('img', { name: 'Updated' })).toBeTruthy();
+    cleanup();
+    show({ hasUpdate: true }, 'p');
+    expect(screen.queryByRole('img', { name: 'Updated' })).toBeNull();
   });
 });
 

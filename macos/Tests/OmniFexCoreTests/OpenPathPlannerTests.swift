@@ -25,6 +25,7 @@ import Testing
         #expect(OpenPathPlanner.resolveLinkPath("/tmp/my%20file.md", cwd: nil, homeDir: home) == "/tmp/my file.md")
     }
     @Test func acceptsFileURL() {
+        #expect(OpenPathPlanner.resolveLinkPath("file:///tmp/50%25%20off%20%231.html", cwd: nil, homeDir: home) == "/tmp/50% off #1.html")
         #expect(OpenPathPlanner.resolveLinkPath("file:///tmp/a.md", cwd: nil, homeDir: home) == "/tmp/a.md")
     }
     @Test func nilWithoutCwdOrInput() {

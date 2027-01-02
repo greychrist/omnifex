@@ -155,6 +155,22 @@ Home Screen app are clients over a versioned WebSocket protocol. Read
 - Codex is partial on purpose: it reads a single `~/.codex`, not a per-account
   `CODEX_HOME`.
 
+## Shown pages (`show_page`)
+
+A session can open a local `.html` file in a tab. Every page is hostile: it may
+hold text from someone else's email. Design:
+`docs/superpowers/specs/2027-01-01-show-page-design.md`.
+
+- Never add `allow-same-origin`, drop `frame-src 'none'` from `index.html`, or
+  listen for `message` events from the frame.
+- No CSP covers WebRTC or `<link rel=preconnect>`. `PageContainment.swift` blocks
+  both on the Mac; a browser client cannot, so page scripts are off there.
+- Only a session's MCP server registers a file, over the Unix socket. Never add a
+  channel that takes a path.
+- After changing `pageFrame.ts` or `attacks.ts`, update the Swift fixture with
+  `npx vitest run src/lib/pages -u`, then run `npm run test:swift`.
+- iPad check: `node scripts/page-attack.mjs /absolute/new-file.html`.
+
 ## Multi-account rules
 
 `AccountsService.resolve()` uses this order:

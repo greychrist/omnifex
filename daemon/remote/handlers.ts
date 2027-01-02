@@ -24,6 +24,7 @@ export interface RemoteHandlerDeps {
   bridge: SessionBridge;
   projects: ProjectRegistry;
   viewers(sessionId: string): readonly ClientContext[];
+  onPrompt?: (sessionId: string, ctx: ClientContext) => void;
   rpc: {
     handlers: Record<string, RpcHandler>;
     allow: ReadonlySet<string>;
@@ -238,11 +239,12 @@ export function createRemoteHandlers(deps: RemoteHandlerDeps): RemoteHandlers {
       ctx.unsubscribe(p.sessionId);
     },
 
-    'turn.send': (p) => {
+    'turn.send': (p, ctx) => {
       requireMeta(p.sessionId);
       if (!deps.sessions.isActive(p.sessionId)) {
         throw protocolError('SESSION_NOT_RUNNING', `session ${p.sessionId} has no live process; resume it first`);
       }
+      deps.onPrompt?.(p.sessionId, ctx);
       const blocks: Record<string, unknown>[] =
         typeof p.content === 'string' ? [{ type: 'text', text: p.content }] : [...p.content];
       for (const a of p.attachments ?? []) {

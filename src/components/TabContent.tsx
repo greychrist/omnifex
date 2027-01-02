@@ -30,6 +30,7 @@ const AgentSession = lazy(() => import('@/components/AgentSession').then(m => ({
 const MCPManager = lazy(() => import('@/components/MCPManager').then(m => ({ default: m.MCPManager })));
 const Settings = lazy(() => import('@/components/Settings').then(m => ({ default: m.Settings })));
 const MarkdownEditor = lazy(() => import('@/components/MarkdownEditor').then(m => ({ default: m.MarkdownEditor })));
+const PageTab = lazy(() => import('@/components/pages/PageTab').then(m => ({ default: m.PageTab })));
 const GitDiffTab = lazy(() => import('@/components/git-diff/GitDiffTab').then(m => ({ default: m.GitDiffTab })));
 const LimaViewer = lazy(() => import('@/components/LimaViewer').then(m => ({ default: m.LimaViewer })));
 const CostReportView = lazy(() => import('@/components/CostReportView').then(m => ({ default: m.CostReportView })));
@@ -716,6 +717,18 @@ const TabPanelImpl: React.FC<TabPanelProps> = ({ tab, isActive }) => {
               isActive={isActive}
             />
           </div>
+        );
+
+      case 'page':
+        if (!tab.pageId) return null;
+        return (
+          <PageTab
+            pageId={tab.pageId}
+            title={tab.title}
+            isActive={isActive}
+            onUpdated={() => { updateTab(tab.id, { hasUpdate: true }); }}
+            onSeen={() => { updateTab(tab.id, { hasUpdate: undefined }); }}
+          />
         );
 
       case 'cost-report':

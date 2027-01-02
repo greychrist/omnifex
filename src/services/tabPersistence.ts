@@ -14,6 +14,8 @@ interface SerializedTab {
   agent?: AgentKind;
   sessionId?: string;
   claudeFileId?: string;
+  pageId?: string;
+  hasUpdate?: boolean;
   initialProjectPath?: string;
   projectPath?: string;
   accountName?: string;
@@ -54,6 +56,8 @@ export class TabPersistenceService {
         agent: tab.agent,
         sessionId: tab.sessionId,
         claudeFileId: tab.claudeFileId,
+        pageId: tab.pageId,
+        hasUpdate: tab.hasUpdate,
         initialProjectPath: tab.initialProjectPath,
         projectPath: tab.projectPath,
         accountName: tab.accountName,
@@ -127,6 +131,8 @@ export class TabPersistenceService {
             return !!tab.claudeFileId;
           case 'diff':
             return !!tab.projectPath;
+          case 'page':
+            return !!tab.pageId;
           default:
             return true;
         }

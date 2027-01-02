@@ -233,6 +233,10 @@ export const INVOKE_CHANNELS: readonly string[] = [
   'git_file_diff',
   'git_default_base',
 
+  // No channel registers a page: only a session's MCP server may, over the Unix socket.
+  'pages_list',
+  'pages_get',
+
   'lima_check_installed',
   'lima_list_vms',
   'lima_list_containers',

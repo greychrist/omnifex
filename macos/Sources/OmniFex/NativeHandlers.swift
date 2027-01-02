@@ -60,7 +60,13 @@ enum NativeHandlers {
             switch OpenPathPlanner.plan(raw, cwd: cwd, homeDir: NSHomeDirectory(), stat: OpenPathPlanner.diskStat) {
             case .reveal(let path): NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
             case .open(let path):
-                if !NSWorkspace.shared.open(URL(fileURLWithPath: path)) { problem = "No application could open \(path)." }
+                if let browser = BridgeParams.string(p, "browser") {
+                    let chosen = NSWorkspace.shared.urlForApplication(withBundleIdentifier: browser)
+                    guard let app = chosen ?? URL(string: "https://example.com").flatMap(NSWorkspace.shared.urlForApplication(toOpen:)) else {
+                        throw BridgeError("No browser is installed.")
+                    }
+                    _ = try await NSWorkspace.shared.open([URL(fileURLWithPath: path)], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
+                } else if !NSWorkspace.shared.open(URL(fileURLWithPath: path)) { problem = "No application could open \(path)." }
             case .error(let message): problem = message
             }
             if let problem {
@@ -68,7 +74,7 @@ enum NativeHandlers {
                 alert.alertStyle = .warning
                 alert.messageText = "Couldn't open the file"
                 alert.informativeText = problem
-                if let window = caller.window { alert.beginSheetModal(for: window) } else { alert.runModal() }
+                if let window = caller.window { alert.beginSheetModal(for: window, completionHandler: nil) } else { alert.runModal() }
             }
             return nil
         }

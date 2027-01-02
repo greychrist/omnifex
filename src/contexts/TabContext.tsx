@@ -8,7 +8,7 @@ import { logAndForget } from "@/lib/fireAndLog";
 
 export interface Tab {
   id: string;
-  type: 'chat' | 'projects' | 'mcp' | 'settings' | 'claude-md' | 'claude-file' | 'lima' | 'brain' | 'cost-report' | 'diff';
+  type: 'chat' | 'projects' | 'mcp' | 'settings' | 'claude-md' | 'claude-file' | 'lima' | 'brain' | 'cost-report' | 'diff' | 'page';
   title: string;
   /** A diff tab's repo, drawn where a session tab shows its session name. */
   subtitle?: string;
@@ -16,6 +16,8 @@ export interface Tab {
   sessionId?: string;
   sessionData?: any;
   claudeFileId?: string;
+  /** The daemon's id for a page tab's file: a client never asks for one by path. */
+  pageId?: string;
   initialProjectPath?: string;
   returnToProjectPath?: string;
   /** Sent once the auto-started session is up, then cleared so a restored tab never re-sends. */
@@ -51,6 +53,8 @@ export interface Tab {
   cacheTtlMs?: number | null;
   hasUnsavedChanges: boolean;
   hasUnreadResult?: boolean;
+  /** A page tab changed while it was not in front. */
+  hasUpdate?: boolean;
   order: number;
   icon?: string;
   createdAt: Date;
@@ -60,7 +64,7 @@ export interface Tab {
 interface TabContextType {
   tabs: Tab[];
   activeTabId: string | null;
-  addTab: (tab: Omit<Tab, 'id' | 'order' | 'createdAt' | 'updatedAt'>) => string;
+  addTab: (tab: Omit<Tab, 'id' | 'order' | 'createdAt' | 'updatedAt'>, opts?: { background?: boolean }) => string;
   removeTab: (id: string) => void;
   updateTab: (id: string, updates: Partial<Tab>) => void;
   setActiveTab: (id: string) => void;
@@ -204,7 +208,7 @@ export const TabProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
   }, [tabs, activeTabId]);
 
-  const addTab = useCallback((tabData: Omit<Tab, 'id' | 'order' | 'createdAt' | 'updatedAt'>): string => {
+  const addTab = useCallback((tabData: Omit<Tab, 'id' | 'order' | 'createdAt' | 'updatedAt'>, opts?: { background?: boolean }): string => {
     if (tabs.length >= MAX_TABS) {
       throw new Error(`Maximum number of tabs (${MAX_TABS}) reached`);
     }
@@ -219,7 +223,7 @@ export const TabProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
 
     setTabs(prevTabs => [...prevTabs, { ...newTab, order: prevTabs.length }]);
-    setActiveTabId(newTab.id);
+    if (!opts?.background) setActiveTabId(newTab.id);
     return newTab.id;
   }, [tabs.length]);
 

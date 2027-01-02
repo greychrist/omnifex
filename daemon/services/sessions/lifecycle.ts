@@ -73,6 +73,7 @@ export function createSessionsService(
   autoRecapPolicy: (() => AutoRecapPolicy) | null = null,
   modNotificationsEnabled: (() => boolean) | null = null,
   remoteControlStore: RemoteControlStore | null = null,
+  pagesMcpConfig: ((tabId: string, configDir: string) => string | null) | null = null,
 ): SessionsService {
   const sessions = new Map<string, SessionHandle>();
   const queryPassthroughs = createQueryPassthroughs(
@@ -111,6 +112,16 @@ export function createSessionsService(
     store: remoteControlStore,
     isCurrent: (tabId: string, handle: SessionHandle) => sessions.get(tabId) === handle,
   };
+
+  /** Auxiliary: a session starts without the tool rather than not at all. */
+  function pagesConfigFor(tabId: string, configDir: string): string | undefined {
+    try {
+      return pagesMcpConfig?.(tabId, configDir) ?? undefined;
+    } catch (err) {
+      console.error(`[sessions] no show_page for tab ${tabId}:`, err);
+      return undefined;
+    }
+  }
 
   function start(params: SessionStartParams): void | Promise<void> {
     const { tabId, projectPath } = params;
@@ -197,6 +208,8 @@ export function createSessionsService(
       engine = createClaudeCliEngine({ tabId, claudeBinaryPath: binaryPath });
     }
 
+    const mcpConfigPath = agent === 'claude' ? pagesConfigFor(tabId, configDir) : undefined;
+
     const sessionId = params.resumeSessionId ?? randomUUID();
     // Resume only when the CLI wrote a transcript: `--resume` on an id with none exits at once.
     const resume = !!params.resumeSessionId
@@ -212,6 +225,7 @@ export function createSessionsService(
         configDir,
         model: params.model,
         permissionMode: params.permissionMode,
+        mcpConfigPath,
       },
       sessionId,
       sessionStatus: 'started',
@@ -260,6 +274,7 @@ export function createSessionsService(
       effort: params.effort,
       sessionId,
       resume,
+      mcpConfigPath,
     }).then(async () => {
       if (sessions.get(tabId) !== handle) return;
       if (cliUsageSink) beginCliProcess(handle, cliUsageSink);

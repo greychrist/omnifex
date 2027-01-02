@@ -14,6 +14,9 @@ const { values: opt } = parseArgs({
     transcript: { type: 'string' },
     prompt: { type: 'string' },
     hold: { type: 'boolean', default: false },
+    page: { type: 'string' },
+    'page-update': { type: 'string' },
+    restart: { type: 'boolean', default: false },
     tokens: { type: 'string', default: '40000' },
     'cli-tokens': { type: 'string' },
     setting: { type: 'string', multiple: true, default: [] },
@@ -95,6 +98,11 @@ if (opt.transcript) {
   ].map((r) => JSON.stringify(r)).join('\n') + '\n');
 }
 
+if (opt.page) {
+  fs.copyFileSync(opt.page, path.join(project, 'page.html'));
+  opt.prompt = `Show ${path.join(project, 'page.html')}`;
+}
+
 const children = [];
 let onFailure = async () => {};
 const start = (cmd, args, env, log) => {
@@ -107,12 +115,13 @@ const start = (cmd, args, env, log) => {
 async function main() {
   const [port, cdpPort] = [await freePort(), await freePort()];
   fs.writeFileSync(path.join(stateDir, 'server.json'), JSON.stringify({ host: '127.0.0.1', port }));
-  start(process.execPath, [SERVER, 'start'], {
+  const startDaemon = (log) => start(process.execPath, [SERVER, 'start'], {
     HOME: home, USER: os.userInfo().username, SHELL: '/bin/sh', TMPDIR: dir('tmp'), LANG: 'en_US.UTF-8',
     PATH: `${bin}:/usr/bin:/bin:/usr/sbin:/sbin`,
     OMNIFEX_STATE_DIR: stateDir, OMNIFEX_USER_DATA_DIR: userData, OMNIFEX_PORT: String(port), OMNIFEX_DEV_DAEMON: '1',
     UI_CHECK_CLI_VERSION: '2.1.357', UI_CHECK_TOKENS: opt.tokens, UI_CHECK_CLI_TOKENS: opt['cli-tokens'] ?? opt.tokens, UI_CHECK_HOLD: opt.hold ? '1' : '0',
-  }, 'daemon.log');
+  }, log);
+  let daemon = startDaemon('daemon.log');
   const origin = `http://127.0.0.1:${port}`;
   await until('the daemon', async () => (await fetch(`${origin}/healthz`)).ok);
 
@@ -160,7 +169,7 @@ async function main() {
   await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
   const now = new Date().toISOString();
   const tab = { id: 'ui-check-tab', type: 'chat', title: 'demo-project', agent: 'claude', sessionId, initialProjectPath: project, projectPath: project, accountName: account.name, status: 'idle', hasUnsavedChanges: false, order: 0, createdAt: now, updatedAt: now };
-  await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('greychrist_tabs_v2', ${JSON.stringify(JSON.stringify([tab]))}); localStorage.setItem('greychrist_active_tab_v2', 'ui-check-tab'); localStorage.setItem('greychrist_session_${sessionId}', ${JSON.stringify(JSON.stringify({ sessionId, projectId, projectPath: project, timestamp: Date.now() }))}); localStorage.setItem('greychrist_session_index', ${JSON.stringify(JSON.stringify([sessionId]))});` });
+  const seeded = await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('greychrist_tabs_v2', ${JSON.stringify(JSON.stringify([tab]))}); localStorage.setItem('greychrist_active_tab_v2', 'ui-check-tab'); localStorage.setItem('greychrist_session_${sessionId}', ${JSON.stringify(JSON.stringify({ sessionId, projectId, projectPath: project, timestamp: Date.now() }))}); localStorage.setItem('greychrist_session_index', ${JSON.stringify(JSON.stringify([sessionId]))});` });
   await cdp('Page.navigate', { url: origin });
   await until('the session to load', () => evaluate(`document.body.innerText.includes('demo-project')`));
   await sleep(1500);
@@ -174,9 +183,32 @@ async function main() {
     const enter = { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' };
     await cdp('Input.dispatchKeyEvent', { type: 'keyDown', ...enter });
     await cdp('Input.dispatchKeyEvent', { type: 'keyUp', ...enter });
-    await until('the reply', () => evaluate(`document.body.innerText.includes('Stand-in reply from ui-check.')`));
+    // A shown page takes the front, over the reply.
+    await until('the reply', () => evaluate(opt.page ? `!!document.querySelector('iframe')` : `document.body.innerText.includes('Stand-in reply from ui-check.')`));
     await sleep(1000);
     await shoot('replied');
+  }
+  if (opt['page-update']) {
+    // Another tab comes to the front first, and the file is replaced by a rename.
+    await evaluate(`document.querySelector('[data-tab-id="ui-check-tab"]').click()`);
+    fs.copyFileSync(opt['page-update'], path.join(project, 'page.tmp'));
+    fs.renameSync(path.join(project, 'page.tmp'), path.join(project, 'page.html'));
+    await until('the update dot', () => evaluate(`!!document.querySelector('[aria-label="Updated"]')`));
+    await shoot('updated-behind');
+    await evaluate(`[...document.querySelectorAll('[data-tab-id]')].at(-1).click()`);
+    await sleep(600);
+    await shoot('updated');
+  }
+  if (opt.restart) {
+    daemon.kill('SIGTERM');
+    await new Promise((resolve) => { daemon.once('exit', resolve); });
+    daemon = startDaemon('daemon-restarted.log');
+    await until('the restarted daemon', async () => (await fetch(`${origin}/healthz`)).ok);
+    await cdp('Page.removeScriptToEvaluateOnNewDocument', { identifier: seeded.identifier });
+    await cdp('Page.reload');
+    await until('the page to come back', () => evaluate(`!!document.querySelector('iframe')`));
+    await sleep(1500);
+    await shoot('restarted');
   }
   for (const selector of opt.click) {
     const box = await until(`something to click at ${selector}`, () => evaluate(`(() => { const want = ${JSON.stringify(selector)}; const e = want.startsWith('text=') ? [...document.querySelectorAll('button, a, [role=tab], [role=menuitem], [role=button]')].find((b) => b.innerText.trim() === want.slice(5)) : document.querySelector(want); if (!e) return null; e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`));

@@ -7,6 +7,7 @@ import { AttentionGlyph, TabStatusGlyph, type AttentionKind } from '@/components
 import { AgentCountGlyph } from '@/components/AgentCountGlyph';
 export { AgentCountGlyph };
 import { AccountBadge } from './AccountBadge';
+import { ICON_MAP } from './IconPicker';
 import { AccountTabGlyph } from './AccountTabGlyph';
 import { useTabState } from '@/hooks/useTabState';
 import { Tab, useTabContext } from '@/contexts/TabContext';
@@ -42,6 +43,10 @@ const TAB_ICON_OVERRIDES: Record<string, typeof MessageSquare> = {
 };
 
 export function getTabIcon(tab: Pick<Tab, 'type' | 'icon'>): typeof MessageSquare {
+  if (tab.type === 'page') {
+    // Own keys only: the name comes from a tool call, and `constructor` is not an icon.
+    return tab.icon && Object.keys(ICON_MAP).includes(tab.icon) ? ICON_MAP[tab.icon] : FileText;
+  }
   if (tab.icon && TAB_ICON_OVERRIDES[tab.icon]) {
     return TAB_ICON_OVERRIDES[tab.icon];
   }
@@ -262,6 +267,14 @@ const TabItem: React.FC<TabItemProps> = ({ tab, isActive, onClose, onClick, isDr
           <span
             className="w-1.5 h-1.5 bg-primary rounded-full"
             title="Unsaved changes"
+          />
+        )}
+        {tab.hasUpdate && !isActive && !statusIcon && (
+          <span
+            role="img"
+            aria-label="Updated"
+            title="Updated"
+            className="w-1.5 h-1.5 bg-primary rounded-full"
           />
         )}
       </div>

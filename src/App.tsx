@@ -10,6 +10,7 @@ import { AutoScrollProvider } from "@/contexts/AutoScrollContext";
 import { SessionGaugesProvider } from "@/contexts/SessionGaugesContext";
 import { MessageRenderingProvider } from "@/contexts/MessageRenderingContext";
 import { useNotifications } from "@/hooks/useNotifications";
+import { usePageTabs } from "@/hooks/usePageTabs";
 import { Card } from "@/components/ui/card";
 import { ProjectList } from "@/components/ProjectList";
 import { FilePicker } from "@/components/FilePicker";
@@ -71,6 +72,10 @@ function AppContent() {
     action?: { label: string; onClick: () => void };
     duration?: number;
   } | null>(null);
+
+  usePageTabs((title) => {
+    setToast({ type: 'info', message: `No room for another tab. Close one, then ask Claude to show “${title}” again.`, duration: 8000 });
+  });
 
   useEffect(() => {
     if (view === "projects") {

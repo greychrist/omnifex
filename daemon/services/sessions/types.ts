@@ -276,6 +276,7 @@ export interface SessionHandle {
     configDir: string;
     model?: string;
     permissionMode?: string;
+    mcpConfigPath?: string;
   };
   sessionId: string | null;
   sessionStatus: SessionStatus;

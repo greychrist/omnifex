@@ -14,7 +14,7 @@ const builtins = builtinModules.flatMap((m) => [m, `node:${m}`]);
 
 export const EXTERNAL = ['better-sqlite3', 'node-pty', 'ws', 'web-push'];
 
-for (const entry of ['omnifex-server', 'brain-mcp']) {
+for (const entry of ['omnifex-server', 'brain-mcp', 'pages-mcp']) {
   await build({
     configFile: false,
     root,
@@ -38,7 +38,7 @@ for (const entry of ['omnifex-server', 'brain-mcp']) {
       rollupOptions: {
         external: [...builtins, ...EXTERNAL],
         onwarn: filterDependencyAnnotations,
-        // One file per entry: the package script copies exactly these two.
+        // One file per entry: the package script copies exactly these.
         output: { inlineDynamicImports: true },
       },
     },
