@@ -5,7 +5,7 @@ public struct PromptText: Equatable, Sendable {
     public var detail: String
 }
 
-/// Quitting stops the daemon and every session under it, the iPad's too: this prompt is the only guard.
+/// Quitting stops the daemon and every session under it: this prompt is the only guard.
 public enum QuitPolicy {
     public static func workingCount(local: Int, daemon: Int?) -> Int {
         max(local, daemon ?? 0)

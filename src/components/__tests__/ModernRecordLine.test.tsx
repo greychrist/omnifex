@@ -5,7 +5,6 @@ import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 import type { JsonlNode } from '@/types/jsonl';
 import type { ModernLine } from '@/lib/modernLines';
 
-vi.mock('@/hooks/useLayoutMode', () => ({ useLayoutMode: () => ({ touch: false }) }));
 vi.mock('@/hooks', () => ({
   useTheme: () => ({ theme: 'gray', setTheme: () => {}, isLoading: false }),
 }));

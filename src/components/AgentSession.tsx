@@ -69,8 +69,6 @@ import { useSessionAuthExpiry } from '@/hooks/useSessionAuthExpiry';
 import { useRemoteResync } from "@/hooks/useRemoteResync";
 import { firstPromptText } from '@/lib/sessionTitle';
 import { CaughtUpPill } from "./RemoteConnectionBanner";
-import { useLayoutMode } from "@/hooks/useLayoutMode";
-import { useSwipeTabs } from "@/hooks/useSwipeTabs";
 import { changeSessionModel } from '@/lib/sessionModelChange';
 import { forwardedParentToolUseId } from '@/lib/subagentDispatch';
 import { reduceSessionStreamMessage } from '@/lib/sessionStreamReducer';
@@ -1889,10 +1887,6 @@ export const AgentSession: React.FC<AgentSessionProps> = ({
   );
 
   // Back keeps the CLI alive, so regen the summary here under the same enabled && autoOnClose gate; the service dedups against tab close.
-  const swipeRef = useRef<HTMLDivElement>(null);
-  const layoutMode = useLayoutMode();
-  useSwipeTabs(swipeRef, layoutMode.touch);
-
   const handleBackToProject = () => {
     if (claudeSessionId && projectPath) {
       // The tab's resolved configDir, never the default ~/.claude.
@@ -2154,7 +2148,7 @@ export const AgentSession: React.FC<AgentSessionProps> = ({
 
   return (
     <TooltipProvider>
-      <div ref={swipeRef} className={cn("flex flex-col h-full bg-background", className)}>
+      <div className={cn("flex flex-col h-full bg-background", className)}>
         <CaughtUpPill tabId={tabIdRef.current} />
         {/* headerRef wraps only the resizable row; the status bar is fixed-height, so the handle's delta is the row's. */}
         <div

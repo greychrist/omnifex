@@ -34,7 +34,7 @@ class FakeSocket implements WebSocketLike {
   }
 }
 
-const URL = 'ws://100.64.0.1:47700/ws';
+const URL = 'ws://127.0.0.1:47700/ws';
 
 function nativeBridge(remoteUrl: string | null): NativeBridge {
   return {
@@ -79,8 +79,6 @@ describe('installRemoteBridge (desktop)', () => {
     expect(FakeSocket.instances.at(-1)!.url).toBe(URL);
   });
 
-  // Plain http on the tailnet address is no secure context in WebKit, so the
-  // async clipboard is missing.
   it('gives the page the native clipboard', async () => {
     const native = nativeBridge(URL);
     w.__omnifexNative = native;

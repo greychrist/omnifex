@@ -24,14 +24,14 @@ page loaded.
 - `--click <css selector>` or `--click "text=Settings"` (a button's exact text): click,
   then a PNG. Repeatable, in order.
 - `--page <file.html>`: the stand-in calls the real `show_page` on a copy of it.
-  Chrome is a browser client, so the page's scripts are off, as on the iPad.
+  Chrome is a browser client, so the page's scripts are off.
 - `--page-update <file.html>`: then replace it while its tab is behind another.
 - `--restart`: then restart the daemon and reload, with no session running.
 - `--repo`: make the demo project a git repo with one changed and one new file,
   for the branch bar and the diff tab. Add `--clean` to leave the tracked file
   unchanged, which a cloud pickup needs.
 - `--eval <js>`: print a value from the page.
-- `--size 1440x900`: use `820x1180` for the iPad layout.
+- `--size 1440x900`: use `820x900` for the narrow layout.
 
 It runs on its own home folder, port and database, so it never touches Greg's
 sessions, accounts or running app.

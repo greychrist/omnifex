@@ -68,7 +68,6 @@ fi
 
 section "daemon health (47700 installed, 47701 dev)"
 for port in 47700 47701; do
-  # The daemon binds the host from server.json (often the Tailscale address), not loopback.
   addr=$(lsof -nP -iTCP:$port -sTCP:LISTEN 2>/dev/null | awk 'NR>1 {print $1, $9}' | head -1)
   if [ -z "$addr" ]; then echo "  :$port nothing listening"; continue; fi
   hostport=${addr#* }

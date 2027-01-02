@@ -15,7 +15,7 @@ export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
   },
-  publicDir: 'web/public',
+  publicDir: false,
   server: {
     // `npm start` points the dev app here.
     port: 5173,

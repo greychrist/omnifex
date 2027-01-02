@@ -34,7 +34,6 @@ export interface ShimOptions {
   native: NativeBridge | null;
   storage?: StorageLike | null;
   log?: (message: string, meta?: Record<string, unknown>) => void;
-  webNotify?: (title: string, body: string) => void;
 }
 
 export const TAB_MAP_STORAGE_KEY = 'omnifex.remote.tabSessions';
@@ -184,8 +183,6 @@ export function createElectronApiShim(opts: ShimOptions): ShimHandle {
         ...(typeof p.id === 'string' ? { id: p.id } : {}),
         ...(deliverAt !== null ? { deliverAt } : {}),
       }).catch(() => {});
-    } else if (deliverAt === null || deliverAt <= Date.now()) {
-      opts.webNotify?.(title, body);
     }
   }
 

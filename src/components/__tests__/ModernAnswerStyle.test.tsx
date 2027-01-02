@@ -6,7 +6,6 @@ import type { JsonlNode } from '@/types/jsonl';
 import type { ModernItem } from '@/lib/modernGrouping';
 import type { TurnFooter } from '@/lib/modernTurnFooter';
 
-vi.mock('@/hooks/useLayoutMode', () => ({ useLayoutMode: () => ({ touch: false }) }));
 vi.mock('@/hooks', () => ({
   useTheme: () => ({ theme: 'gray', setTheme: () => {}, isLoading: false }),
 }));

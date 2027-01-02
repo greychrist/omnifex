@@ -1,43 +1,24 @@
 import { useSyncExternalStore } from 'react';
 
-import { ALL_LAYOUT_CLASSES, computeLayoutMode, layoutClassNames, type LayoutMode } from '@/lib/layoutMode';
+import { computeLayoutMode, NARROW_CLASS, type LayoutMode } from '@/lib/layoutMode';
 
-let current: LayoutMode = { narrow: false, touch: false, web: false };
+let current: LayoutMode = { narrow: false };
 let listeners = new Set<() => void>();
 let started = false;
 
-function read(): LayoutMode {
-  if (typeof window === 'undefined') return current;
-  const coarse = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
-  return computeLayoutMode({
-    width: window.innerWidth,
-    coarsePointer: coarse,
-    remoteMode: window.__omnifexRemote?.mode ?? null,
-  });
-}
-
-function apply(next: LayoutMode): void {
-  if (next.narrow === current.narrow && next.touch === current.touch && next.web === current.web) return;
+function update(): void {
+  const next = computeLayoutMode(window.innerWidth);
+  if (next.narrow === current.narrow) return;
   current = next;
-  if (typeof document !== 'undefined') {
-    const cl = document.documentElement.classList;
-    cl.remove(...ALL_LAYOUT_CLASSES);
-    cl.add(...layoutClassNames(next));
-  }
+  document.documentElement.classList.toggle(NARROW_CLASS, next.narrow);
   for (const l of listeners) l();
 }
 
 function start(): void {
   if (started || typeof window === 'undefined') return;
   started = true;
-  apply(read());
-  const onChange = () => apply(read());
-  window.addEventListener('resize', onChange);
-  window.addEventListener('orientationchange', onChange);
-  if (typeof window.matchMedia === 'function') {
-    const mq = window.matchMedia('(pointer: coarse)');
-    mq.addEventListener?.('change', onChange);
-  }
+  update();
+  window.addEventListener('resize', update);
 }
 
 function subscribe(l: () => void): () => void {
@@ -54,7 +35,8 @@ export function useLayoutMode(): LayoutMode {
 
 /** Test-only. */
 export function __resetLayoutModeForTests(): void {
-  current = { narrow: false, touch: false, web: false };
+  if (typeof window !== 'undefined') window.removeEventListener('resize', update);
+  current = { narrow: false };
   listeners = new Set();
   started = false;
 }

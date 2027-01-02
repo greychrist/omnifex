@@ -268,14 +268,6 @@ describe('electronAPI shim', () => {
       expect(native.invoke).toHaveBeenCalledWith('notify:remove', { ids: ['mod:s:r@x:k'] });
     });
 
-    it('on the web, raises an immediate mod notification and drops a delayed one', async () => {
-      const webNotify = vi.fn();
-      createElectronApiShim({ client: f.client, native: null, storage, webNotify });
-      f.push({ type: 'channel', channel: 'claude-notification', payload: { title: 'Now', body: 'a', is_error: false, id: 'x' } });
-      f.push({ type: 'channel', channel: 'claude-notification', payload: { title: 'Later', body: 'b', is_error: false, id: 'y', deliver_at: Date.now() + 60_000 } });
-      expect(webNotify.mock.calls).toEqual([['Now', 'a']]);
-    });
-
     it('re-emits a tab-scoped channel that rides the notification kind, and raises no banner for it', async () => {
       const api = await started();
       const cost: unknown[] = [];

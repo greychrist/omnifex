@@ -11,7 +11,7 @@ export const MINIMUM_MACOS = '27.0';
 /** Packages the bundles leave external that are native, with their own runtime deps. */
 export const NATIVE_MODULES = ['better-sqlite3', 'bindings', 'file-uri-to-path', 'node-pty'];
 /** Pure-JS externals, copied with their whole dependency tree (module-tree.ts). */
-export const JS_EXTERNAL_MODULES = ['ws', 'web-push'];
+export const JS_EXTERNAL_MODULES = ['ws'];
 
 function xml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

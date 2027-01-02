@@ -63,7 +63,7 @@ export const CLI_CONTROL_REQUESTS: Readonly<Record<string, CliControlEntry>> = {
   mcp_oauth_callback_url: {
     status: 'wired',
     params: '{serverName, callbackUrl}',
-    note: 'Finish MCP OAuth by pasting the redirect URL — sign-in from the iPad, where the localhost callback cannot land.',
+    note: 'Finish MCP OAuth by pasting the redirect URL — for a browser client, which cannot be told when the localhost callback lands.',
   },
   mcp_read_resource: {
     status: 'planned',
@@ -110,7 +110,7 @@ export const CLI_CONTROL_REQUESTS: Readonly<Record<string, CliControlEntry>> = {
   seed_read_state: { status: 'declined', params: '{path, mtime}', note: 'Read-before-edit bookkeeping for hosts that edit files themselves.' },
   end_session: { status: 'declined', params: '{reason?}', note: 'Graceful shutdown that aborts the turn and discards the queue; OmniFex ends a session with SIGTERM, which keeps a running command\'s result since 2.1.335.' },
   claim_session: { status: 'declined', params: '{include_initialize?}', note: 'Hand-off between SDK hosts; OmniFex owns its sessions.' },
-  remote_control: { status: 'wired', params: '{enabled, name?}', note: 'claude.ai Remote Control from the status bar (sessions/remote-control.ts); the iPad page needs the tailnet, a phone does not.' },
+  remote_control: { status: 'wired', params: '{enabled, name?}', note: 'claude.ai Remote Control from the status bar (sessions/remote-control.ts).' },
   ultrareview_launch: { status: 'declined', params: '{args, confirm?}', note: 'Billed cloud review; user-triggered from the CLI only.' },
   submit_feedback: { status: 'declined', params: '{description, …}', note: 'Product feedback to Anthropic; not OmniFex\'s to send.' },
   ask_remote_control: { status: 'declined', params: '{mcp_server_name, message, mode, url?, requested_schema?, elicitation_request_id}', note: 'Puts an SDK host\'s MCP elicitation in front of the Remote Control user; OmniFex answers elicitations itself.' },

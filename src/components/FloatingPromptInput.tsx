@@ -504,7 +504,6 @@ const FloatingPromptInputInner = (
           dragActive && "ring-2 ring-primary ring-offset-2",
           className
         )}
-        style={{ paddingBottom: 'calc(var(--omnifex-keyboard-inset, 0px) + env(safe-area-inset-bottom, 0px))' }}
         onDragEnter={handleDrag}
         onDragLeave={handleDrag}
         onDragOver={handleDrag}

@@ -10,7 +10,6 @@ vi.mock('@/lib/api', () => ({
     logWriteBatch: vi.fn(async () => {}),
   },
 }));
-vi.mock('@/hooks/useLayoutMode', () => ({ useLayoutMode: () => ({ touch: false }) }));
 vi.mock('@/hooks', async (orig) => ({
   ...(await orig<typeof import('@/hooks')>()),
   useTheme: () => ({ theme: 'gray', setTheme: () => {}, isLoading: false }),

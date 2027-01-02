@@ -319,10 +319,10 @@ describe('remote handlers', () => {
     const me = fakeCtx('web').ctx;
     const app = fakeCtx('desktop').ctx;
     const app2 = fakeCtx('desktop').ctx;
-    const ipad = fakeCtx('web').ctx;
+    const browser = fakeCtx('web').ctx;
     viewers.set('sid-1', [me, app, app2]);
     viewers.set('sid-2', [me]);
-    viewers.set('sid-3', [ipad, app]);
+    viewers.set('sid-3', [browser, app]);
 
     const list = await h['session.list']({}, me);
     const openIn = Object.fromEntries(list.map((s) => [s.sessionId, s.openIn]));

@@ -13,8 +13,6 @@ export default defineConfig(
       'node_modules/**',
       'dist-web/**',
       'dist/**',
-      // Plain JS outside every tsconfig: the type-aware rules cannot load for it.
-      'web/public/sw.js',
       '.vite/**',
       'out/**',
       'coverage/**',

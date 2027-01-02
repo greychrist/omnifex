@@ -34,24 +34,6 @@ function clientId(): string {
   }
 }
 
-function webNotify(title: string, body: string): void {
-  try {
-    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
-     
-    new Notification(title, { body });
-  } catch {
-    // Notifications are best-effort everywhere.
-  }
-}
-
-/** Web only, best-effort: an insecure origin refuses registration and the app still runs. */
-function registerServiceWorker(): void {
-  if (!('serviceWorker' in navigator)) return;
-  navigator.serviceWorker.register('/sw.js').catch((err: unknown) => {
-    console.info('[remote] service worker not registered:', err instanceof Error ? err.message : String(err));
-  });
-}
-
 export interface InstallRemoteBridgeOptions {
   createSocket?: WebSocketFactory;
 }
@@ -82,13 +64,12 @@ export async function installRemoteBridge(opts: InstallRemoteBridgeOptions = {})
   const url = native ? await desktopSocketUrl(native) : pageSocketUrl();
 
   const client = createServerClient({ url, clientId: clientId(), clientKind: mode, createSocket: opts.createSocket });
-  const shim = createElectronApiShim({ client, native, ...(native ? {} : { webNotify }) });
+  const shim = createElectronApiShim({ client, native });
   setElectronApi(shim);
   client.connect().catch((err: unknown) => {
     console.warn('[remote] initial connect failed; will keep retrying', err);
   });
   if (native) installNativeClipboard(native);
-  else registerServiceWorker();
 
   const info: RemoteBridgeInfo = {
     mode, url, client,

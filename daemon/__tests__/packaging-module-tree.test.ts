@@ -20,31 +20,31 @@ function tree(packages: Record<string, PackageManifest>): ModuleTreeFs {
 describe('collectModuleTree', () => {
   it('walks transitive dependencies from the hoisted node_modules', () => {
     const fs = tree({
-      'node_modules/web-push': { dependencies: { jws: '^4', minimist: '^1' } },
+      'node_modules/parent': { dependencies: { jws: '^4', minimist: '^1' } },
       'node_modules/jws': { dependencies: { jwa: '^2' } },
       'node_modules/jwa': {},
       'node_modules/minimist': {},
       'node_modules/unrelated': {},
     });
-    expect(collectModuleTree(['web-push'], ROOT, fs)).toEqual([
+    expect(collectModuleTree(['parent'], ROOT, fs)).toEqual([
       'node_modules/jwa',
       'node_modules/jws',
       'node_modules/minimist',
-      'node_modules/web-push',
+      'node_modules/parent',
     ]);
   });
 
   it('prefers a nested copy over a hoisted one, like Node does', () => {
     const fs = tree({
-      'node_modules/web-push': { dependencies: { debug: '^4' } },
-      'node_modules/web-push/node_modules/debug': { dependencies: { ms: '^2' } },
+      'node_modules/parent': { dependencies: { debug: '^4' } },
+      'node_modules/parent/node_modules/debug': { dependencies: { ms: '^2' } },
       'node_modules/debug': { dependencies: { ms: '^2' } },
       'node_modules/ms': {},
     });
-    expect(collectModuleTree(['web-push'], ROOT, fs)).toEqual([
+    expect(collectModuleTree(['parent'], ROOT, fs)).toEqual([
       'node_modules/ms',
-      'node_modules/web-push',
-      'node_modules/web-push/node_modules/debug',
+      'node_modules/parent',
+      'node_modules/parent/node_modules/debug',
     ]);
   });
 
@@ -65,9 +65,9 @@ describe('collectModuleTree', () => {
 
   it('throws on a missing required dependency rather than shipping a broken package', () => {
     const fs = tree({
-      'node_modules/web-push': { dependencies: { jws: '^4' } },
+      'node_modules/parent': { dependencies: { jws: '^4' } },
     });
-    expect(() => collectModuleTree(['web-push'], ROOT, fs)).toThrow(/cannot resolve 'jws' required by node_modules\/web-push/);
+    expect(() => collectModuleTree(['parent'], ROOT, fs)).toThrow(/cannot resolve 'jws' required by node_modules\/parent/);
   });
 
   it('throws when a root itself is missing', () => {
@@ -83,10 +83,8 @@ describe('collectModuleTree', () => {
     expect(collectModuleTree(['a', 'b'], ROOT, fs)).toEqual(['node_modules/a', 'node_modules/b', 'node_modules/shared']);
   });
 
-  it('resolves the real ws and web-push trees from this repo', () => {
-    const dirs = collectModuleTree(['ws', 'web-push'], join(__dirname, '..', '..'));
+  it('resolves the real ws tree from this repo', () => {
+    const dirs = collectModuleTree(['ws'], join(__dirname, '..', '..'));
     expect(dirs).toContain('node_modules/ws');
-    expect(dirs).toContain('node_modules/web-push');
-    expect(dirs.length).toBeGreaterThan(2);
   });
 });

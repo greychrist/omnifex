@@ -1,6 +1,6 @@
 # CLAUDE.md — src (renderer)
 
-The same bundle runs in the Mac app's WKWebView and in a browser (the iPad).
+The bundle runs in the Mac app's WKWebView, and in headless Chrome for `/ui-check`.
 `src/lib/remote/bootstrap.ts` installs `window.electronAPI` (an Electron-era
 name): a WebSocket shim onto the daemon that, on the Mac, sends native-only
 channels to the app's bridge. Feature code never cares which host it is in; if it

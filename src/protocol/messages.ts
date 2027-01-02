@@ -84,7 +84,7 @@ export const SessionOptionsSchema = z.looseObject({
   manualAccountOverride: z.boolean().optional(),
 });
 
-/** Bytes, never a path: an iPad shares no filesystem with the CLI. */
+/** Bytes, never a path: the page is never told where a pasted image lives. */
 export const AttachmentSchema = z.strictObject({
   name: z.string(),
   mimeType: z.string(),

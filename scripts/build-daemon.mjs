@@ -12,7 +12,7 @@ import { filterDependencyAnnotations } from './lib/rollup-warnings.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const builtins = builtinModules.flatMap((m) => [m, `node:${m}`]);
 
-export const EXTERNAL = ['better-sqlite3', 'node-pty', 'ws', 'web-push'];
+export const EXTERNAL = ['better-sqlite3', 'node-pty', 'ws'];
 
 for (const entry of ['omnifex-server', 'brain-mcp', 'pages-mcp']) {
   await build({

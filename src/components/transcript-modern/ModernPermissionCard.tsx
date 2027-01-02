@@ -3,7 +3,6 @@ import * as React from 'react';
 import { ShieldQuestion } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { useLayoutMode } from '@/hooks/useLayoutMode';
 import { PermissionCard, formatToolInput } from '@/components/PermissionCard';
 import {
   DEFAULT_SCOPE,
@@ -33,7 +32,6 @@ export function ModernPermissionCard(props: Props) {
 }
 
 function ClaudeToolConfirmation({ request, onAllow, onDeny }: Props) {
-  const layout = useLayoutMode();
   const { toolName, toolInput, title, displayName, description, decisionReason, suggestions, suppressAlwaysAllowRule, autoModeUnchecked, hookAskReason } = request;
   const initialRule = React.useMemo(
     () => getInitialRuleString(firstRuleSuggestion(suggestions), toolName),
@@ -124,11 +122,7 @@ function ClaudeToolConfirmation({ request, onAllow, onDeny }: Props) {
       )}
 
       <div
-        className={cn(
-          'flex flex-wrap items-center justify-end gap-2',
-          // A sheet on a touch screen: finger-sized, Deny last, away from a resting thumb.
-          layout.touch && 'flex-col-reverse items-stretch [&_button]:mr-0 [&_button]:min-h-12',
-        )}
+        className="flex flex-wrap items-center justify-end gap-2"
       >
         <Button variant="ghost" className="mr-auto h-8 px-3 text-sm text-muted-foreground" onClick={onDeny}>Deny</Button>
         {!suppressAlwaysAllowRule && (

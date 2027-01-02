@@ -22,7 +22,7 @@ describe('planDrop', () => {
     ]);
   });
 
-  it('copies a non-image that has no path (browser drag, iPad)', () => {
+  it('copies a non-image that has no path (browser drag)', () => {
     const txt = f('notes.txt', 'text/plain');
     expect(planDrop([txt], [])).toEqual([{ kind: 'copy', file: txt }]);
   });

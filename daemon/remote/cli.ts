@@ -55,7 +55,7 @@ export const HELP = `omnifex-server — the OmniFex Remote daemon
                ~/.omnifex-dev, port 47701
   --keep-vms   (restart, stop) leave the Lima VMs this instance started running
 
-Config: ~/.omnifex/server.json  { host, port, webRoot, ringSize, permissionTimeoutMs, rpcAllow, rpcDeny }
+Config: ~/.omnifex/server.json  { port, webRoot, ringSize, permissionTimeoutMs, rpcAllow, rpcDeny }
 Env:    OMNIFEX_STATE_DIR (default ~/.omnifex),
         OMNIFEX_USER_DATA_DIR (default ~/Library/Application Support/OmniFex)
 `;

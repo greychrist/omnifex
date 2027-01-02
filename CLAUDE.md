@@ -99,9 +99,9 @@ The turn is never inferred from the transcript.
 
 ## The daemon and its clients
 
-One daemon owns every CLI session and service; the Mac app and the iPad's Safari
-Home Screen app are clients over a versioned WebSocket protocol. Read
-`macos/README.md` and `daemon/remote/CLAUDE.md` before changing either side.
+One daemon owns every CLI session and service; the Mac app is its client over a
+versioned WebSocket protocol. Read `macos/README.md` and `daemon/remote/CLAUDE.md`
+before changing either side.
 
 - There is one mode: the daemon. A daemon that is down shows the connection banner
   and Retry, never a fallback code path.
@@ -123,21 +123,20 @@ Home Screen app are clients over a versioned WebSocket protocol. Read
   CLI's JSONL. The CLI transcript is the history; never add an events file back.
   State transitions are not logged: two rows per turn drowned every other log line.
 - The protocol's `sessionId` is the sessions service's `tabId`.
-- The Mac app loads its page from loopback, never the tailnet address. WebKit runs
-  plain http on a non-loopback address without JIT (~5× slower) and without a
-  secure context. A tailnet daemon also listens on `127.0.0.1` and `ensure` hands
-  the app that URL.
+- The daemon listens on `127.0.0.1` only, and no setting changes that: it has no
+  login. Reaching a session from another device is claude.ai's Remote Control.
 - The native bridge answers only the main frame on the app's origin
   (`NavigationPolicy.allowsBridge`): the page shows arbitrary sites in iframes, and
   the bridge reaches the updater's download and install.
 - The rpc allow-list is subtractive (`daemon/remote/rpc-allowlist.ts`): a new
-  channel is network-reachable by default. Deny it there if it should not be.
+  channel is reachable by any local client by default. Deny it there if it should
+  not be.
 - Native means it needs the machine the window is on (display, Finder, dock,
-  notifications, the bundle). Anything that can run headless belongs in the daemon,
-  where the iPad reaches it too. `NATIVE_INVOKE_CHANNELS` is pure data read by the
+  notifications, the bundle). Anything that can run headless belongs in the daemon.
+  `NATIVE_INVOKE_CHANNELS` is pure data read by the
   daemon's deny list, the client's router and the Swift router. The steps for a new
   channel are in `src/CLAUDE.md`.
-- The daemon serves a few HTTP routes and the web client; it is not a REST API.
+- The daemon serves a few HTTP routes and the app's page; it is not a REST API.
   New features go on the WebSocket protocol or an allow-listed `rpc.invoke`.
 - Handler adapters accept camelCase and snake_case params
   (`data.configDir ?? data.config_dir`). Strip `undefined` optional params before
@@ -164,12 +163,11 @@ hold text from someone else's email. Design:
 - Never add `allow-same-origin`, drop `frame-src 'none'` from `index.html`, or
   listen for `message` events from the frame.
 - No CSP covers WebRTC or `<link rel=preconnect>`. `PageContainment.swift` blocks
-  both on the Mac; a browser client cannot, so page scripts are off there.
+  both in the app; a plain browser (`/ui-check`) cannot, so page scripts are off there.
 - Only a session's MCP server registers a file, over the Unix socket. Never add a
   channel that takes a path.
 - After changing `pageFrame.ts` or `attacks.ts`, update the Swift fixture with
   `npx vitest run src/lib/pages -u`, then run `npm run test:swift`.
-- iPad check: `node scripts/page-attack.mjs /absolute/new-file.html`.
 
 ## Multi-account rules
 

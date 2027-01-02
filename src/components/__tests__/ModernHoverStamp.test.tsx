@@ -5,7 +5,6 @@ import { render, cleanup } from '@testing-library/react';
 import type { JsonlNode } from '@/types/jsonl';
 import type { ModernItem } from '@/lib/modernGrouping';
 
-vi.mock('@/hooks/useLayoutMode', () => ({ useLayoutMode: () => ({ touch: false }) }));
 vi.mock('@/hooks', () => ({
   useTheme: () => ({ theme: 'gray', setTheme: () => {}, isLoading: false }),
 }));

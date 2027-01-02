@@ -4,9 +4,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { installNativeClipboard } from '@/lib/remote/nativeClipboard';
 import type { NativeBridge } from '@/lib/platform';
 
-// The tailnet page is no secure context in WebKit, so `navigator.clipboard`
-// and `ClipboardItem` are missing; the bridge supplies them.
-
 function bridge() {
   const invoke = vi.fn(async () => null);
   return { native: { invoke, onEvent: vi.fn() } as unknown as NativeBridge, invoke };

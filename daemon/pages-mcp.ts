@@ -10,7 +10,7 @@ const INSTRUCTIONS =
   'The page must be one self-contained file: inline its CSS and JavaScript and embed images and fonts as data: URLs, ' +
   'because it has no network access and cannot load other files. Links to websites do nothing. ' +
   'The tab reloads by itself when the file changes, so after an edit do not call show_page again. ' +
-  'On an iPad or in a browser its scripts do not run, so keep the important content in the HTML itself.';
+  'Opened in a plain browser client its scripts do not run, so keep the important content in the HTML itself.';
 
 async function main(): Promise<void> {
   const socket = process.env.OMNIFEX_PAGES_SOCKET;

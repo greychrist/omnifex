@@ -181,7 +181,7 @@ private final class Host: NSObject, WKNavigationDelegate, WKScriptMessageHandler
         #expect(try await run(native: true, appPolicy: appPagePolicy(), pick: \.scripts) { _ in false } == Escaped())
     }
 
-    /// Scripts off and no native help, which is all an iPad's Safari has.
+    /// Scripts off and no native help, which is all a plain browser has.
     @Test func nothingGetsOutInABrowser() async throws {
         #expect(try await run(native: false, appPolicy: appPagePolicy(), pick: \.static) { _ in false } == Escaped())
     }

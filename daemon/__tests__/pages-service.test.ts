@@ -39,7 +39,7 @@ const named = (c: FakeClient, channel: string) => c.pushes.filter((p) => p.chann
 
 beforeEach(() => {
   dir = realpathSync(mkdtempSync(join(tmpdir(), 'pages-')));
-  clients = [client('mac'), client('ipad')];
+  clients = [client('mac'), client('browser')];
   service = make();
 });
 afterEach(() => {
@@ -93,7 +93,7 @@ describe('pages service', () => {
 
   it('follows that client across a reconnect', async () => {
     service.noteSender('s1', clients[1]);
-    clients = [clients[0], client('ipad')];
+    clients = [clients[0], client('browser')];
     await show(write('a.html', 'x'));
     expect(named(clients[1], 'page-shown')[0].focus).toBe(true);
   });

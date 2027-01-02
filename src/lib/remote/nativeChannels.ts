@@ -1,6 +1,6 @@
 /**
  * Channels the native app serves, never the daemon. One list, three readers: the daemon's rpc allowlist, the shim, and NativeChannels.swift. Pure data, no imports.
- * Only what needs the machine the window is on belongs here; anything headless lives in the daemon, where the iPad reaches it.
+ * Only what needs the machine the window is on belongs here; anything headless lives in the daemon.
  */
 
 export const NATIVE_INVOKE_CHANNELS: readonly string[] = [

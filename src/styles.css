@@ -1178,27 +1178,12 @@ mark[data-find].is-active {
   outline: 1px solid rgba(202, 138, 4, 0.9);
 }
 
-/* Classes set on <html> by useLayoutMode(); unlayered so they beat utilities. */
-html.omnifex-touch pre,
+/* Set on <html> by useLayoutMode(); unlayered so it beats utilities. */
 html.omnifex-narrow pre {
   overflow-x: auto;
   white-space: pre;
-  -webkit-overflow-scrolling: touch;
   overscroll-behavior-x: contain;
 }
-html.omnifex-touch button,
-html.omnifex-touch [role="button"] {
-  min-height: 44px;
-  min-width: 44px;
-}
-html.omnifex-touch body {
-  -webkit-tap-highlight-color: transparent;
-  overscroll-behavior-y: contain;
-}
-html.omnifex-web {
-  padding-top: env(safe-area-inset-top, 0px);
-}
-
 
 /* svgGraph.applyHighlight sets `data-highlighting` on the <svg> and `.diagram-hl` on lit elements. */
 .omnifex-diagram-interactive g.node {

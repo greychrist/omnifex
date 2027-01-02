@@ -1,6 +1,5 @@
 import { PermissionAskNotes } from "@/components/PermissionAskNotes";
 import { useEffect, useMemo, useState } from "react";
-import { useLayoutMode } from '@/hooks/useLayoutMode';
 import * as SelectPrimitive from "@radix-ui/react-select";
 import { Check, Clock, Shield, ShieldCheck, ShieldX } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -88,7 +87,6 @@ export function PermissionCard({ request, onAllow, onDeny }: PermissionCardProps
 
 // Separate component so its hooks never sit after PermissionCard's Codex early return.
 function ClaudePermissionCard({ request, onAllow, onDeny }: PermissionCardProps) {
-  const layout = useLayoutMode();
   const {
     toolName,
     toolInput,
@@ -278,11 +276,7 @@ function ClaudePermissionCard({ request, onAllow, onDeny }: PermissionCardProps)
         )}
 
         <div
-          className={cn(
-            'flex items-center justify-between gap-2 pt-1',
-            // Deny last on touch, so the destructive choice isn't under a resting thumb.
-            layout.touch && 'flex-col-reverse items-stretch gap-2 pt-2 [&_button]:min-h-12 [&_button]:text-sm [&_button]:justify-center',
-          )}
+          className="flex items-center justify-between gap-2 pt-1"
         >
           <Button
             size="sm"
@@ -293,7 +287,7 @@ function ClaudePermissionCard({ request, onAllow, onDeny }: PermissionCardProps)
             <ShieldX className="h-3.5 w-3.5 mr-1" />
             Deny
           </Button>
-          <div className={cn('flex gap-2', layout.touch && 'flex-col items-stretch')}>
+          <div className="flex gap-2">
             {suppressAlwaysAllowRule ? (
               <Button
                 size="sm"

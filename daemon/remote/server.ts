@@ -1,4 +1,4 @@
-// No authentication: the bind address is the boundary.
+// No authentication: listening on loopback only is the boundary.
 import { randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { createReadStream, existsSync, statSync } from 'node:fs';
@@ -32,7 +32,6 @@ export interface RemoteServerLogger {
 
 export interface RemoteServerDeps {
   host: string;
-  extraHosts?: string[];
   port: number;
   daemonVersion: string;
   capabilities?: Record<string, unknown>;
@@ -41,11 +40,6 @@ export interface RemoteServerDeps {
     health(): unknown;
     sessions(): unknown;
     projects(): unknown;
-    push?: {
-      publicKey(): string;
-      subscribe(body: unknown): unknown;
-      unsubscribe(body: unknown): unknown;
-    };
   };
   log?: RemoteServerLogger;
   heartbeatMs?: number;
@@ -55,10 +49,7 @@ export interface RemoteServer extends ProtocolServer {
   listen(): Promise<{ host: string; port: number }>;
   close(): Promise<void>;
   readonly address: { host: string; port: number } | null;
-  readonly hosts: readonly string[];
-  addHost(host: string): Promise<boolean>;
   readonly connectionsSeen: number;
-  subscriberCount(sessionId: string): number;
   subscribers(sessionId: string): readonly ClientContext[];
 }
 
@@ -70,7 +61,6 @@ const MIME: Record<string, string> = {
   '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
-  '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.ico': 'image/x-icon',
@@ -109,7 +99,6 @@ export function createRemoteServer(deps: RemoteServerDeps): RemoteServer {
   const subscribers = new Map<string, Set<Connection>>();
   let http: Server | null = null;
   let wss: WebSocketServer | null = null;
-  let extras: { host: string; http: Server; wss: WebSocketServer }[] = [];
   let heartbeat: NodeJS.Timeout | null = null;
   let address: { host: string; port: number } | null = null;
 
@@ -269,7 +258,6 @@ export function createRemoteServer(deps: RemoteServerDeps): RemoteServer {
       'content-type': 'application/json; charset=utf-8',
       'content-length': Buffer.byteLength(text),
       'cache-control': 'no-store',
-      // Any origin may read: reachability is the tailnet's job.
       'access-control-allow-origin': '*',
     });
     res.end(text);
@@ -304,8 +292,7 @@ export function createRemoteServer(deps: RemoteServerDeps): RemoteServer {
     res.writeHead(200, {
       'content-type': MIME[extname(file).toLowerCase()] ?? 'application/octet-stream',
       'content-length': st.size,
-      // The service worker and manifest must be re-fetched freely.
-      'cache-control': extname(file) === '.html' || file.endsWith('sw.js') ? 'no-cache' : 'public, max-age=3600',
+      'cache-control': extname(file) === '.html' ? 'no-cache' : 'public, max-age=3600',
     });
     if (req.method === 'HEAD') {
       res.end();
@@ -315,59 +302,11 @@ export function createRemoteServer(deps: RemoteServerDeps): RemoteServer {
     return true;
   }
 
-  function readJsonBody(req: IncomingMessage, limit = 64 * 1024): Promise<unknown> {
-    return new Promise((resolvePromise, reject) => {
-      let size = 0;
-      const chunks: Buffer[] = [];
-      req.on('data', (c: Buffer) => {
-        size += c.length;
-        if (size > limit) {
-          reject(new Error('body too large'));
-          req.destroy();
-          return;
-        }
-        chunks.push(c);
-      });
-      req.on('end', () => {
-        try {
-          resolvePromise(chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {});
-        } catch (err) {
-          reject(err instanceof Error ? err : new Error(String(err)));
-        }
-      });
-      req.on('error', reject);
-    });
-  }
-
   function onRequest(req: IncomingMessage, res: ServerResponse): void {
     const url = new URL(req.url ?? '/', 'http://localhost');
 
-    if (req.method === 'POST' && url.pathname.startsWith('/api/push/')) {
-      const push = deps.api.push;
-      if (!push) {
-        json(res, 404, { error: 'push not enabled' });
-        return;
-      }
-      readJsonBody(req)
-        .then((body) => {
-          if (url.pathname === '/api/push/subscribe') json(res, 200, push.subscribe(body));
-          else if (url.pathname === '/api/push/unsubscribe') json(res, 200, push.unsubscribe(body));
-          else json(res, 404, { error: 'not found' });
-        })
-        .catch((err: unknown) => {
-          json(res, 400, { error: err instanceof Error ? err.message : String(err) });
-        });
-      return;
-    }
-
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       json(res, 405, { error: 'method not allowed' });
-      return;
-    }
-    if (url.pathname === '/api/push/vapid-public-key') {
-      const push = deps.api.push;
-      if (!push) json(res, 404, { error: 'push not enabled' });
-      else json(res, 200, { publicKey: push.publicKey() });
       return;
     }
     switch (url.pathname) {
@@ -386,32 +325,6 @@ export function createRemoteServer(deps: RemoteServerDeps): RemoteServer {
     }
   }
 
-  async function listenOn(host: string, port: number): Promise<boolean> {
-    const extraHttp = createServer(onRequest);
-    const extraWss = new WebSocketServer({ server: extraHttp, path: '/ws', verifyClient: refusesSandboxedFrames });
-    extraWss.on('connection', onSocket);
-    // `ws` re-emits the http server's errors; the bind failure is logged below.
-    extraWss.on('error', () => {});
-    const ok = await new Promise<boolean>((done) => {
-      extraHttp.once('error', (err) => {
-        log.warn('could not listen on an extra host', { host, port, error: String(err) });
-        extraWss.close();
-        done(false);
-      });
-      extraHttp.listen(port, host, () => done(true));
-    });
-    if (ok) {
-      extras.push({ host, http: extraHttp, wss: extraWss });
-      log.info('listening', { host, port, ws: '/ws' });
-    }
-    return ok;
-  }
-
-  async function listenExtras(port: number): Promise<void> {
-    for (const host of deps.extraHosts ?? []) await listenOn(host, port);
-  }
-
-
   return {
     get clients() {
       return [...connections];
@@ -422,24 +335,12 @@ export function createRemoteServer(deps: RemoteServerDeps): RemoteServer {
     get address() {
       return address;
     },
-    subscriberCount(sessionId) {
-      return subscribers.get(sessionId)?.size ?? 0;
-    },
     subscribers(sessionId) {
       return [...(subscribers.get(sessionId) ?? [])];
     },
 
     register(h) {
       handlers = h;
-    },
-
-    get hosts() {
-      return address ? [deps.host, ...extras.map((e) => e.host)] : [];
-    },
-
-    addHost(host) {
-      if (!address) return Promise.resolve(false);
-      return listenOn(host, address.port);
     },
 
     pushToSession(sessionId, message: SessionScopedPush) {
@@ -480,7 +381,7 @@ export function createRemoteServer(deps: RemoteServerDeps): RemoteServer {
               : { host: deps.host, port: deps.port };
           address = bound;
           log.info('listening', { ...bound, ws: '/ws' });
-          void listenExtras(bound.port).then(() => resolvePromise(bound));
+          resolvePromise(bound);
         });
       });
     },
@@ -507,11 +408,6 @@ export function createRemoteServer(deps: RemoteServerDeps): RemoteServer {
           return;
         }
         wss?.close();
-        for (const extra of extras) {
-          extra.wss.close();
-          extra.http.close();
-        }
-        extras = [];
         http.close(() => finish());
         http = null;
         wss = null;

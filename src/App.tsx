@@ -24,16 +24,13 @@ import { AccountPickerDialog } from "@/components/AccountPickerDialog";
 import { Toast, ToastContainer } from "@/components/ui/toast";
 import { TabManager } from "@/components/TabManager";
 import { TabContent } from "@/components/TabContent";
-import { RemoteConnectionBanner, PushEnableBar } from "@/components/RemoteConnectionBanner";
+import { RemoteConnectionBanner } from "@/components/RemoteConnectionBanner";
 import { useLayoutMode } from "@/hooks/useLayoutMode";
-import { useKeyboardInset } from "@/hooks/useKeyboardInset";
-import { deepLinkedSessionId } from "@/lib/remote/push";
 import { useTabState } from "@/hooks/useTabState";
 import { StartupIntro } from "@/components/StartupIntro";
 import { fireAndLog, logAndForget } from "@/lib/fireAndLog";
 import { buildCliReviewLaunch } from "@/lib/cliReviewLaunch";
 import { seedInitialSettingsTab } from '@/lib/settingsInitialTab';
-import { APP_ROOT_HEIGHT } from '@/lib/viewport';
 
 type View = 
   | "welcome" 
@@ -51,10 +48,9 @@ type View =
 function AppContent() {
   const [view, setView] = useState<View>("tabs");
   const { createSettingsTab, createLimaTab, createBrainTab, createCostReportTab } = useTabState();
-  const { tabs, activeTabId, setActiveTab, updateTab, addTab } = useTabContext();
-  // Called for the subscription: the root starts the store that mirrors `omnifex-narrow`/`-touch`/`-web` onto <html>.
+  const { activeTabId, setActiveTab, updateTab, addTab } = useTabContext();
+  // Called for the subscription: the root starts the store that mirrors `omnifex-narrow` onto <html>.
   useLayoutMode();
-  useKeyboardInset();
   useNotifications(activeTabId, setActiveTab, updateTab);
   const [projects, setProjects] = useState<Project[]>([]);
   const [selectedProject, setSelectedProject] = useState<Project | null>(null);
@@ -166,55 +162,6 @@ function AppContent() {
     window.addEventListener('keydown', handleKeyDown);
     return () => { window.removeEventListener('keydown', handleKeyDown); };
   }, [view]);
-
-  // A Web Push notification tap lands on `/#session=<id>`.
-  useEffect(() => {
-    const client = window.__omnifexRemote?.client;
-    if (!client) return;
-    let cancelled = false;
-    const open = async () => {
-      const id = deepLinkedSessionId();
-      if (!id) return;
-      const existing = tabs.find((t) => t.type === 'chat' && t.sessionId === id);
-      if (existing) {
-        setActiveTab(existing.id);
-        setView('tabs');
-        return;
-      }
-      try {
-        const [sessions, projects] = await Promise.all([
-          client.request('session.list', {}),
-          client.request('project.list', {}),
-        ]);
-        if (cancelled) return;
-        const summary = sessions.find((s) => s.sessionId === id);
-        const project = summary ? projects.find((p) => p.projectId === summary.projectId) : undefined;
-        if (!summary || !project) return;
-        const tabId = addTab({
-          type: 'chat',
-          title: summary.title ?? project.title ?? 'Session',
-          agent: summary.agent,
-          sessionId: id,
-          initialProjectPath: project.path,
-          status: 'idle',
-          hasUnsavedChanges: false,
-          icon: 'message-square',
-        });
-        setActiveTab(tabId);
-        setView('tabs');
-      } catch (err) {
-        console.warn('[remote] deep link failed:', err);
-      } finally {
-        if (location.hash.includes('session=')) history.replaceState(null, '', location.pathname + location.search);
-      }
-    };
-    void open();
-    const onHash = () => { void open(); };
-    window.addEventListener('hashchange', onHash);
-    return () => { cancelled = true; window.removeEventListener('hashchange', onHash); };
-    // Runs once per hash change; `tabs` is read fresh inside via closure at call time.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   useEffect(() => {
     const handleClaudeNotFound = () => {
@@ -437,7 +384,7 @@ function AppContent() {
   };
 
   return (
-    <div className={`${APP_ROOT_HEIGHT} flex flex-col`}>
+    <div className="h-screen flex flex-col">
       <CustomTitlebar
         onLimaClick={() => createLimaTab()}
         onBrainClick={() => createBrainTab()}
@@ -446,7 +393,6 @@ function AppContent() {
         onCliReviewClick={handleCliReviewLaunch}
       />
       <RemoteConnectionBanner />
-      <PushEnableBar />
 
       <div className="flex-1 overflow-hidden">
         {renderContent()}

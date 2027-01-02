@@ -1,7 +1,4 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
-import { useRef } from 'react';
-import { useLayoutMode } from '@/hooks/useLayoutMode';
-import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import { motion, AnimatePresence } from "framer-motion";
 import { Copy, Check, RefreshCw, Hash, Trash2, ChevronDown, ChevronUp, ExternalLink, Bot } from "lucide-react";
 import { TooltipProvider, TooltipSimple } from "@/components/ui/tooltip-modern";
@@ -109,9 +106,6 @@ export const SessionList: React.FC<SessionListProps> = ({
 }) => {
   const { accounts } = useAccounts();
   const [refreshing, setRefreshing] = useState(false);
-  const listRef = useRef<HTMLDivElement>(null);
-  const layout = useLayoutMode();
-  const pull = usePullToRefresh(listRef, onRefresh, layout.touch);
 
   const handleRefreshClick = async () => {
     if (!onRefresh || refreshing) return;
@@ -501,20 +495,10 @@ export const SessionList: React.FC<SessionListProps> = ({
         </div>
       )}
 
-
       {/* Outer div clips the sticky thead to the radius; inner scrolls. One div lets the header bleed past the corners. */}
       <AnimatePresence mode="popLayout">
         <div className="rounded-md border border-border/40 overflow-hidden flex-1 min-h-0 flex flex-col">
-          {(pull.progress > 0 || pull.refreshing) && (
-            <div
-              className="flex items-center justify-center text-muted-foreground overflow-hidden transition-[height]"
-              style={{ height: `${Math.min(48, Math.round(pull.progress * 48))}px` }}
-              aria-hidden
-            >
-              <RefreshCw className={cn('h-4 w-4', pull.refreshing && 'animate-spin')} style={{ opacity: Math.min(1, pull.progress) }} />
-            </div>
-          )}
-          <div ref={listRef} className="overflow-y-auto flex-1 min-h-0">
+          <div className="overflow-y-auto flex-1 min-h-0">
           <table className="w-full text-sm">
             {/* Opaque, no backdrop-blur: rows scroll under the sticky header, and blur bleeds past the rounded corners. */}
             <thead className="sticky top-0 z-10 bg-muted text-[11px] uppercase tracking-wider text-muted-foreground">

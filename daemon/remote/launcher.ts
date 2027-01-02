@@ -1,7 +1,7 @@
 // Same protocol version can mean different code, so a daemon reporting another app version is replaced.
 import { get as httpGet } from 'node:http';
 
-import { isLoopbackHost, type ServerConfig } from './config';
+import type { ServerConfig } from './config';
 
 export interface DaemonHealth {
   version: string;
@@ -44,19 +44,6 @@ export function wsUrlFor(config: Pick<ServerConfig, 'host' | 'port'>): string {
   return `ws://${config.host}:${config.port}/ws`;
 }
 
-const LOOPBACK = '127.0.0.1';
-
-// The Mac app must use loopback: WebKit runs non-loopback http without JIT (~5x slower) and without a secure context.
-async function localUrl(
-  result: EnsureResult,
-  config: Pick<ServerConfig, 'host' | 'port'>,
-  probe: (healthUrl: string) => Promise<DaemonHealth | null>,
-): Promise<EnsureResult> {
-  if (!result.url || isLoopbackHost(config.host)) return result;
-  const loopback = { host: LOOPBACK, port: config.port };
-  return (await probe(healthUrlFor(loopback))) ? { ...result, url: wsUrlFor(loopback) } : result;
-}
-
 // A daemon that does not report `sessions.inFlight` must read as idle, so a newer build can replace it.
 export function parseDaemonHealth(body: string): DaemonHealth | null {
   try {
@@ -93,13 +80,6 @@ export function createRemoteLauncher(deps: RemoteLauncherDeps): RemoteLauncher {
     return false;
   }
 
-  // Also probe loopback: a daemon started before Tailscale came up listens only there.
-  async function probeDaemon(config: ServerConfig): Promise<DaemonHealth | null> {
-    const found = await deps.probe(healthUrlFor(config));
-    if (found || isLoopbackHost(config.host)) return found;
-    return deps.probe(healthUrlFor({ host: LOOPBACK, port: config.port }));
-  }
-
   function readConfig(): ServerConfig | null {
     try {
       return deps.config();
@@ -114,7 +94,7 @@ export function createRemoteLauncher(deps: RemoteLauncherDeps): RemoteLauncher {
       log('could not reach the running daemon to stop it; using it as is', meta);
       return ws;
     }
-    if (!(await waitUntil(async () => (await probeDaemon(config)) === null))) {
+    if (!(await waitUntil(async () => (await deps.probe(healthUrlFor(config))) === null))) {
       log('daemon did not exit in time; using it as is', meta);
       return ws;
     }
@@ -126,7 +106,7 @@ export function createRemoteLauncher(deps: RemoteLauncherDeps): RemoteLauncher {
       log('daemon could not be spawned');
       return up(null);
     }
-    if (await waitUntil(async () => (await probeDaemon(config)) !== null)) {
+    if (await waitUntil(async () => (await deps.probe(healthUrlFor(config))) !== null)) {
       log('daemon started', { health: healthUrlFor(config) });
       return up(ws);
     }
@@ -140,7 +120,7 @@ export function createRemoteLauncher(deps: RemoteLauncherDeps): RemoteLauncher {
     const health = healthUrlFor(config);
     const ws = wsUrlFor(config);
 
-    const running = await probeDaemon(config);
+    const running = await deps.probe(health);
     if (running) {
       // A dev build retires only a daemon running its own script; anything else may be the installed app's, with live sessions.
       if (deps.appBuild !== undefined && running.script !== deps.appScript) {
@@ -177,7 +157,7 @@ export function createRemoteLauncher(deps: RemoteLauncherDeps): RemoteLauncher {
     const health = healthUrlFor(config);
     const ws = wsUrlFor(config);
 
-    const running = await probeDaemon(config);
+    const running = await deps.probe(health);
     if (running) {
       const meta = { version: running.version, inFlight: running.inFlight };
       log('restarting the daemon', meta);
@@ -197,20 +177,12 @@ export function createRemoteLauncher(deps: RemoteLauncherDeps): RemoteLauncher {
     return p;
   }
 
-  function local(fn: () => Promise<EnsureResult>): () => Promise<EnsureResult> {
-    return async () => {
-      const result = await fn();
-      const config = readConfig();
-      return config ? localUrl(result, config, deps.probe) : result;
-    };
-  }
-
   function ensure(): Promise<EnsureResult> {
-    return inFlight ?? occupy(local(attempt), null);
+    return inFlight ?? occupy(attempt, null);
   }
 
   function restart(): Promise<EnsureResult> {
-    return occupy(local(restartAttempt), inFlight);
+    return occupy(restartAttempt, inFlight);
   }
 
   return { ensure, restart };

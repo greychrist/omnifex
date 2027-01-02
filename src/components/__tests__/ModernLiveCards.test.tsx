@@ -4,7 +4,6 @@ import '@testing-library/jest-dom/vitest';
 import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 import type { PermissionRequestPayload } from '@/lib/types/permissionRequest';
 
-vi.mock('@/hooks/useLayoutMode', () => ({ useLayoutMode: () => ({ touch: false }) }));
 vi.mock('@/components/PermissionCard', async (orig) => {
   const real = await orig<typeof import('@/components/PermissionCard')>();
   return { ...real, PermissionCard: () => <div data-classic-card /> };

@@ -5,7 +5,6 @@ import { render, screen, cleanup, fireEvent, within } from '@testing-library/rea
 import type { JsonlNode } from '@/types/jsonl';
 import type { WorkEntry } from '@/lib/modernGrouping';
 
-vi.mock('@/hooks/useLayoutMode', () => ({ useLayoutMode: () => ({ touch: false }) }));
 // The diff and markdown read the theme; no ThemeProvider here.
 vi.mock('@/hooks', async (orig) => ({
   ...(await orig<typeof import('@/hooks')>()),

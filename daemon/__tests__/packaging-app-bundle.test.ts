@@ -29,8 +29,8 @@ describe('infoPlist', () => {
     expect(plist).toMatch(/<key>LSMinimumSystemVersion<\/key>\s*<string>27\.0<\/string>/);
   });
 
-  // The page is plain http from the daemon, on 127.0.0.1 or a Tailscale
-  // 100.x address — neither of which App Transport Security allows by default.
+  // The page is plain http from the daemon on 127.0.0.1, which App Transport
+  // Security does not allow by default.
   it('lets the web view load the daemon over plain http', () => {
     expect(plist).toMatch(/<key>NSAllowsLocalNetworking<\/key>\s*<true\/>/);
     expect(plist).toMatch(/<key>NSAllowsArbitraryLoadsInWebContent<\/key>\s*<true\/>/);
