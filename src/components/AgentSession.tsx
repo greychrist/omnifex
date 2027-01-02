@@ -58,6 +58,7 @@ import { ElicitationDialog, type ElicitationRequest } from "./ElicitationDialog"
 import { SessionPermissionsEditor } from "./SessionPermissionsEditor";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { TooltipProvider, TooltipSimple } from "@/components/ui/tooltip-modern";
+import { ScreenshotButtons } from "./ScreenshotButtons";
 import type { JsonlNode } from "@/types/jsonl";
 import { normalizeJsonlNode } from "@/lib/normalizeMessage";
 import { classifyJsonlLine } from '@/lib/jsonlClassifier';
@@ -2575,6 +2576,7 @@ export const AgentSession: React.FC<AgentSessionProps> = ({
                       </Button>
                     </motion.div>
                   </TooltipSimple>
+                  <ScreenshotButtons />
                 </>
               }
             />

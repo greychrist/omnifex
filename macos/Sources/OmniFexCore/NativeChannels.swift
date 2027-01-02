@@ -10,6 +10,7 @@ public enum NativeChannels {
         "shell:listBrowsers",
         "reveal_path_in_finder",
         "open_path",
+        "screenshot:capture",
         "window:minimize",
         "window:maximize",
         "window:close",

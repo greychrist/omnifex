@@ -54,6 +54,20 @@ describe('createPlatform(bridge).openPath', () => {
   });
 });
 
+describe('createPlatform().captureScreenshot', () => {
+  it('asks the Mac app', async () => {
+    const { bridge, invoke } = fakeBridge();
+    await createPlatform(bridge).captureScreenshot('clipboard');
+    expect(invoke).toHaveBeenLastCalledWith('screenshot:capture', { to: 'clipboard' });
+    await createPlatform(bridge).captureScreenshot('file');
+    expect(invoke).toHaveBeenLastCalledWith('screenshot:capture', { to: 'file' });
+  });
+
+  it('is unsupported in the web client', async () => {
+    await expect(createPlatform(null).captureScreenshot('file')).rejects.toThrow(/not available in the web client/);
+  });
+});
+
 describe('createPlatform().listBrowsers', () => {
   it('asks the Mac app', async () => {
     const { bridge, invoke } = fakeBridge();

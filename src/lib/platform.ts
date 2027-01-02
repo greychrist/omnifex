@@ -42,6 +42,8 @@ export interface Platform {
   listBrowsers(): Promise<BrowserInfo[]>;
   openPath(path: string, cwd?: string): Promise<void>;
   revealInFinder(path: string): Promise<void>;
+  /** `file` follows the user's macOS screenshot settings and shows the thumbnail that opens Markup. */
+  captureScreenshot(to: 'clipboard' | 'file'): Promise<void>;
   /** In a browser even when .html files open in an editor; null is the default browser. */
   openFileInBrowser(path: string, browser: string | null): Promise<void>;
 
@@ -66,6 +68,7 @@ export function createPlatform(bridge: NativeBridge | null): Platform {
       listBrowsers: async () => [],
       openPath: () => unsupported('Opening a file'),
       revealInFinder: () => unsupported('Reveal in Finder'),
+      captureScreenshot: () => unsupported('Taking a screenshot'),
       openFileInBrowser: () => unsupported('Opening a file'),
       showNotification: async () => false,
       getAppVersion: async () => 'web',
@@ -96,6 +99,7 @@ export function createPlatform(bridge: NativeBridge | null): Platform {
         browser: browser ?? 'default',
       }).then(() => undefined),
     revealInFinder: (path) => bridge.invoke('reveal_path_in_finder', { path }).then(() => undefined),
+    captureScreenshot: (to) => bridge.invoke('screenshot:capture', { to }).then(() => undefined),
     showNotification: (n) =>
       bridge.invoke('notify:show', { ...n, isError: false, tabId: null }).then(() => true),
     getAppVersion: () => bridge.invoke('get_app_version') as Promise<string>,

@@ -46,13 +46,27 @@ import Testing
     }
 }
 
+@Suite struct ScreenshotCommandTests {
+    @Test func clipboardSkipsTheThumbnail() {
+        #expect(ScreenshotCommand.arguments(to: "clipboard") == ["-i", "-c"])
+    }
+    @Test func fileUsesTheUsersSettingsAndThumbnail() {
+        #expect(ScreenshotCommand.arguments(to: "file") == ["-i", "-p", "-u"])
+    }
+    @Test func anythingElseIsRefused() {
+        #expect(ScreenshotCommand.arguments(to: "/tmp/x.png") == nil)
+        #expect(ScreenshotCommand.arguments(to: nil) == nil)
+    }
+}
+
 @Suite struct BridgeRouterTests {
     @Test func everyNativeChannelIsKnown() {
         #expect(NativeChannels.invoke.contains("remote:url"))
         #expect(NativeChannels.invoke.contains("shell:listBrowsers"))
         #expect(NativeChannels.invoke.contains("drop:paths"))
         #expect(NativeChannels.invoke.contains("notify:remove"))
-        #expect(NativeChannels.invoke.count == 27)
+        #expect(NativeChannels.invoke.contains("screenshot:capture"))
+        #expect(NativeChannels.invoke.count == 28)
         #expect(NativeChannels.events.contains("session-inflight-count"))
     }
 

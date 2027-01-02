@@ -53,6 +53,21 @@ enum NativeHandlers {
             NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
             return nil
         }
+        // Without the grant, `screencapture` silently leaves out every other app's windows.
+        r.register("screenshot:capture") { p, _ in
+            guard let arguments = ScreenshotCommand.arguments(to: BridgeParams.string(p, "to")) else {
+                throw BridgeError("screenshot:capture: `to` must be clipboard or file")
+            }
+            guard CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() else {
+                if let pane = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
+                    NSWorkspace.shared.open(pane)
+                }
+                throw BridgeError("OmniFex needs Screen Recording permission to take a screenshot.")
+            }
+            // A nonzero exit is Escape, not a failure.
+            _ = try await Spawn.output("/usr/sbin/screencapture", arguments, timeout: 300)
+            return nil
+        }
         r.register("open_path") { p, caller in
             guard let raw = BridgeParams.string(p, "path"), !raw.isEmpty else { throw BridgeError("open_path: path is required") }
             let cwd = BridgeParams.string(p, "cwd", "project_path")

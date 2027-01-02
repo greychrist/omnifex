@@ -92,3 +92,14 @@ public enum BridgeParams {
         return d[key] as? [String: Any]
     }
 }
+
+public enum ScreenshotCommand {
+    /// `clipboard` is ⌃⇧⌘4 and `file` is ⇧⌘4. `-u` is refused without `-p` or a file name.
+    public static func arguments(to destination: String?) -> [String]? {
+        switch destination {
+        case "clipboard": ["-i", "-c"]
+        case "file": ["-i", "-p", "-u"]
+        default: nil
+        }
+    }
+}
