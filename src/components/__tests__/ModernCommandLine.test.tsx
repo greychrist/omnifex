@@ -26,10 +26,12 @@ function draw(item: ModernItem, ctx: Partial<ModernRowContext> = {}) {
 }
 
 describe('Modern command line', () => {
-  it('draws a slash command as a line in plain words on the right, a line leading into it and a bar closing it, with no bubble or badge', () => {
+  it('draws a slash command as a line in plain words on the right, with a line leading into it over a wash that ends in its icon block, with no bubble or badge', () => {
     const { container } = draw(command('/compact', 'keep the plan'));
-    expect(container.querySelector('[data-command-rail] svg.lucide-scissors')).not.toBeNull();
-    expect(container.querySelector('[data-lead-in]')).not.toBeNull();
+    expect(container.querySelector('[data-command-rail]')).toHaveClass('modern-command-wash');
+    expect(container.querySelector('[data-command-rail]')!.firstElementChild).toHaveAttribute('data-lead-in');
+    expect(container.querySelector('[data-command-icon] svg.lucide-scissors')).not.toBeNull();
+    expect(container.querySelectorAll('[data-command-rail] svg')).toHaveLength(1);
     expect(screen.getByText('Compact').closest('[data-slot="trace-line"]')).not.toBeNull();
     expect(screen.getByText('keep the plan')).toBeInTheDocument();
     expect(container.querySelector('.modern-prompt, .modern-prompt-line, [data-prompt-badge]')).toBeNull();
@@ -41,10 +43,10 @@ describe('Modern command line', () => {
     expect(container.querySelector('[data-command-rail] svg.lucide-history')).not.toBeNull();
   });
 
-  const iconColor = (c: HTMLElement) => (c.querySelector('[data-command-rail] [data-slot="trace-icon"]') as HTMLElement).style.color;
+  const iconColor = (c: HTMLElement) => (c.querySelector('[data-command-rail]') as HTMLElement).style.getPropertyValue('--command-accent');
 
   it('colors the icon of /model and /effort as the pickers do, and a bare /model as any command', () => {
-    expect(iconColor(draw(command('/model', 'fable')).container)).toBe('rgb(168, 85, 247)');
+    expect(iconColor(draw(command('/model', 'fable')).container)).toBe('#a855f7');
     cleanup();
     expect(iconColor(draw(command('/effort', 'high')).container)).toBe('var(--color-yellow-600)');
     cleanup();
@@ -62,12 +64,14 @@ describe('Modern command line', () => {
       </MessageRenderingPreviewProvider>,
     );
     expect(container.querySelector('[data-command-rail] svg.lucide-heart-pulse')).not.toBeNull();
-    expect(iconColor(container)).toBe('rgb(34, 197, 94)');
+    expect(iconColor(container)).toBe('#22c55e');
   });
 
-  it('draws the lead-in line and the bar in the icon color', () => {
-    const { container } = draw(command('/effort', 'high'));
-    expect((container.querySelector('[data-command-rail]') as HTMLElement).style.getPropertyValue('--command-accent')).toBe('var(--color-yellow-600)');
+  // Right-aligned names differ in length, so an icon before the name landed somewhere new on every row.
+  it('puts the icon after the name, at the same edge on every row', () => {
+    const { container } = draw(command('/compact'));
+    const rail = container.querySelector('[data-command-rail]')!;
+    expect(rail.lastElementChild).toHaveAttribute('data-command-icon');
   });
 
   it('leaves the name in the text color, so only the icon is tinted', () => {
@@ -98,7 +102,8 @@ describe('Modern command line', () => {
     expect(screen.getByText('first line…')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Review/ }));
     expect(screen.queryByText('first line…')).toBeNull();
-    expect(screen.getByText(/second line/)).toBeInTheDocument();
+    // Muted text is too faint over the wash.
+    expect(screen.getByText(/second line/).parentElement).toHaveClass('text-foreground/85');
   });
 
   it('keeps Resend, Copy and Raw JSON', () => {

@@ -144,11 +144,20 @@ html {
 .modern-format .modern-prompt-line.modern-card-plain {
   border-left-color: var(--color-border);
 }
-.modern-format .modern-command-rail {
-  border-right: 1px solid color-mix(in oklab, var(--command-accent, var(--color-border)) 60%, transparent);
+.modern-format .modern-command-wash {
+  background: linear-gradient(to right, transparent 15%, color-mix(in oklab, var(--command-accent, var(--color-muted-foreground)) 20%, transparent));
+}
+.theme-light .modern-format .modern-command-wash {
+  background: linear-gradient(to right, transparent 15%, color-mix(in oklab, var(--command-accent, var(--color-muted-foreground)) 30%, transparent));
 }
 .modern-format .modern-lead-in {
-  background: linear-gradient(to right, transparent, color-mix(in oklab, var(--command-accent, var(--color-border)) 60%, transparent));
+  background: linear-gradient(to right, transparent, color-mix(in oklab, var(--command-accent, var(--color-muted-foreground)) 60%, transparent));
+}
+.modern-format .modern-command-icon {
+  --fill: var(--command-accent, var(--color-muted-foreground));
+  background-color: var(--fill);
+  /* Near-black on a light fill, white on a dark one: the user picks the color, and dark red under a black icon is unreadable. */
+  color: oklch(from var(--fill) clamp(0.2, (0.6 - l) * 999, 1) 0 0);
 }
 .modern-format .modern-prompt-chip {
   background-color: var(--modern-prompt-tint, oklch(0.45 0.15 255));

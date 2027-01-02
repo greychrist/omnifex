@@ -25,23 +25,27 @@ export function accentColor(accent: LineAccent | undefined): string | undefined 
   return modelOwnColor(accent.model, screenChartMode()) ?? undefined;
 }
 
-/** Marks something the user did; Claude's own lines have no rail. */
-function CommandRail({ color, children }: { color: string | undefined; children: React.ReactNode }) {
+/** Marks something the user did; Claude's own lines have no rail. The icon comes last so that icons line up from row to row. */
+function CommandRail({ line, children }: { line: ModernLine; children: React.ReactNode }) {
+  const color = accentColor(line.accent);
   return (
     <div
       data-command-rail
-      className="flex w-full min-w-0 items-start gap-3"
+      className="modern-command-wash flex w-full min-w-0 items-start gap-3 rounded-r-lg"
       style={color ? { '--command-accent': color } as React.CSSProperties : undefined}
     >
-      <span data-lead-in aria-hidden="true" className="modern-lead-in mt-[14px] h-px min-w-0 flex-1" />
-      <div className="modern-command-rail min-w-0 max-w-[80%] py-[5px] pr-3.5">{children}</div>
+      <span data-lead-in aria-hidden="true" className="modern-lead-in mt-4 h-px min-w-0 flex-1" />
+      <div className="min-w-0 max-w-[80%] py-1.5">{children}</div>
+      <span data-command-icon aria-hidden="true" className="modern-command-icon flex size-8 shrink-0 items-center justify-center rounded-r-lg">
+        <IconRenderer name={line.icon} className="size-[18px]" />
+      </span>
     </div>
   );
 }
 
 export function RecordLine({ line, rail = false }: { line: ModernLine; rail?: boolean }) {
   const content = <LineContent line={line} rail={rail} />;
-  return rail ? <CommandRail color={accentColor(line.accent)}>{content}</CommandRail> : content;
+  return rail ? <CommandRail line={line}>{content}</CommandRail> : content;
 }
 
 function LineContent({ line, rail }: { line: ModernLine; rail: boolean }) {
@@ -50,7 +54,7 @@ function LineContent({ line, rail }: { line: ModernLine; rail: boolean }) {
   const accent = color ? { color } : undefined;
   const head = (
     <TraceLine status={line.tone}>
-      <TraceIcon style={accent}><IconRenderer name={line.icon} className={rail ? 'size-3.5' : undefined} /></TraceIcon>
+      {!rail && <TraceIcon style={accent}><IconRenderer name={line.icon} /></TraceIcon>}
       <TraceTitle {...(rail ? { className: 'font-medium text-foreground' } : { style: accent })}>{line.title}</TraceTitle>
       {line.detail && <TraceDescription style={rail && line.tintDetail ? accent : undefined} className="min-w-0 shrink truncate">{line.detail}</TraceDescription>}
       {line.preview && !open && <TraceDescription className="min-w-0 shrink truncate">{line.preview}</TraceDescription>}
@@ -62,7 +66,7 @@ function LineContent({ line, rail }: { line: ModernLine; rail: boolean }) {
       <Trace data-record-line>
         <TraceCollapsible open={open} onOpenChange={setOpen}>
           <TraceCollapsibleTrigger>{head}</TraceCollapsibleTrigger>
-          {open && <TraceCollapsibleContent><Body line={line} /></TraceCollapsibleContent>}
+          {open && <TraceCollapsibleContent className={rail ? 'text-foreground/85' : undefined}><Body line={line} /></TraceCollapsibleContent>}
         </TraceCollapsible>
       </Trace>
     );

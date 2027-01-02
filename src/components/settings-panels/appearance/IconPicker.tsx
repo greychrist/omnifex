@@ -14,6 +14,44 @@ const SORTED_ICONS: readonly IconName[] = (() => {
     : rest;
 })();
 
+export const IconGrid: React.FC<{ value: IconName; onChange: (v: IconName) => void }> = ({ value, onChange }) => (
+  <div
+    className="grid grid-cols-6 gap-1 max-h-96 overflow-y-auto"
+    role="listbox"
+    aria-label="Icon"
+  >
+    {SORTED_ICONS.map((name) => {
+      const selected = name === value;
+      return (
+        <button
+          key={name}
+          type="button"
+          role="option"
+          aria-selected={selected}
+          title={name}
+          onClick={() => { onChange(name); }}
+          className={cn(
+            "flex h-16 w-16 flex-col items-center justify-center gap-1 rounded-md border border-transparent bg-popover px-1 hover:bg-accent focus:outline-none focus:ring-1 focus:ring-ring",
+            selected && "border-primary bg-accent",
+          )}
+        >
+          {name === "none" ? (
+            <span className="text-muted-foreground text-sm">—</span>
+          ) : (
+            <IconRenderer name={name} className="h-5 w-5" />
+          )}
+          <span
+            className="block w-full truncate text-center leading-tight text-muted-foreground"
+            style={{ fontSize: "9px" }}
+          >
+            {name}
+          </span>
+        </button>
+      );
+    })}
+  </div>
+);
+
 export const IconPicker: React.FC<{ value: IconName; onChange: (v: IconName) => void }> = ({
   value,
   onChange,
@@ -46,41 +84,7 @@ export const IconPicker: React.FC<{ value: IconName; onChange: (v: IconName) => 
         </button>
       }
       content={
-        <div
-          className="grid grid-cols-6 gap-1 max-h-96 overflow-y-auto"
-          role="listbox"
-          aria-label="Icon"
-        >
-          {SORTED_ICONS.map((name) => {
-            const selected = name === value;
-            return (
-              <button
-                key={name}
-                type="button"
-                role="option"
-                aria-selected={selected}
-                title={name}
-                onClick={() => { onChange(name); setOpen(false); }}
-                className={cn(
-                  "flex h-16 w-16 flex-col items-center justify-center gap-1 rounded-md border border-transparent bg-popover px-1 hover:bg-accent focus:outline-none focus:ring-1 focus:ring-ring",
-                  selected && "border-primary bg-accent",
-                )}
-              >
-                {name === "none" ? (
-                  <span className="text-muted-foreground text-sm">—</span>
-                ) : (
-                  <IconRenderer name={name} className="h-5 w-5" />
-                )}
-                <span
-                  className="block w-full truncate text-center leading-tight text-muted-foreground"
-                  style={{ fontSize: "9px" }}
-                >
-                  {name}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+        <IconGrid value={value} onChange={(name) => { onChange(name); setOpen(false); }} />
       }
     />
   );
