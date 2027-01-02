@@ -308,12 +308,8 @@ interface TabManagerProps {
 /** Matches the `w-8` edge fades. */
 export const TAB_REVEAL_MARGIN_PX = 32;
 
-function footprint(el: HTMLElement | null): number {
-  if (!el) return 0;
-  const style = getComputedStyle(el);
-  return el.getBoundingClientRect().width
-    + (parseFloat(style.marginLeft) || 0)
-    + (parseFloat(style.marginRight) || 0);
+function slotWidth(el: HTMLElement | null): number {
+  return el?.getBoundingClientRect().width ?? 0;
 }
 
 export const TabManager: React.FC<TabManagerProps> = ({ className }) => {
@@ -332,8 +328,9 @@ export const TabManager: React.FC<TabManagerProps> = ({ className }) => {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [showLeftScroll, setShowLeftScroll] = useState(false);
   const [showRightScroll, setShowRightScroll] = useState(false);
-  const leftScrollRef = useRef<HTMLButtonElement>(null);
-  const rightScrollRef = useRef<HTMLButtonElement>(null);
+  const [overflows, setOverflows] = useState(false);
+  const leftSlotRef = useRef<HTMLDivElement>(null);
+  const rightSlotRef = useRef<HTMLDivElement>(null);
   const [draggedTabId, setDraggedTabId] = useState<string | null>(null);
   const [pendingCloseId, setPendingCloseId] = useState<string | null>(null);
   // Ref so the keyboard listener always reaches the current close handler.
@@ -404,20 +401,17 @@ export const TabManager: React.FC<TabManagerProps> = ({ className }) => {
     };
   }, [tabs, activeTabId, createProjectsTab, closeTab, switchToTab]);
 
-  // Measure with the arrows' width given back, or a mounted arrow keeps itself up.
+  // Measure with the slots' width given back, or the slots keep themselves up.
   const checkScrollButtons = () => {
     const container = scrollContainerRef.current;
     if (!container) return;
 
     const { scrollLeft, scrollWidth, clientWidth } = container;
-    const reclaimable = footprint(leftScrollRef.current) + footprint(rightScrollRef.current);
-    if (clientWidth + reclaimable >= scrollWidth - 1) {
-      setShowLeftScroll(false);
-      setShowRightScroll(false);
-      return;
-    }
-    setShowLeftScroll(scrollLeft > 0);
-    setShowRightScroll(scrollLeft + clientWidth < scrollWidth - 1);
+    const reclaimable = slotWidth(leftSlotRef.current) + slotWidth(rightSlotRef.current);
+    const over = clientWidth + reclaimable < scrollWidth - 1;
+    setOverflows(over);
+    setShowLeftScroll(over && scrollLeft > 0);
+    setShowRightScroll(over && scrollLeft + clientWidth < scrollWidth - 1);
   };
 
   useEffect(() => {
@@ -491,15 +485,15 @@ export const TabManager: React.FC<TabManagerProps> = ({ className }) => {
     const el = Array.from(container?.querySelectorAll<HTMLElement>('[data-tab-id]') ?? [])
       .find((node) => node.dataset.tabId === id);
     if (!container || !el) return;
-    const strip = container.getBoundingClientRect();
-    const tab = el.getBoundingClientRect();
-    let delta = 0;
-    if (tab.left < strip.left + TAB_REVEAL_MARGIN_PX) {
-      delta = tab.left - strip.left - TAB_REVEAL_MARGIN_PX;
-    } else if (tab.right > strip.right - TAB_REVEAL_MARGIN_PX) {
-      delta = tab.right - strip.right + TAB_REVEAL_MARGIN_PX;
+    // Offsets, not rects: framer-motion slides the tabs when the arrow slots mount, and a rect reads mid-slide.
+    const tabLeft = el.offsetLeft;
+    const tabRight = tabLeft + el.offsetWidth;
+    let left = container.scrollLeft;
+    if (tabLeft < left + TAB_REVEAL_MARGIN_PX) {
+      left = Math.max(0, tabLeft - TAB_REVEAL_MARGIN_PX);
+    } else if (tabRight > left + container.clientWidth - TAB_REVEAL_MARGIN_PX) {
+      left = tabRight - container.clientWidth + TAB_REVEAL_MARGIN_PX;
     }
-    const left = Math.max(0, container.scrollLeft + delta);
     followActiveRef.current = true;
     if (left === container.scrollLeft) return;
     container.scrollTo({ left, behavior: 'smooth' });
@@ -509,7 +503,7 @@ export const TabManager: React.FC<TabManagerProps> = ({ className }) => {
     if (activeTabId) revealTab(activeTabId);
   }, [activeTabId]);
 
-  // Re-reveal on resize until the user scrolls: a mounting arrow narrows the strip mid-reveal, and a
+  // Re-reveal on resize until the user scrolls: the arrow slots mounting narrows the strip, and a
   // tab widens when its title arrives from a store (hence the row is observed too).
   const followActiveRef = useRef(false);
   const activeTabIdRef = useRef(activeTabId);
@@ -553,27 +547,31 @@ export const TabManager: React.FC<TabManagerProps> = ({ className }) => {
 
   return (
     <div className={cn("flex items-stretch bg-muted/40 relative border-b border-border/50", className)}>
-      <AnimatePresence>
-        {showLeftScroll && (
-          <motion.button
-            ref={leftScrollRef}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={() => { scrollTabs('left'); }}
-            className={cn(
-              "p-1.5 hover:bg-muted/80 rounded-sm z-20 ml-1",
-              "transition-colors duration-200 flex items-center justify-center",
-              "bg-background/80 backdrop-blur-sm shadow-sm border border-border/50"
+      {/* The slot outlives the arrow: an arrow that took its own space mid-scroll moved the end of the strip away. */}
+      {overflows && (
+        <div ref={leftSlotRef} data-testid="tab-scroll-slot-left" className="flex w-8 shrink-0 pl-1">
+          <AnimatePresence>
+            {showLeftScroll && (
+              <motion.button
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => { scrollTabs('left'); }}
+                className={cn(
+                  "p-1.5 hover:bg-muted/80 rounded-sm z-20 w-full",
+                  "transition-colors duration-200 flex items-center justify-center",
+                  "bg-background/80 backdrop-blur-sm shadow-sm border border-border/50"
+                )}
+                title="Scroll tabs left"
+              >
+                <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                  <path d="M15 18l-6-6 6-6" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </motion.button>
             )}
-            title="Scroll tabs left"
-          >
-            <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-              <path d="M15 18l-6-6 6-6" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </motion.button>
-        )}
-      </AnimatePresence>
+          </AnimatePresence>
+        </div>
+      )}
 
       <div className="relative flex min-w-0">
         {showLeftScroll && (
@@ -585,7 +583,8 @@ export const TabManager: React.FC<TabManagerProps> = ({ className }) => {
         <div
           ref={scrollContainerRef}
           data-testid="tab-strip-scroll"
-          className="flex min-w-0 overflow-x-auto scrollbar-hide"
+          // `relative`: revealTab reads the tabs' offsetLeft against it.
+          className="relative flex min-w-0 overflow-x-auto scrollbar-hide"
           style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
         >
           {/* No fixed height: the tabs set it, and a fixed row clipped the two-line tab. */}
@@ -616,27 +615,30 @@ export const TabManager: React.FC<TabManagerProps> = ({ className }) => {
         </div>
       </div>
 
-      <AnimatePresence>
-        {showRightScroll && (
-          <motion.button
-            ref={rightScrollRef}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={() => { scrollTabs('right'); }}
-            className={cn(
-              "p-1.5 hover:bg-muted/80 rounded-sm z-20 mr-1",
-              "transition-colors duration-200 flex items-center justify-center",
-              "bg-background/80 backdrop-blur-sm shadow-sm border border-border/50"
+      {overflows && (
+        <div ref={rightSlotRef} data-testid="tab-scroll-slot-right" className="flex w-8 shrink-0 pr-1">
+          <AnimatePresence>
+            {showRightScroll && (
+              <motion.button
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => { scrollTabs('right'); }}
+                className={cn(
+                  "p-1.5 hover:bg-muted/80 rounded-sm z-20 w-full",
+                  "transition-colors duration-200 flex items-center justify-center",
+                  "bg-background/80 backdrop-blur-sm shadow-sm border border-border/50"
+                )}
+                title="Scroll tabs right"
+              >
+                <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                  <path d="M9 18l6-6-6-6" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </motion.button>
             )}
-            title="Scroll tabs right"
-          >
-            <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-              <path d="M9 18l6-6-6-6" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </motion.button>
-        )}
-      </AnimatePresence>
+          </AnimatePresence>
+        </div>
+      )}
 
       <div className="flex items-center py-1 pr-2">
         <motion.button

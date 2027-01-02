@@ -418,14 +418,20 @@ describe('TabManager — revealing a clipped tab', () => {
   const rect = (left: number, right: number) =>
     ({ left, right, width: right - left, top: 0, bottom: 30, height: 30, x: left, y: 0, toJSON: () => ({}) }) as DOMRect;
 
+  const place = (el: HTMLElement, left: number, right: number) => {
+    Object.defineProperty(el, 'offsetLeft', { configurable: true, value: left });
+    Object.defineProperty(el, 'offsetWidth', { configurable: true, value: right - left });
+  };
+
+  /** Tab edges are relative to the strip's visible left edge. */
   function layout(container: HTMLElement, tabRects: Record<string, [number, number]>) {
     const strip = container.querySelector<HTMLElement>('[data-testid="tab-strip-scroll"]')!;
-    strip.getBoundingClientRect = () => rect(0, 500);
+    Object.defineProperty(strip, 'clientWidth', { configurable: true, value: 500 });
     strip.scrollLeft = 100;
     const scrollTo = vi.fn();
     strip.scrollTo = scrollTo;
     for (const [id, [l, r]] of Object.entries(tabRects)) {
-      container.querySelector<HTMLElement>(`[data-tab-id="${id}"]`)!.getBoundingClientRect = () => rect(l, r);
+      place(container.querySelector<HTMLElement>(`[data-tab-id="${id}"]`)!, 100 + l, 100 + r);
     }
     return scrollTo;
   }
@@ -450,6 +456,18 @@ describe('TabManager — revealing a clipped tab', () => {
     const scrollTo = layout(container, { a: [-50, 100] });
     fireEvent.click(screen.getByText('A'));
     expect(scrollTo).toHaveBeenCalledWith({ left: 100 - 50 - TAB_REVEAL_MARGIN_PX, behavior: 'smooth' });
+  });
+
+  // framer-motion slides the tabs when the arrow slots mount, so a mid-slide rect is off by a slot's width.
+  it('measures where the tab will be, not where its slide has got to', () => {
+    installState({ tabs, activeTabId: 'b' });
+    const { container } = render(<TabManager />);
+    const scrollTo = layout(container, { c: [450, 600] });
+    container.querySelector<HTMLElement>('[data-tab-id="c"]')!.getBoundingClientRect = () => rect(418, 568);
+    fireEvent.click(screen.getByText('C'));
+    expect(scrollTo).toHaveBeenCalledWith({ left: 100 + 100 + TAB_REVEAL_MARGIN_PX, behavior: 'smooth' });
+    // `offsetLeft` counts from the nearest positioned ancestor.
+    expect(container.querySelector('[data-testid="tab-strip-scroll"]')!.className.split(' ')).toContain('relative');
   });
 
   it('reveals the already-active tab when it is clicked while clipped', () => {
@@ -509,8 +527,8 @@ describe('TabManager — revealing a clipped tab', () => {
 
     function narrow(container: HTMLElement, tabRect: [number, number], tabId = 'c') {
       const strip = container.querySelector<HTMLElement>('[data-testid="tab-strip-scroll"]')!;
-      strip.getBoundingClientRect = () => rect(30, 500);
-      container.querySelector<HTMLElement>(`[data-tab-id="${tabId}"]`)!.getBoundingClientRect = () => rect(...tabRect);
+      Object.defineProperty(strip, 'clientWidth', { configurable: true, value: 470 });
+      place(container.querySelector<HTMLElement>(`[data-tab-id="${tabId}"]`)!, 100 + tabRect[0], 100 + tabRect[1]);
     }
 
     it('re-reveals the tab it was revealing', () => {
@@ -518,7 +536,7 @@ describe('TabManager — revealing a clipped tab', () => {
       const { container } = render(<TabManager />);
       const scrollTo = layout(container, { c: [450, 600] });
       fireEvent.click(screen.getByText('C'));
-      narrow(container, [400, 550]);
+      narrow(container, [370, 520]);
       scrollTo.mockClear();
       resize();
       expect(scrollTo).toHaveBeenCalledWith({ left: 100 + 50 + TAB_REVEAL_MARGIN_PX, behavior: 'smooth' });
@@ -553,9 +571,26 @@ describe('TabManager — revealing a clipped tab', () => {
         Object.defineProperty(el, 'clientWidth', { configurable: true, value: clientWidth });
         Object.defineProperty(el, 'scrollWidth', { configurable: true, value: scrollWidth });
       };
-      const arrowWidth = (title: string, width: number) => {
-        screen.getByTitle(title).getBoundingClientRect = () => rect(0, width);
+      const sizeSlots = () => {
+        for (const side of ['left', 'right']) {
+          screen.getByTestId(`tab-scroll-slot-${side}`).getBoundingClientRect = () => rect(0, 32);
+        }
       };
+
+      // A slot that came and went mid-scroll moved the end of the strip, so reaching it took two clicks.
+      it('keeps both slots at either end, so scrolling never resizes the strip', () => {
+        installState({ tabs, activeTabId: 'b' });
+        const { container } = render(<TabManager />);
+        const el = strip(container);
+        for (const [scrollLeft, left, right] of [[0, false, true], [100, true, true], [200, true, false]] as const) {
+          size(el, scrollLeft, 700, 900);
+          fireEvent.scroll(el);
+          expect(screen.queryByTitle('Scroll tabs left') !== null).toBe(left);
+          expect(screen.queryByTitle('Scroll tabs right') !== null).toBe(right);
+          expect(screen.getByTestId('tab-scroll-slot-left').className.split(' ')).toContain('w-8');
+          expect(screen.getByTestId('tab-scroll-slot-right').className.split(' ')).toContain('w-8');
+        }
+      });
 
       it('drops the right arrow when the tabs would fit without it', () => {
         installState({ tabs, activeTabId: 'b' });
@@ -563,9 +598,9 @@ describe('TabManager — revealing a clipped tab', () => {
         const el = strip(container);
         size(el, 0, 700, 900);
         fireEvent.scroll(el);
-        arrowWidth('Scroll tabs right', 34);
-        // Last tab closed: 790px of tabs, 766px of strip beside a 34px arrow.
-        size(el, 0, 766, 790);
+        sizeSlots();
+        // Last tab closed: 790px of tabs, 736px of strip between two 32px slots.
+        size(el, 0, 736, 790);
         resize();
         expect(screen.queryByTitle('Scroll tabs right')).toBeNull();
       });
@@ -576,12 +611,12 @@ describe('TabManager — revealing a clipped tab', () => {
         const el = strip(container);
         size(el, 100, 600, 900);
         fireEvent.scroll(el);
-        arrowWidth('Scroll tabs left', 34);
-        arrowWidth('Scroll tabs right', 34);
+        sizeSlots();
         size(el, 10, 700, 760);
         resize();
         expect(screen.queryByTitle('Scroll tabs left')).toBeNull();
         expect(screen.queryByTitle('Scroll tabs right')).toBeNull();
+        expect(screen.queryByTestId('tab-scroll-slot-left')).toBeNull();
       });
 
       it('keeps the right arrow while the tabs overflow even without it', () => {
@@ -590,8 +625,8 @@ describe('TabManager — revealing a clipped tab', () => {
         const el = strip(container);
         size(el, 0, 700, 900);
         fireEvent.scroll(el);
-        arrowWidth('Scroll tabs right', 34);
-        size(el, 0, 766, 820);
+        sizeSlots();
+        size(el, 0, 736, 820);
         resize();
         expect(screen.queryByTitle('Scroll tabs right')).not.toBeNull();
       });
@@ -603,7 +638,7 @@ describe('TabManager — revealing a clipped tab', () => {
       const scrollTo = layout(container, { c: [450, 600] });
       fireEvent.click(screen.getByText('C'));
       fireEvent.wheel(container.querySelector('[data-testid="tab-strip-scroll"]')!, { deltaX: 40 });
-      narrow(container, [400, 550]);
+      narrow(container, [370, 520]);
       scrollTo.mockClear();
       resize();
       expect(scrollTo).not.toHaveBeenCalled();
