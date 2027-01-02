@@ -5,6 +5,16 @@ All notable changes to OmniFex (formerly GreyChrist) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.121] — 2027-01-02
+
+### Added
+
+- A session can show you a local HTML file in a tab of its own, through a new `show_page` tool. The tab reloads when the file changes and keeps your place, comes back after a restart, and keeps the last good version if the file goes missing. Only the first showing takes you to the tab; later changes put a dot on it.
+- Each page tab shows where the file lives, with buttons to copy its path, refresh, go to the session that opened it, show it in Finder, or open it in your browser.
+- Pages are sealed off: a page can't reach OmniFex, your sessions or the internet. On an iPad or in a browser, its scripts don't run at all.
+- Slash commands can have their own icon and color in the chat. Settings → Chat appearance → Commands lists the ones with a built-in icon, and you can add any other by name. `/model` and `/effort` keep the color of the model or level you chose.
+- Nine more icons to choose from, including a heartbeat, a gauge, a laptop and a hard drive.
+
 ## [0.5.120] — 2026-12-31
 
 ### Fixed
