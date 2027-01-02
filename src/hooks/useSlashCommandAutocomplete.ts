@@ -50,9 +50,10 @@ export function useSlashCommandAutocomplete(
         }
       }
 
-      if (showSlashCommandPicker && newCursorPosition >= triggerCursorPosition) {
+      if (showSlashCommandPicker) {
         let slashPosition = -1;
-        for (let i = newCursorPosition - 1; i >= 0; i--) {
+        // A slash before the one that opened the picker belongs to other text, such as a path.
+        for (let i = newCursorPosition - 1; i >= triggerCursorPosition - 1; i--) {
           if (newValue[i] === '/') {
             slashPosition = i;
             break;

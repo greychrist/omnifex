@@ -88,6 +88,25 @@ describe('useSlashCommandAutocomplete — query tracking while open', () => {
   });
 });
 
+describe('useSlashCommandAutocomplete — abandoning a command', () => {
+  it('closes the picker when the "/" itself is deleted', () => {
+    const { result } = renderHook(() => useSlashCommandAutocomplete());
+    act(() => { result.current.handleTextChangeForSlash('fix it /', 8, 'fix it '); });
+    act(() => { result.current.handleTextChangeForSlash('fix it /c', 9, 'fix it /'); });
+    act(() => { result.current.handleTextChangeForSlash('fix it /', 8, 'fix it /c'); });
+    expect(result.current.showSlashCommandPicker).toBe(true);
+    act(() => { result.current.handleTextChangeForSlash('fix it ', 7, 'fix it /'); });
+    expect(result.current.showSlashCommandPicker).toBe(false);
+  });
+
+  it('closes it even when the word before holds a slash of its own', () => {
+    const { result } = renderHook(() => useSlashCommandAutocomplete());
+    act(() => { result.current.handleTextChangeForSlash('see src/a /', 11, 'see src/a '); });
+    act(() => { result.current.handleTextChangeForSlash('see src/a', 9, 'see src/a /'); });
+    expect(result.current.showSlashCommandPicker).toBe(false);
+  });
+});
+
 describe('useSlashCommandAutocomplete — selection', () => {
   function makeTextarea(): HTMLTextAreaElement {
     const ta = document.createElement('textarea');

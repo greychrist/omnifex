@@ -34,6 +34,21 @@ describe('FloatingPromptInput — typing hint', () => {
   });
 });
 
+describe('FloatingPromptInput — abandoning a picker', () => {
+  it.each(['/', '@'])('sends on Enter after a trailing %s is typed and deleted', (trigger) => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const onSend = vi.fn();
+    render(<FloatingPromptInput onSend={onSend} projectPath="/proj" />);
+    const box = screen.getByPlaceholderText<HTMLTextAreaElement>(/Message Claude/);
+    for (const value of ['fix it ', `fix it ${trigger}`, `fix it ${trigger}c`, `fix it ${trigger}`, 'fix it ']) {
+      fireEvent.change(box, { target: { value } });
+    }
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(onSend).toHaveBeenCalledWith('fix it', 'sonnet', undefined);
+    log.mockRestore();
+  });
+});
+
 describe('FloatingPromptInput — chat bar layout', () => {
   it('hosts no model/effort/permission pickers (they live in the session popover)', () => {
     render(<FloatingPromptInput onSend={vi.fn()} defaultModel="sonnet" />);

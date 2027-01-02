@@ -218,7 +218,7 @@ const FloatingPromptInputInner = (
       setCursorPosition(newCursorPosition);
     }
 
-    if (showFilePicker && newCursorPosition >= cursorPosition) {
+    if (showFilePicker) {
       let atPosition = -1;
       for (let i = newCursorPosition - 1; i >= 0; i--) {
         if (newValue[i] === '@') {
