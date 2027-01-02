@@ -5,6 +5,17 @@ All notable changes to OmniFex (formerly GreyChrist) are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.123] — 2027-01-02
+
+### Changed
+
+- Slash commands in the chat are easier to pick out. Each one sits on a pale wash
+  of its own color, with its icon in a solid block at the right edge. The line
+  leading in to the name stays.
+- The Commands list in Settings uses the same look. Each command's icon and color
+  are now behind one button, and the reset arrow only shows on commands you have
+  changed.
+
 ## [0.5.122] — 2027-01-02
 
 ### Added
