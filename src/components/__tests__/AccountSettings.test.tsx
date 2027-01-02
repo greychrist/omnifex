@@ -607,7 +607,7 @@ describe('AccountSettings layout', () => {
     render(<AccountSettings />);
     const accounts = await screen.findByRole('region', { name: 'Accounts' });
     expect(within(accounts).getByRole('button', { name: /Add account/ })).toBeTruthy();
-    expect(within(accounts).getAllByTestId('account-card').length).toBeGreaterThan(0);
+    expect((await within(accounts).findAllByTestId('account-card')).length).toBeGreaterThan(0);
     const check = screen.getByRole('region', { name: 'Which account does a folder use?' });
     expect(within(check).getByLabelText('Project path')).toBeTruthy();
   });
