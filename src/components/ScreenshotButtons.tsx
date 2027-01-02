@@ -37,7 +37,8 @@ export function ScreenshotButtons() {
           onMouseDown={(e) => { e.preventDefault(); }}
           onClick={() => {
             platform.captureScreenshot(to).catch((err: unknown) => {
-              console.error("Failed to take a screenshot:", err);
+              // The error toast shows the first 120 characters of a logged error.
+              console.error(`Screenshot failed: ${err instanceof Error ? err.message : String(err)}`);
             });
           }}
           className="h-8 w-8 bg-background text-muted-foreground hover:text-foreground shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--color-muted-foreground)_30%,transparent)]"

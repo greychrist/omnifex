@@ -53,6 +53,10 @@ import Testing
     @Test func fileUsesTheUsersSettingsAndThumbnail() {
         #expect(ScreenshotCommand.arguments(to: "file") == ["-i", "-p", "-u"])
     }
+    @Test func onlyARealFailureIsReported() {
+        #expect(ScreenshotCommand.failed(stderr: "could not create image from display\n"))
+        #expect(!ScreenshotCommand.failed(stderr: ""))
+    }
     @Test func anythingElseIsRefused() {
         #expect(ScreenshotCommand.arguments(to: "/tmp/x.png") == nil)
         #expect(ScreenshotCommand.arguments(to: nil) == nil)

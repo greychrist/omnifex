@@ -62,10 +62,12 @@ enum NativeHandlers {
                 if let pane = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
                     NSWorkspace.shared.open(pane)
                 }
-                throw BridgeError("OmniFex needs Screen Recording permission to take a screenshot.")
+                throw BridgeError("OmniFex needs Screen Recording permission. Turn it on in System Settings, then relaunch OmniFex.")
             }
-            // A nonzero exit is Escape, not a failure.
-            _ = try await Spawn.output("/usr/sbin/screencapture", arguments, timeout: 300)
+            let output = try await Spawn.output("/usr/sbin/screencapture", arguments, timeout: 300)
+            if ScreenshotCommand.failed(stderr: output.stderr) {
+                throw BridgeError("macOS could not take the screenshot: \(output.stderrTail)")
+            }
             return nil
         }
         r.register("open_path") { p, caller in

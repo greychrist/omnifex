@@ -94,6 +94,9 @@ public enum BridgeParams {
 }
 
 public enum ScreenshotCommand {
+    /// The exit code cannot tell a failure from Escape.
+    public static func failed(stderr: String) -> Bool { stderr.contains("could not create image") }
+
     /// `clipboard` is ⌃⇧⌘4 and `file` is ⇧⌘4. `-u` is refused without `-p` or a file name.
     public static func arguments(to destination: String?) -> [String]? {
         switch destination {

@@ -30,12 +30,14 @@ describe('ScreenshotButtons', () => {
     expect(platformMock.captureScreenshot.mock.calls).toEqual([[to]]);
   });
 
-  it('logs a failed capture', async () => {
+  it('logs why a capture failed, short enough for the error toast to show whole', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-    platformMock.captureScreenshot.mockRejectedValue(new Error('gone'));
+    const reason = 'OmniFex needs Screen Recording permission. Turn it on in System Settings, then relaunch OmniFex.';
+    platformMock.captureScreenshot.mockRejectedValue(new Error(reason));
     show();
     fireEvent.click(screen.getByRole('button', { name: 'Screenshot to edit' }));
-    await waitFor(() => { expect(error).toHaveBeenCalled(); });
+    await waitFor(() => { expect(error).toHaveBeenCalledWith(`Screenshot failed: ${reason}`); });
+    expect(`Screenshot failed: ${reason}`.length).toBeLessThanOrEqual(120);
     error.mockRestore();
   });
 
